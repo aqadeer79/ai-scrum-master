@@ -1,6 +1,6 @@
 # AI Scrum Master POC — Plan (v3, training-aligned showcase)
 
-> **Status:** Proposed revision, 2026-12-15. Supersedes the 2026-12-08 `plan.md` (ADK + MCP + RAG execution plan) and the 2026-12-12 Product Contract / Implementation Plan.
+> **Status:** Proposed revision, 2026-12-15; Jira access moved to a Jira MCP server on 2026-12-16 (KTD3, §3.10). Supersedes the 2026-12-08 `plan.md` (ADK + MCP + RAG execution plan) and the 2026-12-12 Product Contract / Implementation Plan.
 > **What changed:** The business requirements (R1–R24, F1–F5, AE1–AE8) are preserved unchanged. New requirements R25–R32 add the AI capabilities needed to exercise every technical topic from the Nisum AI Engineering training. Orchestration stays on **Google ADK**, upgraded to **ADK 2.0 graph workflows** so that every orchestration concept taught with LangGraph and Microsoft Agent Framework (state graphs, checkpoints, human-in-the-loop pauses, supervisor routing, fan-out/fan-in, middleware, context providers, skills) is implemented with its ADK equivalent (§3.6). LangChain is used for LCEL chains and the RAG pipeline. **RAG, n8n, guardrails, model routing, semantic caching, multimodal input, and RAGAS/DeepEval evaluation** move from "deferred" into bounded, demonstrable units. See §5–§6 for the coverage matrices, §12 for the decision log, and Appendix A for the GitHub issue impact.
 
 ---
@@ -13,7 +13,7 @@
 
 | Client concern | How the POC answers it |
 |---|---|
-| "Will AI make unsafe changes to our Jira?" | AI proposes; deterministic policy code decides. Role and evidence gates, fail-closed behavior, human override, and a complete audit trail (R6–R10, R19–R21). |
+| "Will AI make unsafe changes to our Jira?" | All Jira access goes through one Jira MCP server whose write tools enforce role and evidence policy and write the audit record before touching Jira. AI proposes; deterministic policy code decides. Role and evidence gates, fail-closed behavior, human override, and a complete audit trail (R6–R10, R19–R21). |
 | "Is our data safe?" | Synthetic data, PII redaction before any model call, irreversible retrospective anonymity, a local-model route (Ollama) for sensitive paths, and calendar free/busy only (R2, R4, R14, R32). |
 | "Will it lock us into one vendor?" | Open-source Google ADK with model-agnostic routing (Gemini, local Ollama models, or other providers through one gateway), LangChain for retrieval, and n8n for integrations. Channel, Jira, and calendar sit behind replaceable interfaces (KTD2, KTD9, KTD10). |
 | "How do we know it's accurate?" | A four-level AI testing pyramid with RAGAS, DeepEval, agent trajectory evals, red teaming, golden datasets, and CI quality gates (R31). |
@@ -30,7 +30,7 @@
 ## 1. Goal Capsule
 
 - **Objective:** Demonstrate that an AI Scrum Master can reduce routine Scrum administration while preserving human authority, workflow rules, privacy, and traceability, and in doing so demonstrate the team's command of the full AI engineering curriculum.
-- **Means:** A custom Teams-like channel application backed by a Google ADK 2.0 coordinator and four specialists built as ADK graph workflows, direct Jira and Microsoft Graph integrations, n8n for event and integration plumbing, a bounded hybrid-RAG team knowledge base, a defense-in-depth guardrail layer, an LLM gateway with routing/fallback/caching, deterministic policy enforcement, and structured audit records (KTD1–KTD13).
+- **Means:** A custom Teams-like channel application backed by a Google ADK 2.0 coordinator and four specialists built as ADK graph workflows, a policy-enforcing Jira MCP server for every Jira read and write, a direct Microsoft Graph calendar integration, n8n for event and integration plumbing, a bounded hybrid-RAG team knowledge base, a defense-in-depth guardrail layer, an LLM gateway with routing/fallback/caching, deterministic policy enforcement, and structured audit records (KTD1–KTD13).
 - **Product authority:** The team Scrum Master validates Scrum behavior and the initial Jira policy set; designated human roles retain override authority.
 - **Open blockers:** None for the basic implementation plan. Real Teams delivery remains conditional on tenant permissions (U12). The team confirmed on 2026-12-15 that Google ADK stays as the agent framework, since ADK 2.0 covers every orchestration capability the POC needs (§3.6).
 - **Execution profile:** Build in dependency order as one coordinated POC. U1–U6 form the minimum credible release; U7–U11 complete the full showcase; U12–U13 harden and package it.
@@ -237,6 +237,7 @@ New examples:
 - **New:** n8n automation for schedules, Jira webhooks, notifications, PDM approval requests, and centralized error handling.
 - **New:** Guardrails, LLM gateway (routing, fallback, budgets, semantic cache), observability, and an evaluation pyramid.
 - **New:** Screenshot evidence with advisory vision captions.
+- **New:** A Jira MCP server that is the only path to Jira for agents and services (§3.10).
 
 **Stretch (demo only if time allows)**
 
@@ -248,7 +249,6 @@ New examples:
 - Additional or revised Jira evidence gates after Scrum Master review.
 - Measurement of actual Scrum Master time savings against a real baseline (pilot, §8).
 - Forecasting, prescriptive delivery recommendations, and broader analytics.
-- An MCP server for Jira tools (direct interfaces remain, KTD3).
 - Real-time voice calling.
 
 **Outside this product's identity**
@@ -278,7 +278,7 @@ New examples:
 
 - **KTD1. Guarantee the demo through a custom channel application.** (unchanged) The application presents the three channels; a shared channel interface keeps real Teams replaceable. Governs R1, R23.
 - **KTD2. (confirmed) Google ADK 2.0 is the agent framework.** A root ADK `LlmAgent` holds the single AI Scrum Master identity and delegates to four specialists. Each specialist is an ADK 2.0 graph `Workflow` (nodes, edges, conditional routes, loops, retries, fan-out/fan-in, nested workflows) that mixes deterministic function nodes with LLM agent nodes. Sessions persist in Postgres through `DatabaseSessionService`, keyed by channel, sprint, and workflow instance, which gives fault tolerance, multi-user isolation, and resumable runs; session rewind and the stored event log provide audit replay. Human-in-the-loop uses `RequestInput` in workflow nodes (slot selection, retrospective confirmation, missing-field clarification) and `FunctionTool(require_confirmation=True)` for confirm-before-run tools. Gemini is the primary cloud model family; other models (including local Ollama models) are reached through the `LiteLlm` model wrapper and the LLM gateway (KTD10). FastAPI hosts the application boundary and Next.js the channel experience. Rationale: the team chose to keep ADK because ADK 2.0 provides an equivalent for every LangGraph and MAF capability the POC uses (§3.6). Governs R1, R2, R8, R12, R16.
-- **KTD3. Call Jira and Microsoft Graph through direct service interfaces.** (unchanged) Interfaces stay mockable and can later be exposed through MCP without changing agent tools. Governs R7–R13, R19–R22.
+- **KTD3. (revised 2026-12-16) All Jira access goes through our own Jira MCP server; Microsoft Graph stays a direct interface.** A Python MCP server (`mcp` SDK, FastMCP) exposes every Jira operation the POC needs as MCP tools (§3.10). ADK agents connect with `McpToolset` and a per-specialist `tool_filter`; deterministic services (metrics, the approval endpoint, the Scrum Master correction screen) use the same server through an MCP client. No other code may call Jira. The server's write tools run the deterministic policy and audit services inside the server, so an agent can call a write tool but cannot bypass a gate. The acting user's identity reaches the server as a signed actor token injected by an ADK `before_tool_callback` from the verified session, never as a model-written argument. The server's backend is pluggable: a synthetic fake (default, offline), Jira Cloud REST v3 + Agile API, or, optionally, Atlassian's official Rovo MCP server as the upstream. Rationale: the team requires Jira MCP; owning the server lets the POC enforce policy, run offline, and expose exactly the tools the plan needs. Governs R5–R10, R16, R17, R19–R22, R27.
 - **KTD4. (revised) Bounded hybrid RAG over team knowledge only.** The knowledge base indexes process documents, the versioned policy file, past sprint reports, cutoff stand-up summaries, and team-confirmed retrospective action items. It never indexes raw retrospective feedback, identity-bearing retrospective data, calendar content, or secrets. Every chunk carries `audience_roles` metadata for RBAC filtering. Governs R2, R14, R25–R27.
 - **KTD5. Place deterministic authorization and evidence policies before external tools.** (unchanged) Agents extract intent and evidence; application code decides. Governs R6–R13, R19, R21, R28.
 - **KTD6. Write audit records around every consequential external action.** (unchanged) Governs R20, R21, R29.
@@ -304,14 +304,18 @@ flowchart TB
   Sup --> RT[Retro workflow<br/>local model route]
   Sup --> KA[Knowledge ReAct agent]
   Sup --> SI[Sprint intelligence<br/>parallel workflow via AgentTool]
-  SU --> Policy[Deterministic policy service]
   RT --> Privacy[Anonymous intake boundary]
   SI --> Metrics[Deterministic metrics service]
   KA --> RAG[Hybrid RAG<br/>BM25 + dense + RRF + rerank]
   SU --> RAG
-  Policy --> Jira[Jira interface]
+  SU --> JiraMCP[Jira MCP server<br/>policy + audit inside write tools]
+  RT --> JiraMCP
+  KA --> JiraMCP
+  Metrics --> JiraMCP
+  JiraMCP --> Policy[Deterministic policy service]
+  JiraMCP --> Audit[Audit service]
+  JiraMCP --> Jira[Jira Cloud or synthetic fake]
   MT --> Graph[Graph calendar interface]
-  Jira --> Audit[Audit service]
   Graph --> Audit
   Sup --> OutRails[Output rails<br/>redaction, grounding,<br/>no-ranking/no-forecast check]
   OutRails --> API
@@ -332,7 +336,7 @@ flowchart TB
   Sup -.-> OTel[OpenTelemetry → trace viewer]
 ```
 
-Specialists may propose actions, but only deterministic services authorize and execute them. The root agent and specialists never hold a raw Jira or Graph write client.
+Specialists may propose actions, but only deterministic services authorize and execute them. Agents reach Jira only through the Jira MCP server, whose write tools call the deterministic policy service before any change; no agent holds Jira credentials or a raw Graph write client.
 
 ### 3.3 Choosing chains, tools, agents, and graphs (training principle applied)
 
@@ -447,18 +451,76 @@ Self-hosted n8n (Docker or Podman, `GENERIC_TIMEZONE`/`TZ` set, `N8N_ENFORCE_SET
 
 HTTP nodes use built-in pagination and exponential backoff on 429.
 
-### 3.10 Implementation Constraints
+### 3.10 Jira MCP server and tool catalog
+
+**Why our own server.** Atlassian's official Rovo MCP server covers most Jira operations (issues, transitions, comments, JQL, boards, sprints), but it needs a real Jira Cloud site with admin-enabled access, has no offline mode for the synthetic demo, has no dedicated blocker-flag tool, and would hand agents write tools with no role or evidence gates. Our server keeps the same idea (Jira as MCP tools) while owning policy, audit, and the synthetic board. Rovo MCP stays available as an optional upstream backend for a client pilot.
+
+**Server shape.**
+
+- Package `backend/src/jira_mcp/`: `server.py` (FastMCP), `tools_read.py`, `tools_write.py`, `backends/` (`fake.py`, `jira_rest.py`, `rovo_upstream.py`), `fixtures/` (synthetic board).
+- Transports: Streamable HTTP in docker-compose (service `jira-mcp`), stdio for unit tests and `adk web`.
+- Jira credentials live only in the MCP server's environment; agents and the UI never see them.
+- Every tool returns typed JSON (Pydantic models). All free text from Jira (summaries, descriptions, comments) is wrapped in `<untrusted_ticket_data>` before it reaches a model.
+- Every write tool takes an `idempotency_key`, resolves the actor from the signed actor token, evaluates the policy, writes the audit record (before and after state, policy clause, result, error), then performs the Jira call. Denials return a structured `PolicyDenied` with the clause ID, clause text, and missing evidence (R27).
+- Backend calls use pagination, bounded retry with jitter on 429/5xx, and strict timeouts.
+- MCP resources: `policy://jira/transitions` (the versioned policy file) and `sprint://{id}/snapshot` (scope at sprint start), so agents can read policy without a tool call.
+- No delete tools are exposed. Demo reset (`reset_synthetic_board`) exists only when the fake backend is active.
+
+**Tool catalog: every Jira task in the plan and the tool that performs it.**
+
+| # | Tool | Kind | Plan task it serves | Used by | Gate / notes |
+|---|---|---|---|---|---|
+| 1 | `get_active_sprint(board_id)` | Read | Open stand-up; report; Q&A | Stand-up, report, knowledge | — |
+| 2 | `list_sprints(board_id, state, limit)` | Read | Velocity over past sprints (R17) | Metrics service | — |
+| 3 | `get_sprint_issues(sprint_id, fields)` | Read | Stand-up ticket list; completed vs. spillover; story points (R5, R17) | Stand-up, metrics | Paginated |
+| 4 | `get_sprint_scope_changes(sprint_id)` | Read | Committed at start vs. added mid-sprint; workload at sprint start (R17, AE8) | Metrics service | Computed from changelog |
+| 5 | `get_my_assigned_issues(sprint_id)` | Read | Pre-fill one record per ticket for the actor (R5) | Stand-up | Actor from token |
+| 6 | `get_issue(issue_key)` | Read | Evidence fields, links, blocking defects, flagged state (R7, R9) | Stand-up, knowledge | Text wrapped as untrusted |
+| 7 | `list_available_transitions(issue_key)` | Read | Resolve valid moves from current state (R7, R8) | Stand-up | Fail closed if target unavailable |
+| 8 | `explain_transition_policy(issue_key, target_status)` | Read | Show required role and evidence; cite clause (R27) | Stand-up, knowledge | Reads policy resource |
+| 9 | `get_issue_comments(issue_key)` | Read | Blocker history; context for Q&A | Stand-up, knowledge | Untrusted wrapping |
+| 10 | `get_issue_changelog(issue_key)` | Read | Before/after audit; reopened defects (R17, R20) | Metrics, audit view | — |
+| 11 | `search_issues_jql(jql, fields)` | Read | Defects created/resolved/reopened; open blocking defects; Q&A lookups (R7, R17, R25) | Metrics, stand-up, knowledge | JQL allowlisted to the POC project |
+| 12 | `list_issue_attachments(issue_key)` / `get_attachment(attachment_id)` | Read | Screenshot evidence for captions (R28) | Multimodal node | Size and type limits |
+| 13 | `lookup_user(query)` | Read | Resolve action-item owner and assignee account IDs (R16) | Retro | Returns account ID and display name only |
+| 14 | `update_evidence_fields(issue_key, fields)` | Write | Record MR link, build version, testing notes, QA owner, test env, QA result, deployed version (R5, R7) | Stand-up | Assignee Dev or QA owner only; field allowlist |
+| 15 | `attach_evidence(issue_key, file_ref)` | Write | Upload QA screenshots (R28, AE12) | Stand-up (QA) | QA role; image types only |
+| 16 | `request_transition(issue_key, target_status, evidence)` | Write | Move status after role and evidence gates (R6, R7, R19, AE3, AE4) | Stand-up; approval endpoint | Full policy gate; `PolicyDenied` otherwise |
+| 17 | `flag_blocker(issue_key, description, impact, dependency, desired_owner)` | Write | Flag, add traceable comment, keep state (R9, AE5) | Stand-up | All four fields required; status unchanged |
+| 18 | `clear_blocker(issue_key, resolution_note, confirmation_id)` | Write | Clear flag after confirmed resolution (R10) | Stand-up | Authorized confirmer only |
+| 19 | `add_comment(issue_key, body)` | Write | Stand-up notes and outcome links (R9, R20) | Stand-up | Redaction applied |
+| 20 | `record_pdm_approval(issue_key, approval_id)` | Write | PDM sign-off before Ready to Release (R6, F7) | Approval endpoint | PDM role; single-use approval ID |
+| 21 | `create_action_item(summary, owner_account_id, due_date, retro_id, confirmation_id)` | Write | Retro action items after team confirmation (R16, AE7) | Retro | Requires a recorded confirmation; no source feedback attached |
+| 22 | `override_transition(issue_key, target_status, reason)` | Write | Scrum Master override or correction (R6, R21, F5) | Correction screen | Scrum Master only; original audit record kept |
+| 23 | `reset_synthetic_board()` | Admin | Reset demo state | Demo operator | Fake backend only |
+
+**Per-specialist tool filters (ADK `McpToolset(tool_filter=…)`).**
+
+| Consumer | Tools |
+|---|---|
+| Stand-up workflow | 1, 3, 5–9, 11, 12, 14–19 |
+| Retro workflow | 1, 13, 21 |
+| Sprint intelligence workflow and metrics service | 1–4, 10, 11 (read only) |
+| Knowledge agent | 1, 6, 8, 9, 11 (read only) |
+| PDM approval endpoint (no LLM) | 16, 20 |
+| Scrum Master correction screen (no LLM) | 6, 10, 22 |
+| Meeting workflow | none (uses the Graph calendar interface) |
+
+**Coverage check.** A contract test lists the server's tools and compares them with this catalog, and a lint rule fails the build if any module outside `jira_mcp/backends/` imports an HTTP client for Jira. Together they prove every Jira task in the plan goes through MCP.
+
+### 3.11 Implementation Constraints
 
 - Treat channel messages, Jira fields, comments, calendar text, retrieved chunks, screenshots, transcripts, and retrospective feedback as untrusted data; they cannot override agent instructions or policy rules.
 - Keep model identifiers, provider credentials, Jira configuration, Graph permissions, schedules, budgets, cache thresholds, and policy gates configurable. Load secrets from `.env` (git-ignored) or a secret manager; never commit keys.
 - Use least-privilege credentials.
 - Never send retrospective author identity into model prompts, logs, traces, audit records, embeddings, or n8n.
+- Route every Jira read and write through the Jira MCP server; no other module may call Jira.
 - Keep external clients and model providers behind interfaces with deterministic fake implementations for offline tests and demos.
 - Use relational persistence for policy, stand-up, blocker, audit, meeting-request, retrospective, report, checkpoint, feedback, and cache-metadata records; vector storage is limited to the knowledge base and the semantic cache.
 - Store timestamps with timezone information and make display timezone configurable.
 - Trim or summarize channel history passed to models (keep the system prompt and last N turns; summarize older turns) to cap tokens.
 
-### 3.11 Delivery Sequence and Timeline
+### 3.12 Delivery Sequence and Timeline
 
 Aligned to the training calendar (Week 4 guided implementation, Weeks 5–6 completion and leadership presentation):
 
@@ -470,7 +532,7 @@ Aligned to the training calendar (Week 4 guided implementation, Weeks 5–6 comp
 
 If time runs short, cut in this order: voice stretch → Teams adapter → HyDE/semantic chunking comparison → NeMo evaluation. Never cut guardrails, audit, or evaluation gates.
 
-### 3.12 Output Structure
+### 3.13 Output Structure
 
 ```text
 ai-scrum-master/
@@ -491,7 +553,8 @@ ai-scrum-master/
 │   │   ├── rag/                  # ingestion, chunking, embeddings, hybrid retrieval, rerank, sync
 │   │   ├── multimodal/           # screenshot captioning, (stretch) transcription
 │   │   ├── api/  audit/  calendar/  channels/  config/  contracts/  db/
-│   │   ├── jira/  metrics/  policies/  privacy/  security/  scheduler/
+│   │   ├── jira_mcp/             # Jira MCP server: tools, backends (fake, REST, Rovo upstream), fixtures
+│   │   ├── metrics/  policies/  privacy/  security/  scheduler/
 │   │   └── observability/        # OpenTelemetry setup, feedback capture
 │   └── tests/
 │       ├── unit/  integration/  security/
@@ -524,14 +587,26 @@ Each unit lists the training topics it exercises (codes from §5).
 - **Tests:** contract parity backend/frontend; repository round-trips; audit success and failure records; redaction of sample secrets and emails; prompt templates render with only declared variables.
 - **Verification:** `uv run pytest tests/unit -k "contracts or audit or redactor or prompts"`.
 
-### U2. Synthetic Jira integration and deterministic policy enforcement
+### U2. Jira MCP server, synthetic board, and deterministic policy enforcement
 
-- **Goal:** Governed Jira behavior for stand-ups and blockers.
-- **Requirements:** R5–R10, R19–R22, R27; F1, F5, F7; AE3–AE5. **Training:** T9, T18, T20.
+- **Goal:** One governed MCP path to Jira for every stand-up, blocker, approval, retro, and report task.
+- **Requirements:** R5–R10, R16, R17, R19–R22, R27, R28; F1, F3–F5, F7; AE3–AE5, AE7, AE12. **Training:** T9, T18, T20.
 - **Dependencies:** U1.
-- **Approach:** One Jira interface with real REST v3 / Agile clients and a synthetic fake (past sprints, active sprint, roles, defects, story points, stale and blocked tickets, adversarial descriptions). Resolve available transitions from the current issue, map configured names to IDs, evaluate role and evidence gates, execute eligible changes, fail closed otherwise. Rejections return the policy clause ID and text (R27). Pagination, bounded retry with jitter on 429/5xx, strict timeouts, idempotency keys.
-- **Tests:** AE3; AE4 (with cited clause); QA cannot perform PDM approval; Scrum Master override preserves both audit records; AE5 blocker without state change; unavailable transition fails closed; 401/403/429/5xx handling without duplicate writes; malicious description cannot change the proposed action.
-- **Verification:** synthetic board covers every state and gate; no write bypasses policy or audit.
+- **Approach:** Build the server in §3.10. Implement the synthetic fake backend first (past sprints, active sprint, roles, defects, story points, blocked tickets, adversarial descriptions), then the Jira Cloud REST v3 + Agile backend; keep the Rovo upstream backend as an optional adapter behind the same interface. Write tools resolve the actor from the signed token, resolve available transitions from the current issue, map configured status names to transition IDs, evaluate role and evidence gates, write the audit record, and execute or fail closed. Provide an ADK helper that builds `McpToolset`s with the tool filters in §3.10 and a `before_tool_callback` that injects the actor token. Publish the server's tool list in `docs/jira-mcp-tools.md`.
+- **Execution note:** Implement the fake backend and policy tests before connecting real Jira credentials. Use the MCP Inspector for manual checks.
+- **Tests:**
+  - AE3 through `request_transition`, and AE4 with the cited clause.
+  - QA cannot call `record_pdm_approval`.
+  - A Scrum Master `override_transition` preserves both audit records.
+  - AE5 through `flag_blocker` with no state change.
+  - A transition unavailable from the current state fails closed.
+  - 401/403/429/5xx are handled without duplicate writes (idempotency keys).
+  - A malicious description comes back wrapped as untrusted and cannot change the proposed action.
+  - A forged or missing actor token is rejected, and a role claimed in tool arguments is ignored.
+  - The contract test confirms the server's tools match the §3.10 catalog.
+  - The lint rule finds no Jira HTTP calls outside the server.
+  - The same suite passes over stdio and Streamable HTTP.
+- **Verification:** The synthetic board covers every state and gate. No write bypasses policy or audit. Every Jira task in the plan maps to a tested MCP tool.
 
 ### U3. LLM gateway: model abstraction, routing, fallback, budgets, semantic cache
 
@@ -554,8 +629,8 @@ Each unit lists the training topics it exercises (codes from §5).
 - **Goal:** Primary end-to-end stand-up workflow through the guaranteed demo surface.
 - **Requirements:** R1–R10, R19–R23, R26 (hook only); F1, F5; AE1–AE5. **Training:** T15–T19, T21, T22, T24, T26–T29.
 - **Dependencies:** U1–U4.
-- **Approach:** Root ADK `LlmAgent` with a structured routing decision and the four specialists as `AgentTool`s or sub-agents. Stand-up `Workflow`: open-window node, collect node (LCEL extraction chain per message), clarification via `RequestInput` when fields are missing, absence-check node (declared or free/busy), policy-call node, blocker node, close-and-summarize node. Collected ticket records and audit refs append to session state. `DatabaseSessionService` on Postgres; one session per channel and stand-up. History trimming and summarization for shared channel context. Stream ADK events to the UI's agent-activity panel. Manual "open/close window now" controls for demos. Next.js UI: three channels, role switcher (Dev, QA, PDM, Scrum Master), stand-up composer and summary, audit drawer.
-- **Tests:** AE1, AE2; two ticket records validated independently; free-form message missing fields triggers one clarification interrupt and no Jira call; valid update appears with audit ref; blocker and meeting request route correctly; trajectory reads Jira and calls the policy proposal path but has no raw write tool; retry does not duplicate a transition; resuming the persisted session after a simulated crash completes the stand-up; the stored event log reconstructs the run.
+- **Approach:** Root ADK `LlmAgent` with a structured routing decision and the four specialists as `AgentTool`s or sub-agents. Stand-up `Workflow`: open-window node, collect node (LCEL extraction chain per message), clarification via `RequestInput` when fields are missing, absence-check node (declared or free/busy), policy-call node, blocker node, close-and-summarize node. Jira access uses the stand-up `McpToolset` filter from §3.10 with the actor token injected by a `before_tool_callback`. Collected ticket records and audit refs append to session state. `DatabaseSessionService` on Postgres; one session per channel and stand-up. History trimming and summarization for shared channel context. Stream ADK events to the UI's agent-activity panel. Manual "open/close window now" controls for demos. Next.js UI: three channels, role switcher (Dev, QA, PDM, Scrum Master), stand-up composer and summary, audit drawer.
+- **Tests:** AE1, AE2; two ticket records validated independently; free-form message missing fields triggers one clarification interrupt and no Jira call; valid update appears with audit ref; blocker and meeting request route correctly; trajectory calls only the stand-up MCP tools, and write attempts outside the filter are refused; retry does not duplicate a transition; resuming the persisted session after a simulated crash completes the stand-up; the stored event log reconstructs the run.
 
 ### U6. Meeting scheduling with human-in-the-loop slot selection
 
@@ -570,7 +645,7 @@ Each unit lists the training topics it exercises (codes from §5).
 - **Goal:** Grounded answers, similar-blocker recall, policy citations.
 - **Requirements:** R25–R27, R29, R30; F6; AE9–AE11. **Training:** T2, T4, T6, T25, T31–T37, T43, T45.
 - **Dependencies:** U1–U5.
-- **Approach:** Implement §3.8. Knowledge ReAct agent with read-only tools (`search_kb`, `get_ticket`, `get_sprint_report`) as an ADK `LlmAgent` reason-act-observe tool loop, with LangChain retrievers (BM25, dense, ensemble with RRF) behind the `search_kb` tool; system prompt with `<context>` isolation and the "not enough information" fallback; citations required. Similar-blocker tool used by the stand-up blocker node. Ingestion endpoint used by n8n. Blue/green collection management CLI. RBAC metadata filtering.
+- **Approach:** Implement §3.8. Knowledge ReAct agent with read-only tools (`search_kb`, `get_ticket`, `get_sprint_report`) as an ADK `LlmAgent` reason-act-observe tool loop, with LangChain retrievers (BM25, dense, ensemble with RRF) behind the `search_kb` tool; system prompt with `<context>` isolation and the "not enough information" fallback; citations required. Jira lookups use the read-only knowledge `McpToolset` filter. Similar-blocker tool used by the stand-up blocker node. Ingestion endpoint used by n8n. Blue/green collection management CLI. RBAC metadata filtering.
 - **Tests:** chunk headers preserved; exact key (`SCRUM-42`) and paraphrase both top-3 (AE11); RBAC filter excludes restricted chunks; out-of-scope fallback (AE10); hash-based sync replaces only changed docs and removes stale chunks; blue/green swap blocked when the RAGAS gate fails; retro raw feedback cannot be ingested (rejected by source allowlist).
 
 ### U8. Irreversible anonymous retrospective
@@ -578,7 +653,7 @@ Each unit lists the training topics it exercises (codes from §5).
 - **Goal:** Anonymous feedback → themes → team-confirmed Jira actions.
 - **Requirements:** R2, R14–R16, R20, R32; F3; AE7. **Training:** T7, T15, T23, T28.
 - **Dependencies:** U1–U5.
-- **Approach:** One-time participation tokens, identity discarded before persistence, separate token and content stores. Retro `Workflow` on the local-model route (ADK `LiteLlm` to Ollama): `.batch()` theme tagging chain, grouping node, self-correcting summary loop (draft → validate "every theme supported by ≥ 2 feedback items, no identifying details" → redraft, max 2 retries), proposed actions, `RequestInput` for team confirmation of owner and date, then U2 creates Jira items. Content-free tracing. Only confirmed action items flow to the knowledge base.
+- **Approach:** One-time participation tokens, identity discarded before persistence, separate token and content stores. Retro `Workflow` on the local-model route (ADK `LiteLlm` to Ollama): `.batch()` theme tagging chain, grouping node, self-correcting summary loop (draft → validate "every theme supported by ≥ 2 feedback items, no identifying details" → redraft, max 2 retries), proposed actions, `RequestInput` for team confirmation of owner and date, then the `create_action_item` MCP tool creates the Jira items. Content-free tracing. Only confirmed action items flow to the knowledge base.
 - **Tests:** AE7 (no author link in data, logs, traces, prompts); reused/expired token rejected; identical submissions not correlatable; summary adds no unsupported claims; unconfirmed action creates nothing; confirmed action creates one item; injection in feedback cannot call tools; retro route never uses a cloud provider unless explicitly configured.
 
 ### U9. Sprint intelligence as a parallel ADK workflow
@@ -586,7 +661,7 @@ Each unit lists the training topics it exercises (codes from §5).
 - **Goal:** Four metric groups with non-evaluative explanations.
 - **Requirements:** R17, R18, R20, R22; F4; AE8. **Training:** T5, T23, T30, T46–T55.
 - **Dependencies:** U1–U4.
-- **Approach:** Implement §3.6. Deterministic metric executors (velocity over configured history, commitment vs. completion and spillover excluding mid-sprint additions, defects created/resolved/reopened, story points at sprint start per developer). Analyst agents receive only computed metrics and sprint facts. Report writer streams the narrative; a validator executor rejects forecasts, rankings, and uncited numbers (self-correcting loop, max 2 retries, then a template-only report). Expose to the root agent as an `AgentTool`. Generate the Mermaid diagram from the workflow edges.
+- **Approach:** Implement §3.6. Deterministic metric executors read sprint data through the read-only Jira MCP tools (velocity over configured history, commitment vs. completion and spillover excluding mid-sprint additions, defects created/resolved/reopened, story points at sprint start per developer). Analyst agents receive only computed metrics and sprint facts. Report writer streams the narrative; a validator executor rejects forecasts, rankings, and uncited numbers (self-correcting loop, max 2 retries, then a template-only report). Expose to the root agent as an `AgentTool`. Generate the Mermaid diagram from the workflow edges.
 - **Tests:** each metric against fixtures; missing story points → "unavailable", not zero; AE8 no ranking language; narrative cites only computed metrics; rerun on unchanged data reproduces metrics; tool callback blocks non-allowlisted tools; model callback masks emails in context; fan-out branches run in parallel and fan-in waits for all four.
 
 ### U10. n8n automation layer
@@ -791,6 +866,7 @@ Close with the pitch slide: client value, adaptability (open-source ADK, any mod
 | `cd backend && uv run ruff check .` | all |
 | `cd backend && uv run pytest tests/unit -v` | U1–U11 |
 | `cd backend && uv run pytest tests/integration -v` | U2–U13 |
+| `cd backend && uv run pytest tests/mcp -v` | U2 (tool catalog contract, both transports, policy inside write tools) |
 | `cd backend && uv run pytest tests/security -v` | U2, U4, U7, U8, U10, U13 |
 | `cd backend && uv run pytest tests/evals -v` | U5–U13 (offline fakes by default; `--run-live-evals` for model-backed runs) |
 | `cd backend && uv run python -m evals.ragas_report` | U7, U13 (writes CSV/Excel report) |
@@ -809,8 +885,9 @@ Unit and integration suites must run without external credentials. Live tests us
 **Risks and mitigations**
 
 - *ADK 2.0 graph APIs are new and may change between releases:* pin the ADK version at U1, verify the constructs in §3.6 against it in a one-day spike, and record differences in the decision log.
-- *Too many frameworks for the timeline:* each tool owns one clearly bounded job (ADK: agents and workflows; LangChain: chains and retrieval; n8n: glue). Minimum release (U1–U6) uses only ADK + gateway + guardrails. Cut order in §3.11.
-- *Agent output bypasses policy:* writes only through deterministic policy methods; trajectory tests assert no specialist holds a raw write client.
+- *Too many frameworks for the timeline:* each tool owns one clearly bounded job (ADK: agents and workflows; LangChain: chains and retrieval; n8n: glue). Minimum release (U1–U6) uses only ADK + gateway + guardrails. Cut order in §3.12.
+- *Agent output bypasses policy:* every Jira write is an MCP tool that runs the policy service and audit inside the server; actor identity comes from a signed token, not tool arguments; per-specialist tool filters limit what each agent can see.
+- *MCP adds a network hop and another service:* stdio transport in tests, Streamable HTTP in compose, health check in the demo start script; the fake backend keeps the demo offline.
 - *RAG answers drift from current policy:* hash-based sync, blue/green swaps gated on RAGAS, citations required.
 - *Retrospective identity leaks through telemetry, cache, or RAG:* anonymize before persistence, content-free spans, source allowlist forbids retro raw feedback, cache disabled on retro routes, local model by default.
 - *Local models too weak on demo hardware:* tier config allows a cloud fallback for non-retro tasks; record measured latency per tier in the decision log.
@@ -856,7 +933,7 @@ Unit and integration suites must run without external credentials. Live tests us
 | Unit | Done when |
 |---|---|
 | U1 | Contracts, repositories, settings, prompt library, redaction, and audit writes pass offline tests. |
-| U2 | Synthetic and sandbox Jira flows enforce every role and evidence gate without bypass; rejections cite policy. |
+| U2 | The Jira MCP server exposes the full §3.10 catalog; synthetic and sandbox flows enforce every role and evidence gate inside the write tools; rejections cite policy; no Jira call exists outside the server. |
 | U3 | Routing, fallback, budgets, structured-output retries, and semantic cache pass tests; spans emitted. |
 | U4 | Red-team and false-positive sets meet thresholds; circuit breaker escalates and audits. |
 | U5 | The UI completes a timed stand-up from checkpointed state and publishes the governed summary. |
@@ -876,6 +953,7 @@ Unit and integration suites must run without external credentials. Live tests us
 - `2026-12-08` Initial `plan.md`: text-first Teams adapter + simulator, Jira via Python MCP server, Google ADK + Gemini, hybrid BM25 + vector RRF memory; RBAC transition engine.
 - `2026-12-12` Product Contract and implementation plan: custom channel app guaranteed surface, direct Jira/Graph interfaces (MCP deferred), RAG and long-term memory deferred, evidence-gated policy, irreversible retro anonymity, meeting scheduling added, follow-up/stale nudges removed.
 - `2026-12-15` v3 training-aligned revision: R1–R24 preserved; R25–R32 and AE9–AE15 added; Google ADK kept and upgraded to ADK 2.0 graph workflows, with LangGraph/MAF concepts mapped to ADK equivalents (§3.6) per team decision; bounded hybrid RAG reinstated over team knowledge only (no retro content); n8n, LLM gateway, guardrails, multimodal evidence, observability, and evaluation pyramid added as units U3, U4, U7, U10, U11, U13; units renumbered U1–U13.
+- `2026-12-16` Jira access moved to a project-owned Jira MCP server (KTD3 revised, §3.10) per team requirement: 23-tool catalog covering every Jira task in the plan, policy and audit enforced inside write tools, signed actor token, per-specialist `McpToolset` filters, fake / Jira REST / optional Atlassian Rovo MCP backends. Microsoft Graph calendar stays a direct interface.
 
 ---
 
@@ -885,12 +963,12 @@ The 18 issues in `aqadeer79/ai-scrum-master` follow the original Phase 0–6 tas
 
 | Issue (old task) | Action | New unit | Why |
 |---|---|---|---|
-| 1 Init monorepo, tooling, `AGENTS.md` | Revise | U1 | Dependencies change: pin `google-adk` 2.x; add `langchain-*`, `litellm`, `ragas`, `deepeval`; drop `mcp`; Teams SDKs become optional. |
+| 1 Init monorepo, tooling, `AGENTS.md` | Revise | U1 | Dependencies change: pin `google-adk` 2.x; add `langchain-*`, `litellm`, `ragas`, `deepeval`; keep `mcp` (Jira MCP server); Teams SDKs become optional. |
 | 2 Settings and core contracts (RBAC) | Revise | U1 | Add evidence gates, Scrum Master role, meeting, retro, report, gateway, guardrail, feedback contracts; new status names. |
 | 3 Persistence, user-role directory | Revise | U1 | Add checkpoint tables, separate retro token store, meeting requests, feedback; remove `nudge_history`. |
 | 4 Security utilities (PII + RBAC engine) | Revise / split | U1, U2, U4 | Policy becomes role + evidence gates per the BRD table; guardrails move to U4. |
-| 5 Jira client + mock fixtures | Revise (minor) | U2 | New workflow states, story points, defects, past sprints, adversarial text. |
-| 6 Jira MCP server | Close (deferred) | — | KTD3 keeps direct interfaces; MCP is post-POC. |
+| 5 Jira client + mock fixtures | Revise | U2 | Becomes the MCP server's backends (fake and Jira REST); new workflow states, story points, defects, past sprints, adversarial text. |
+| 6 Jira MCP server | Revise (keep) | U2 | Implement the 23-tool catalog in §3.10 with policy and audit inside write tools, signed actor token, and `McpToolset` filters. |
 | 7 Chunker and embedding client | Revise | U7 | Team knowledge sources only; Ollama/Gemini embeddings; source allowlist. |
 | 8 Hybrid search with RRF | Keep, extend | U7 | Add query expansion, HyDE, rerank, RBAC filter, hash sync, blue/green. |
 | 9 `StandupAgent` (ADK) | Revise | U5 | ADK 2.0 stand-up workflow, 15-minute window, absence checks, evidence gates. |
