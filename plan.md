@@ -1,7 +1,7 @@
 # AI Scrum Master POC — Plan (v3, training-aligned showcase)
 
 > **Status:** Proposed revision, 2026-12-15; Jira access moved to a Jira MCP server on 2026-12-16 (KTD3, §3.10). Supersedes the 2026-12-08 `plan.md` (ADK + MCP + RAG execution plan) and the 2026-12-12 Product Contract / Implementation Plan.
-> **What changed:** The business requirements (R1–R24, F1–F5, AE1–AE8) are preserved unchanged. New requirements R25–R32 add the AI capabilities needed to exercise every technical topic from the Nisum AI Engineering training. Orchestration stays on **Google ADK**, upgraded to **ADK 2.0 graph workflows** so that every orchestration concept taught with LangGraph and Microsoft Agent Framework (state graphs, checkpoints, human-in-the-loop pauses, supervisor routing, fan-out/fan-in, middleware, context providers, skills) is implemented with its ADK equivalent (§3.6). LangChain is used for LCEL chains and the RAG pipeline. **RAG, guardrails, model routing, semantic caching, multimodal input, and RAGAS/DeepEval evaluation** move from "deferred" into bounded, demonstrable units. Since 2026-12-16 the tool stack is Google-first and entirely free (§3.14). See §5–§6 for the coverage matrices, §12 for the decision log, and Appendix A for the GitHub issue impact.
+> **What changed:** The business requirements (R1–R24, F1–F5, AE1–AE8) are preserved unchanged. New requirements R25–R32 add the AI capabilities needed to exercise every technical topic from the Nisum AI Engineering training. Orchestration stays on **Google ADK**, upgraded to **ADK 2.0 graph workflows** so that every orchestration concept taught with LangGraph and Microsoft Agent Framework (state graphs, checkpoints, human-in-the-loop pauses, supervisor routing, fan-out/fan-in, middleware, context providers, skills) is implemented with its ADK equivalent (§3.6). LangChain is used for LCEL chains and the RAG pipeline. **RAG, guardrails, model routing, semantic caching, multimodal input, and RAGAS/DeepEval evaluation** move from "deferred" into bounded, demonstrable units. Since 2026-12-16 the tool stack is Google-first and free except for the paid Gemini API (§3.14). See §5–§6 for the coverage matrices, §12 for the decision log, and Appendix A for the GitHub issue impact.
 
 ---
 
@@ -17,7 +17,7 @@
 | "Is our data safe?" | Synthetic data, PII redaction before any model call, irreversible retrospective anonymity, a local-model route (Ollama) for sensitive paths, and calendar free/busy only (R2, R4, R14, R32). |
 | "Will it lock us into one vendor?" | Open-source Google ADK with model-agnostic routing (Gemini in the cloud or Google's open Gemma models running locally, through one gateway), LangChain for retrieval, and Jira through a standard MCP server. Channel, Jira, and calendar sit behind replaceable interfaces (KTD2, KTD3, KTD10). |
 | "How do we know it's accurate?" | A four-level AI testing pyramid with RAGAS, DeepEval, agent trajectory evals, red teaming, golden datasets, and CI quality gates (R31). |
-| "What will it cost to run?" | The POC uses only free tools and services, mostly Google (§3.14). For clients: tiered model routing, provider fallback, token budgets, and semantic caching, with cost and latency shown live in an operations panel (R30). |
+| "What will it cost to run?" | The POC's only paid service is the Gemini API, with a hard monthly budget; everything else is free (§3.14). For clients: tiered model routing, provider fallback, token budgets, and semantic caching, with cost and latency shown live in an operations panel (R30). |
 
 **What management will see.** A 15-minute scripted demo (§7) across the three channels: a governed stand-up, an evidence-gated Jira transition and a rejected one, a blocker with similar past blockers recalled from team memory, a human-approved meeting booking, an anonymous retrospective, a sprint intelligence report built by a parallel multi-agent workflow, a blocked prompt-injection attempt, and a live quality/cost dashboard.
 
@@ -270,7 +270,7 @@ New examples:
 - The team Scrum Master is available to validate the initial policies and outputs.
 - The custom channel application can represent the three-channel experience without any paid chat platform.
 - **New:** Demo machines can run Docker or Podman with Postgres (with pgvector) and Ollama serving Google's open Gemma models (a small Gemma 4 chat/vision model, ShieldGemma, and EmbeddingGemma).
-- **New:** A free Gemini API key from Google AI Studio is available for the cloud tiers. Free-tier content may be used by Google to improve its products, so only synthetic data is ever sent (R32).
+- **New:** A paid Gemini API key (Google AI Studio project with billing enabled) is available for the cloud tiers. On the paid tier Google does not use prompts or responses to improve its products. The POC still sends only synthetic data, following the training's data rule (R32).
 - **New:** All tools and services are free (§3.14): a Jira Cloud Free site (up to 10 users), free Google accounts for Calendar and Meet, and open-source software run locally.
 
 ---
@@ -331,7 +331,7 @@ flowchart TB
   KA -.-> Cache
   SI -.-> Router
   Router -.-> Ollama[Ollama: local Gemma models]
-  Router -.-> Gemini[Gemini API free tier]
+  Router -.-> Gemini[Gemini API, paid tier]
   API --> Store[(Postgres: workflow, audit,<br/>checkpoints, token store)]
   RAG --> VDB[(Postgres + pgvector<br/>kb_v1 / kb_v2 tables)]
   Sup -.-> OTel[OpenTelemetry → trace viewer]
@@ -356,7 +356,7 @@ The training's rule is to start with the simplest construct and add autonomy onl
 
 ### 3.4 Model routing and runtime parameters
 
-Model identifiers live in config only; pick current free-tier IDs at U3 and record them in the decision log. Cloud tiers use the free Gemini API (Google AI Studio key); local tiers use Google's open Gemma models through Ollama.
+Model identifiers live in config only; pick current model IDs at U3 and record them in the decision log. Cloud tiers use the paid Gemini API (Google AI Studio key with billing); local tiers use Google's open Gemma models through Ollama.
 
 | Task | Tier | Temperature | Notes |
 |---|---|---|---|
@@ -430,7 +430,7 @@ The rails are built in-house on ADK callbacks and plugins with Google's ShieldGe
 
 - **Sources:** `docs/team/` (Definition of Done, working agreements, Jira policy file), generated sprint reports, cutoff stand-up summaries, confirmed retro action items. All synthetic.
 - **Ingestion:** structure-aware recursive chunking (~300 characters target with sentence overlap; header prefix such as `[Sprint 14 | SCRUM-102 | Stand-up summary]`); semantic chunking compared on the golden set and recorded in the decision log.
-- **Embeddings:** Google's EmbeddingGemma via Ollama by default (local, free, no rate limits); Gemini embeddings (free tier) as a configurable alternative. Same model for ingestion and query.
+- **Embeddings:** Google's EmbeddingGemma via Ollama by default (local, free, no rate limits); Gemini embeddings (paid API) as a configurable alternative. Same model for ingestion and query.
 - **Stores:** Postgres with the free `pgvector` extension for dense vectors (no separate vector database); `rank-bm25` lexical index; metadata `doc_type, sprint_id, issue_keys, audience_roles, source_hash, created_at`.
 - **Retrieval:** query expansion (multi-query) for short queries, HyDE for vague questions, dense + BM25 merged with Reciprocal Rank Fusion (`1/(60+rank)`), top-50 → rerank with a small open-source cross-encoder (free, runs locally) → top-5, RBAC metadata filter applied before ranking.
 - **Freshness:** SHA-256 document hashes; Jira and Git webhooks (signed endpoint in the backend) trigger re-ingestion of changed sources only; stale chunks deleted by document ID before insert.
@@ -576,14 +576,14 @@ ai-scrum-master/
 
 ---
 
-### 3.14 Tool stack and cost (Google-first, all free)
+### 3.14 Tool stack and cost (Google-first, free except Gemini)
 
-Team rule (2026-12-16): use Google tools wherever one fits, and use only free tools and services. Where no free Google option exists, the plan uses free open-source software run locally.
+Team rule (2026-12-16): use Google tools wherever one fits, and use only free tools and services, with one exception the team approved: the paid Gemini API. Where no free Google option exists, the plan uses free open-source software run locally.
 
 | Need | Tool | Google? | Cost | Notes |
 |---|---|---|---|---|
 | Agent framework | Google ADK 2.0 | Yes | Free (open source) | Workflows, sessions, callbacks, skills, `adk eval`, `adk web` |
-| Cloud LLM | Gemini API, free tier (Google AI Studio key) | Yes | Free | Rate-limited; free-tier content may be used by Google, so synthetic data only |
+| Cloud LLM | Gemini API, paid tier (Google AI Studio key with billing) | Yes | **Paid (pay per token)** | Higher rate limits; content not used to improve Google products; budget alert and hard per-run token caps (R30) |
 | Local LLMs | Gemma 4 (chat, vision), ShieldGemma (safety), EmbeddingGemma (embeddings) run in Ollama | Models: Yes; Ollama: no | Free | Retro processing and offline mode |
 | Calendar and meetings | Google Calendar API (`freebusy.query`, `events.insert`) with Google Meet links | Yes | Free with Google accounts | Replaces Microsoft Graph and Outlook |
 | Email notifications (optional) | Gmail API | Yes | Free | Blocker and approval emails |
@@ -592,14 +592,16 @@ Team rule (2026-12-16): use Google tools wherever one fits, and use only free to
 | Chains and retrieval | LangChain (LCEL, BM25 retriever) and a small open-source cross-encoder reranker | No | Free (open source) | Training topics |
 | Database and vectors | Postgres with `pgvector` | No | Free (open source) | One database for app data, sessions, scheduler jobs, and vectors |
 | Scheduling | APScheduler inside FastAPI | No | Free | Replaces n8n |
-| Evaluation | `adk eval`, RAGAS, DeepEval (open-source library only) | ADK: Yes | Free | Gemini free tier as judge |
+| Evaluation | `adk eval`, RAGAS, DeepEval (open-source library only) | ADK: Yes | Free | Gemini (pinned version) as judge |
 | Observability | ADK OpenTelemetry tracing, `adk web`, app ops panel | Yes (ADK) | Free | No separate trace product |
 | Backend, frontend, runtime | Python, FastAPI, Pydantic, Next.js, Docker or Podman | No | Free | Local only; no cloud hosting |
 | Source and CI | GitHub (public repo) and GitHub Actions | No | Free | |
 
 **Removed to unify the stack:** Microsoft Graph and Microsoft 365 calendar, the Microsoft Teams adapter, Llama Guard, NVIDIA NeMo Guardrails, ChromaDB, Langfuse or Arize Phoenix, OpenRouter or Groq, Postman, and n8n.
 
-**What would cost money later (not in the POC):** a client pilot with real data should use a paid Gemini tier or Vertex AI so content is not used for training; Google Chat needs Google Workspace; Jira beyond 10 users needs a paid plan; cloud hosting (for example Cloud Run) needs a billing account.
+**Cost control for Gemini:** set a billing budget alert on the Google Cloud project; route simple and private tasks to local Gemma; cache knowledge answers; cap tokens per run; run evals on a schedule instead of every commit; show spend per stand-up and per sprint in the ops panel.
+
+**What would cost money later (not in the POC):** a client pilot may move to Vertex AI for enterprise controls (data residency, VPC); Google Chat needs Google Workspace; Jira beyond 10 users needs a paid plan; cloud hosting (for example Cloud Run) needs a billing account.
 
 ## 4. Implementation Units
 
@@ -743,7 +745,7 @@ Every training topic, where it lives in the POC, and how leadership will see it.
 | T5 | Chain of Thought prompting | Risk analyst prompt reasons step-by-step in a hidden field before structured output | U9 | Trace view in Scene 8 |
 | T6 | ReAct (Reason–Act–Observe) | Knowledge agent tool loop | U7 | Scene 6 trace |
 | T7 | Data security, synthetic data, no client data to public LLMs | Synthetic Jira/docs; local-model privacy route; redaction | U1, U3, U8 | Scene 7 |
-| T8 | Dev environment: Python, Ollama, Gemini key, Groq/OpenRouter, Postman | Compose with Ollama (Gemma); free Gemini key; Gemini-to-Gemma fallback; FastAPI's built-in API docs instead of Postman | U3, U13 | README |
+| T8 | Dev environment: Python, Ollama, Gemini key, Groq/OpenRouter, Postman | Compose with Ollama (Gemma); paid Gemini key; Gemini-to-Gemma fallback; FastAPI's built-in API docs instead of Postman | U3, U13 | README |
 | T9 | Wrapper vs model; deterministic vs probabilistic | Deterministic policy/metrics around probabilistic agents | U2, U9 | Scenes 2, 8 |
 | T10 | LangChain abstraction layer, provider switching | `ModelRouter` switching between Gemini and local Gemma; LangChain model wrappers inside LCEL chains | U3 | Scene 9 (provider switch) |
 | T11 | Runtime parameters: temperature, max tokens, timeout, streaming | §3.4 table enforced from config | U3 | Config walkthrough |
@@ -967,7 +969,7 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
 | Scheduler double-posts or misses the stand-up after a restart | M | M | Postgres job store, idempotency key per team and date, misfire grace period, single scheduler lock, restart test. | U10 |
 | Wrong time because of timezone or daylight saving | L | M | Store schedules with an IANA timezone; DST boundary test. | U10 |
 | Client Jira workflow names differ | L | M | Resolve transitions at runtime; map names in configuration. | U2 |
-| Free-tier Gemini rate limits hit during build or demo | M | M | Cache, Gemini-to-Gemma fallback, offline mode; spread eval runs over the day. | U3 |
+| Gemini spend higher than expected (eval runs, retries, long prompts) | M | M | Billing budget alert; per-run token caps; local Gemma for simple tasks; semantic cache; scheduled eval runs; spend shown in the ops panel. | U3 |
 | Demo team members haven't shared free/busy with the assistant account | M | L | Setup checklist; the meeting flow reports "availability unknown" instead of guessing. | Week 5 |
 
 *AI quality*
@@ -1033,7 +1035,7 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
 - Offline tests and the scripted demonstration work without external credentials.
 - Live integrations use sandbox accounts, least-privilege access, explicit configuration, and visible failure behavior.
 - The team Scrum Master validates policy gates, stand-up summary, blocker flow, retrospective output, report interpretation, and golden datasets.
-- Documentation covers setup, synthetic data, optional credentials, demo roles, schedule settings, model tiers, and free-tier limits.
+- Documentation covers setup, synthetic data, optional credentials, demo roles, schedule settings, model tiers, and the Gemini budget settings.
 - Abandoned experiments, unused dependencies, stale adapters, and dead-end code are removed.
 
 **Unit completion**
@@ -1062,6 +1064,7 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
 - `2026-12-12` Product Contract and implementation plan: custom channel app guaranteed surface, direct Jira/Graph interfaces (MCP deferred), RAG and long-term memory deferred, evidence-gated policy, irreversible retro anonymity, meeting scheduling added, follow-up/stale nudges removed.
 - `2026-12-15` v3 training-aligned revision: R1–R24 preserved; R25–R32 and AE9–AE15 added; Google ADK kept and upgraded to ADK 2.0 graph workflows, with LangGraph/MAF concepts mapped to ADK equivalents (§3.6) per team decision; bounded hybrid RAG reinstated over team knowledge only (no retro content); n8n, LLM gateway, guardrails, multimodal evidence, observability, and evaluation pyramid added as units U3, U4, U7, U10, U11, U13; units renumbered U1–U13.
 - `2026-12-16` Google-first, free-only stack (§3.14): Microsoft Graph replaced by Google Calendar with Google Meet links; Teams adapter replaced by a deferred Google Chat adapter; Llama Guard → ShieldGemma; ChromaDB → pgvector; embeddings → EmbeddingGemma or Gemini; fallback is Gemini → smaller Gemini → local Gemma; Langfuse/Phoenix, OpenRouter/Groq, NeMo, and Postman removed.
+- `2026-12-16` Gemini API moved to the paid tier (team decision): content not used for Google product improvement, higher limits; budget alert and token caps added; synthetic-data-only rule kept.
 - `2026-12-16` Team review: n8n dropped from the core build (KTD9 revised; built-in scheduler posts the stand-up prompt at the configured local time; webhook and notifier in the backend; n8n kept only as an optional stretch). Effort-reduction target changed from 60–70% to 20–30%. Demo storyline rewritten as a timed run of show with fallbacks and Q&A prep. Risks restructured by category with likelihood, impact, and check-by dates.
 - `2026-12-16` Jira access moved to a project-owned Jira MCP server (KTD3 revised, §3.10) per team requirement: 23-tool catalog covering every Jira task in the plan, policy and audit enforced inside write tools, signed actor token, per-specialist `McpToolset` filters, fake / Jira REST / optional Atlassian Rovo MCP backends. Microsoft Graph calendar stays a direct interface.
 
