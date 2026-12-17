@@ -178,6 +178,7 @@ async def test_calls_are_stored_and_traced_without_their_content(database, monke
     assert "words" not in stored.model_dump_json() + str(dict(span.attributes))
 
 
+@pytest.mark.expects_errors
 async def test_a_broken_call_log_does_not_lose_the_answer():
     async def broken(_record):
         raise RuntimeError("database is down")

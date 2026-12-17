@@ -217,6 +217,7 @@ async def run_agent(provider, *, allowed, budget):
     return None, run
 
 
+@pytest.mark.expects_errors
 async def test_ae15_a_repeated_tool_call_halts_the_run_and_reaches_the_scrum_master(database):
     provider = Looping("gemini")
     error, run = await run_agent(
@@ -239,6 +240,7 @@ async def test_ae15_a_repeated_tool_call_halts_the_run_and_reaches_the_scrum_mas
     assert run.run_id in told[0]
 
 
+@pytest.mark.expects_errors
 async def test_the_model_call_limit_also_halts_a_loop():
     error, _ = await run_agent(
         Looping("gemini"), allowed={"get_issue"}, budget=BudgetSettings(max_model_calls=2)
@@ -246,6 +248,7 @@ async def test_the_model_call_limit_also_halts_a_loop():
     assert error.rail == "model_call_limit"
 
 
+@pytest.mark.expects_errors
 async def test_tools_outside_the_allowlist_never_run():
     error, _ = await run_agent(Looping("gemini"), allowed={"other"}, budget=BudgetSettings())
     assert error.rail == "tool_allowlist"

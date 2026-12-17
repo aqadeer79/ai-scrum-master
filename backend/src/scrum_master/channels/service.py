@@ -135,7 +135,10 @@ class ChannelService:
         if standup is None:
             raise NotFoundError("There is no such stand-up.")
         async with self._locks[f"standup:{standup.team_id}"]:
-            await self._run_trigger(Trigger.CLOSE, standup.team_id, standup_id, requested_by)
+            # Look again, because the timer may have closed it while this request waited.
+            standup = await self._deps.standups.get(standup_id)
+            if standup.is_open:
+                await self._run_trigger(Trigger.CLOSE, standup.team_id, standup_id, requested_by)
         return await self._deps.standups.get(standup_id)
 
     async def close_expired(self) -> None:

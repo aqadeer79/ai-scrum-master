@@ -56,6 +56,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+markers = ["expects_errors: the test causes an error on purpose, so one may be logged"]
 
 [tool.ruff]
 line-length = 100

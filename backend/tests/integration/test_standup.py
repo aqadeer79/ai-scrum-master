@@ -1,5 +1,6 @@
 """The stand-up from message to ticket, on the offline board (U5)."""
 
+import asyncio
 import json
 
 import pytest
@@ -244,7 +245,19 @@ async def test_the_summary_lists_each_update_and_is_posted_once(team, standup):
     assert attendance(closed)["ali"] is Attendance.RESPONDED
     assert "SCRUM-101 moved to Ready for Test" in closed.summary
     posted = await team.app.deps.messages.recent("phoenix", STANDUP)
+    assert [message.text for message in posted][-1] == closed.summary
     assert sum(message.text.startswith("Stand-up summary") for message in posted) == 1
+
+
+async def test_the_timer_and_the_button_can_close_at_the_same_time(team, standup):
+    team.clock.advance(16)
+    await asyncio.gather(
+        team.app.channels.close_expired(),
+        team.app.channels.close_standup(standup.standup_id, "hina"),
+    )
+    posted = await team.app.deps.messages.recent("phoenix", STANDUP)
+    assert sum(message.text.startswith("Stand-up summary") for message in posted) == 1
+    assert not any("went wrong" in message.text for message in posted)
 
 
 async def test_closing_drops_unanswered_questions(team, standup):
@@ -340,6 +353,7 @@ async def test_a_question_survives_a_restart(team, standup, restart):
 
 
 @pytest.mark.parametrize("lost", ["before", "after"])
+@pytest.mark.expects_errors
 async def test_a_crash_while_moving_a_ticket_is_repaired_by_sending_again(
     team, standup, restart, lost
 ):
@@ -389,6 +403,7 @@ async def test_the_stored_events_show_what_a_run_did(team, standup, restart):
 # When the models misbehave
 
 
+@pytest.mark.expects_errors
 async def test_ae15_a_runaway_run_is_stopped_and_handed_over(team, standup, monkeypatch):
     monkeypatch.setattr(team.app.settings.budgets, "max_graph_steps", 3)
     (notice, reply) = await team.say("ali", f"SCRUM-101 {READY_FOR_TEST}")
@@ -399,6 +414,7 @@ async def test_ae15_a_runaway_run_is_stopped_and_handed_over(team, standup, monk
     assert entries[-1].action == "circuit_breaker"
 
 
+@pytest.mark.expects_errors
 async def test_without_any_model_the_person_is_told_to_try_again(restart, standup):
     settings = offline_settings()
     team = restart(router=ModelRouter(settings, {}))

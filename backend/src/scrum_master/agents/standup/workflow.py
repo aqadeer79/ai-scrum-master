@@ -283,9 +283,8 @@ def build_close_workflow(deps: AgentDeps) -> Workflow:
         for message in await deps.messages.open_prompts(turn.team_id, ChannelKind.STANDUP):
             if message.prompt.kind in (PromptKind.CLARIFICATION, PromptKind.CONFIRM_RESOLVED):
                 await deps.messages.close_prompt(message.prompt.prompt_id, EXPIRED)
-        yield Event(
-            output=standup.model_copy(update={"attendees": await attendance(deps, standup)})
-        )
+        attendees = await attendance(deps, standup)
+        yield Event(output=standup.model_copy(update={"attendees": attendees}), route="continue")
 
     async def close_and_summarize(ctx: Context, node_input: Standup):
         """Close the window and post the summary."""
@@ -299,7 +298,8 @@ def build_close_workflow(deps: AgentDeps) -> Workflow:
         yield say(Reply(text=text, outcomes=tuple(outcomes)))
 
     return Workflow(
-        name="standup_close", edges=[("START", node(check_absences), node(close_and_summarize))]
+        name="standup_close",
+        edges=[("START", node(check_absences), {"continue": node(close_and_summarize)})],
     )
 
 
