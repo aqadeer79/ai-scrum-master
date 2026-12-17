@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import type { AuditRecord, ChannelMessage, TeamMember } from "@/contracts";
+import { countdown, groupByAction, show } from "./format";
+import { auditIds, draftMessage, mergeMessages, reloadMessages } from "./messages";
+import { parseEvents } from "./stream";
+
+const ali = { member_id: "ali", team_id: "phoenix" } as TeamMember;
+const message = (id: string, text = id) =>
+  ({ ...draftMessage(ali, "standup", text), message_id: id, delivery: undefined }) as ChannelMessage;
+
+describe("messages", () => {
+  it("replaces known messages in place and appends new ones", () => {
+    const merged = mergeMessages(
+      [message("a"), message("b")],
+      [message("a", "edited"), message("c")],
+    );
+    expect(merged.map((item) => item.text)).toEqual(["edited", "b", "c"]);
+  });
+
+  it("keeps messages that were never delivered when reloading", () => {
+    const unsent = { ...draftMessage(ali, "standup", "hello"), delivery: "failed" as const };
+    const reloaded = reloadMessages([message("old"), unsent], [message("a")]);
+    expect(reloaded.map((item) => item.text)).toEqual(["a", "hello"]);
+  });
+
+  it("makes IDs that the API accepts", () => {
+    expect(draftMessage(ali, "standup", "x").message_id).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+  });
+
+  it("finds each audited action once", () => {
+    const results = [{ action_id: "1" }, { action_id: null }, { action_id: "2" }];
+    const reply = { ...message("a"), audit_ids: ["2"], outcomes: [{ results }] };
+    expect(auditIds(reply as unknown as ChannelMessage)).toEqual(["2", "1"]);
+  });
+});
+
+describe("the event stream", () => {
+  it("joins events split between chunks and skips heartbeats", async () => {
+    const chunks = [": connected\n\nda", 'ta: {"n": 1}\n', '\n: still here\n\ndata: {"n": 2}\n\n'];
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+        controller.close();
+      },
+    });
+    const seen = [];
+    for await (const event of parseEvents<{ n: number }>(body)) seen.push(event.n);
+    expect(seen).toEqual([1, 2]);
+  });
+});
+
+describe("formatting", () => {
+  it("counts down and stops at zero", () => {
+    const now = Date.parse("2026-12-17T09:00:00Z");
+    expect(countdown("2026-12-17T09:04:09Z", now)).toBe("4:09");
+    expect(countdown("2026-12-17T08:00:00Z", now)).toBe("0:00");
+  });
+
+  it("groups audit entries by action, newest first", () => {
+    const entry = (action_id: string, occurred_at: string) =>
+      ({ action_id, occurred_at }) as AuditRecord;
+    const groups = groupByAction([entry("a", "1"), entry("b", "2"), entry("a", "3")]);
+    expect(groups.map((group) => [group.actionId, group.entries.length])).toEqual([
+      ["a", 2],
+      ["b", 1],
+    ]);
+  });
+
+  it("shows nested values as text", () => {
+    expect(show({ build_version: "1.4.2", files: [] })).toBe("Build version: 1.4.2; Files: –");
+  });
+});

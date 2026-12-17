@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#f6f7f5, #151816);
+  --surface: light-dark(#ffffff, #1c201e);
+  --sunken: light-dark(#eceeea, #262b28);
+  --line: light-dark(#d9ddd6, #353b37);
+  --ink: light-dark(#1b211d, #e9ede9);
+  --muted: light-dark(#59635c, #a3aea6);
+  --brand: light-dark(#17633f, #7fd0a4);
+  --brand-soft: light-dark(#e0f0e6, #1e3a2c);
+  --on-brand: light-dark(#ffffff, #0f1c15);
+  --warn: light-dark(#8a4b00, #f0b565);
+  --warn-soft: light-dark(#fcefd9, #3d2d14);
+  --bad: light-dark(#a3261c, #f59a90);
+  --bad-soft: light-dark(#fce8e5, #43211d);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
