@@ -2,17 +2,47 @@
 
 import hashlib
 import secrets
+from contextlib import suppress
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 
-from scrum_master.contracts import AnswerFeedback, AuditRecord, MeetingRequest, TeamMember
+from scrum_master.contracts import (
+    Absence,
+    AnswerFeedback,
+    AuditRecord,
+    ChannelKind,
+    ChannelMessage,
+    Confirmation,
+    ConfirmationKind,
+    JiraWriteResult,
+    MeetingRequest,
+    ModelCallRecord,
+    PolicyResult,
+    Standup,
+    TeamMember,
+    TicketOutcome,
+    Upload,
+    new_id,
+    utc_now,
+)
 from scrum_master.db.engine import SessionFactory
 from scrum_master.db.models import (
+    AbsenceRow,
     AnswerFeedbackRow,
     AuditRow,
+    ChannelMessageRow,
+    ConfirmationRow,
+    JiraWriteRow,
     MeetingRequestRow,
+    ModelCallRow,
     RetroTokenRow,
+    StandupRow,
     TeamMemberRow,
+    TicketOutcomeRow,
+    UploadRow,
 )
 
 
@@ -131,6 +161,365 @@ class AuditRepository:
         async with self._sessions() as session:
             rows = list(await session.scalars(query))
         return [AuditRecord.model_validate(row.document) for row in reversed(rows)]
+
+
+class ConfirmationRepository:
+    """Single-use confirmations. One lasts an hour and works once, for one target."""
+
+    LIFETIME = timedelta(hours=1)
+
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def add(self, confirmation: Confirmation) -> None:
+        """Store it once. Adding the same ID again changes nothing, so it cannot be renewed."""
+        with suppress(IntegrityError):
+            async with self._sessions.begin() as session:
+                session.add(ConfirmationRow(**confirmation.model_dump()))
+
+    def _usable(self, confirmation_id: str, kind: ConfirmationKind, target: str, by: str, key: str):
+        row = ConfirmationRow
+        return (
+            row.confirmation_id == confirmation_id,
+            row.kind == kind,
+            row.target == target,
+            row.confirmed_by == by,
+            row.created_at > utc_now() - self.LIFETIME,
+            # The request that used it may be repeated.
+            or_(row.used_at.is_(None), row.used_for == key),
+        )
+
+    async def is_usable(
+        self, confirmation_id: str, kind: ConfirmationKind, target: str, by: str, key: str
+    ) -> bool:
+        conditions = self._usable(confirmation_id, kind, target, by, key)
+        async with self._sessions() as session:
+            return await session.scalar(select(ConfirmationRow).where(*conditions)) is not None
+
+    async def use(
+        self, confirmation_id: str, kind: ConfirmationKind, target: str, by: str, key: str
+    ) -> bool:
+        """Spend it in one statement, so two requests cannot both succeed."""
+        statement = (
+            update(ConfirmationRow)
+            .where(*self._usable(confirmation_id, kind, target, by, key))
+            .values(used_at=func.coalesce(ConfirmationRow.used_at, utc_now()), used_for=key)
+        )
+        async with self._sessions.begin() as session:
+            return (await session.execute(statement)).rowcount == 1
+
+    async def latest_used(
+        self, kind: ConfirmationKind, target: str, since: datetime
+    ) -> Confirmation | None:
+        query = (
+            select(ConfirmationRow)
+            .where(
+                ConfirmationRow.kind == kind,
+                ConfirmationRow.target == target,
+                ConfirmationRow.used_at >= since,
+            )
+            .order_by(ConfirmationRow.used_at.desc())
+            .limit(1)
+        )
+        async with self._sessions() as session:
+            row = await session.scalar(query)
+        if row is None:
+            return None
+        return Confirmation(**{name: getattr(row, name) for name in Confirmation.model_fields})
+
+    async def clear(self) -> None:
+        """For resetting the demo board, whose old approvals must not carry over."""
+        async with self._sessions.begin() as session:
+            await session.execute(delete(ConfirmationRow))
+
+
+class UploadRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def add(
+        self,
+        *,
+        uploaded_by: str,
+        filename: str,
+        media_type: str,
+        content: bytes,
+        file_ref: str | None = None,
+    ) -> Upload:
+        upload = Upload(
+            file_ref=file_ref or new_id(),
+            uploaded_by=uploaded_by,
+            filename=filename,
+            media_type=media_type,
+            size_bytes=len(content),
+        )
+        values = upload.model_dump(exclude={"size_bytes"})
+        async with self._sessions.begin() as session:
+            session.add(UploadRow(**values, content=content))
+        return upload
+
+    async def get(self, file_ref: str) -> tuple[Upload, bytes] | None:
+        async with self._sessions() as session:
+            row = await session.get(UploadRow, file_ref)
+        if row is None:
+            return None
+        names = set(Upload.model_fields) - {"size_bytes"}
+        upload = Upload(**{name: getattr(row, name) for name in names}, size_bytes=len(row.content))
+        return upload, row.content
+
+
+class WriteConflictError(Exception):
+    """The idempotency key was already used for a different request."""
+
+
+@dataclass(frozen=True)
+class JiraWriteState:
+    """What an earlier attempt with the same key got to."""
+
+    allowed_by: PolicyResult | None = None  # Set once the write was about to happen.
+    result: JiraWriteResult | None = None
+
+
+class JiraWriteRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def find(self, write_key: str, request_hash: str) -> JiraWriteState:
+        async with self._sessions() as session:
+            row = await session.get(JiraWriteRow, write_key)
+        if row is None:
+            return JiraWriteState()
+        if row.request_hash != request_hash:
+            raise WriteConflictError("this idempotency key was used for a different request")
+        return JiraWriteState(
+            allowed_by=PolicyResult.model_validate(row.policy) if row.policy else None,
+            result=JiraWriteResult.model_validate(row.result) if row.result else None,
+        )
+
+    async def save(
+        self,
+        write_key: str,
+        request_hash: str,
+        policy: PolicyResult,
+        result: JiraWriteResult | None = None,
+    ) -> None:
+        row = JiraWriteRow(
+            write_key=write_key,
+            request_hash=request_hash,
+            policy=policy.model_dump(mode="json"),
+            result=result.model_dump(mode="json") if result else None,
+            created_at=utc_now(),
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def clear(self) -> None:
+        """For resetting the demo board."""
+        async with self._sessions.begin() as session:
+            await session.execute(delete(JiraWriteRow))
+
+
+class ModelCallRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def add(self, record: ModelCallRecord) -> None:
+        async with self._sessions.begin() as session:
+            session.add(
+                ModelCallRow(
+                    call_id=record.call_id,
+                    run_id=record.run_id,
+                    called_at=record.called_at,
+                    document=record.model_dump(mode="json"),
+                )
+            )
+
+    async def list(self, *, run_id: str | None = None, limit: int = 200) -> list[ModelCallRecord]:
+        """Newest first."""
+        query = select(ModelCallRow).order_by(ModelCallRow.called_at.desc()).limit(limit)
+        if run_id is not None:
+            query = query.where(ModelCallRow.run_id == run_id)
+        async with self._sessions() as session:
+            return [
+                ModelCallRecord.model_validate(row.document) for row in await session.scalars(query)
+            ]
+
+
+class ChannelMessageRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def add(self, message: ChannelMessage) -> bool:
+        """Store a message. False if it was already stored, so repeats are harmless."""
+        prompt = message.prompt if message.prompt and message.prompt.answer is None else None
+        try:
+            async with self._sessions.begin() as session:
+                session.add(
+                    ChannelMessageRow(
+                        message_id=message.message_id,
+                        team_id=message.team_id,
+                        channel=message.channel,
+                        run_id=message.run_id,
+                        open_prompt_id=prompt.prompt_id if prompt else None,
+                        open_prompt_for=prompt.for_member if prompt else None,
+                        document=message.model_dump(mode="json"),
+                    )
+                )
+        except IntegrityError:
+            return False
+        return True
+
+    async def get(self, message_id: str) -> ChannelMessage | None:
+        query = select(ChannelMessageRow).where(ChannelMessageRow.message_id == message_id)
+        async with self._sessions() as session:
+            return self._to_contract(await session.scalar(query))
+
+    async def recent(
+        self, team_id: str, channel: ChannelKind, limit: int = 100
+    ) -> list[ChannelMessage]:
+        """The most recent messages, oldest first."""
+        query = (
+            select(ChannelMessageRow)
+            .where(ChannelMessageRow.team_id == team_id, ChannelMessageRow.channel == channel)
+            .order_by(ChannelMessageRow.sequence.desc())
+            .limit(limit)
+        )
+        async with self._sessions() as session:
+            rows = list(await session.scalars(query))
+        return [self._to_contract(row) for row in reversed(rows)]
+
+    async def of_run(self, run_id: str) -> list[ChannelMessage]:
+        """What one run said, oldest first."""
+        query = (
+            select(ChannelMessageRow)
+            .where(ChannelMessageRow.run_id == run_id)
+            .order_by(ChannelMessageRow.sequence)
+        )
+        async with self._sessions() as session:
+            return [self._to_contract(row) for row in await session.scalars(query)]
+
+    async def mark_handled(self, message_id: str) -> None:
+        """Note that a member's message has been dealt with, so that a repeat does nothing."""
+        query = select(ChannelMessageRow).where(ChannelMessageRow.message_id == message_id)
+        async with self._sessions.begin() as session:
+            row = await session.scalar(query)
+            row.run_id = message_id
+            row.document = row.document | {"run_id": message_id}
+
+    async def open_prompts(
+        self, team_id: str, channel: ChannelKind, member_id: str | None = None
+    ) -> list[ChannelMessage]:
+        """Messages waiting for an answer, newest first."""
+        query = (
+            select(ChannelMessageRow)
+            .where(ChannelMessageRow.team_id == team_id, ChannelMessageRow.channel == channel)
+            .where(ChannelMessageRow.open_prompt_id.is_not(None))
+            .order_by(ChannelMessageRow.sequence.desc())
+        )
+        if member_id is not None:
+            query = query.where(ChannelMessageRow.open_prompt_for == member_id)
+        async with self._sessions() as session:
+            return [self._to_contract(row) for row in await session.scalars(query)]
+
+    async def close_prompt(self, prompt_id: str, answer: str) -> bool:
+        """Record the answer. False if someone already answered, so only one answer counts."""
+        row_for = ChannelMessageRow.open_prompt_id == prompt_id
+        async with self._sessions.begin() as session:
+            row = await session.scalar(select(ChannelMessageRow).where(row_for).with_for_update())
+            if row is None:
+                return False
+            claimed = await session.execute(
+                update(ChannelMessageRow)
+                .where(row_for)
+                .values(open_prompt_id=None, open_prompt_for=None)
+            )
+            if claimed.rowcount != 1:
+                return False
+            prompt = row.document["prompt"] | {"answer": answer}
+            row.document = row.document | {"prompt": prompt}
+            return True
+
+    @staticmethod
+    def _to_contract(row: ChannelMessageRow | None) -> ChannelMessage | None:
+        return ChannelMessage.model_validate(row.document) if row else None
+
+
+class StandupRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, standup: Standup) -> None:
+        row = StandupRow(
+            standup_id=standup.standup_id,
+            team_id=standup.team_id,
+            opened_at=standup.opened_at,
+            closes_at=standup.closes_at,
+            closed_at=standup.closed_at,
+            document=standup.model_dump(mode="json"),
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def get(self, standup_id: str) -> Standup | None:
+        async with self._sessions() as session:
+            row = await session.get(StandupRow, standup_id)
+            return Standup.model_validate(row.document) if row else None
+
+    async def latest(self, team_id: str) -> Standup | None:
+        query = (
+            select(StandupRow)
+            .where(StandupRow.team_id == team_id)
+            .order_by(StandupRow.opened_at.desc())
+            .limit(1)
+        )
+        async with self._sessions() as session:
+            row = await session.scalar(query)
+            return Standup.model_validate(row.document) if row else None
+
+    async def past_cutoff(self, now: datetime) -> list[Standup]:
+        """Stand-ups still open after their window ended."""
+        query = select(StandupRow).where(StandupRow.closed_at.is_(None), StandupRow.closes_at < now)
+        async with self._sessions() as session:
+            return [Standup.model_validate(row.document) for row in await session.scalars(query)]
+
+    async def save_outcome(self, outcome: TicketOutcome) -> None:
+        row = TicketOutcomeRow(
+            update_id=outcome.update.update_id,
+            standup_id=outcome.update.standup_id,
+            submitted_at=outcome.update.submitted_at,
+            document=outcome.model_dump(mode="json"),
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def outcomes(self, standup_id: str) -> list[TicketOutcome]:
+        query = (
+            select(TicketOutcomeRow)
+            .where(TicketOutcomeRow.standup_id == standup_id)
+            .order_by(TicketOutcomeRow.submitted_at)
+        )
+        async with self._sessions() as session:
+            return [
+                TicketOutcome.model_validate(row.document) for row in await session.scalars(query)
+            ]
+
+
+class AbsenceRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, absence: Absence) -> None:
+        async with self._sessions.begin() as session:
+            await session.merge(AbsenceRow(**absence.model_dump()))
+
+    async def is_away(self, member_id: str, day: date) -> bool:
+        query = select(AbsenceRow.member_id).where(
+            AbsenceRow.member_id == member_id,
+            AbsenceRow.first_day <= day,
+            AbsenceRow.last_day >= day,
+        )
+        async with self._sessions() as session:
+            return await session.scalar(query) is not None
 
 
 class RetroTokenStore:

@@ -1,0 +1,181 @@
+"use client";
+
+import { useState } from "react";
+import type { ChannelMessage, JiraWriteResult, Prompt, TeamMember } from "@/contracts";
+import { timeOf } from "@/lib/format";
+import { type LocalMessage, auditIds } from "@/lib/messages";
+import { Button, Problem, Tag, type Tone } from "./ui";
+import type { AuditFilter } from "./workspace";
+
+interface Props {
+  message: LocalMessage;
+  me: TeamMember;
+  nameOf: (id: string | null) => string;
+  onAnswer: (message: ChannelMessage, value: string) => Promise<void>;
+  onResend: (message: LocalMessage) => Promise<void>;
+  onShowAudit: (filter: AuditFilter) => void;
+}
+
+export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAudit }: Props) {
+  const fromMember = message.sender === "member";
+  const author = fromMember ? nameOf(message.member_id) : "AI Scrum Master";
+  const forMe = message.reply_to === me.member_id;
+  const audited = auditIds(message);
+  const results = message.outcomes.flatMap((outcome) => outcome.results);
+
+  return (
+    <li className="flex gap-3">
+      <span
+        aria-hidden
+        className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold ${
+          fromMember ? "bg-sunken text-ink" : "bg-brand text-on-brand"
+        }`}
+      >
+        {fromMember ? author.slice(0, 2) : "SM"}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-semibold">{author}</span>
+          {message.reply_to && (
+            <span className={`text-sm ${forMe ? "font-medium text-brand" : "text-muted"}`}>
+              to {forMe ? "you" : nameOf(message.reply_to)}
+            </span>
+          )}
+          <time dateTime={message.sent_at} className="text-xs text-muted">
+            {timeOf(message.sent_at)}
+          </time>
+        </p>
+        <p className="max-w-prose break-words whitespace-pre-wrap">{message.text}</p>
+
+        {(results.length > 0 || audited.length > 0) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {results.map((result, index) => (
+              <ResultTag key={index} result={result} />
+            ))}
+            {audited.length > 0 && (
+              <button
+                type="button"
+                className="text-sm text-brand underline underline-offset-2"
+                onClick={() => onShowAudit({ label: "this message", actionIds: audited })}
+              >
+                View audit
+              </button>
+            )}
+          </div>
+        )}
+
+        {message.prompt && (
+          <PromptCard
+            key={message.prompt.answer}
+            prompt={message.prompt}
+            mine={message.prompt.for_member === me.member_id}
+            nameOf={nameOf}
+            onAnswer={(value) => onAnswer(message, value)}
+          />
+        )}
+        {message.delivery === "sending" && <p className="text-xs text-muted">Sending…</p>}
+        {message.delivery === "failed" && (
+          <div className="mt-2 flex max-w-prose flex-wrap items-center gap-2">
+            <Problem>{message.problem}</Problem>
+            <Button onClick={() => void onResend(message)}>Send again</Button>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+const RESULTS: Record<JiraWriteResult["outcome"], { tone: Tone; label: string }> = {
+  started: { tone: "plain", label: "started" },
+  succeeded: { tone: "good", label: "done" },
+  denied: { tone: "warn", label: "not allowed" },
+  failed: { tone: "bad", label: "failed" },
+};
+
+function ResultTag({ result }: { result: JiraWriteResult }) {
+  const { tone, label } = RESULTS[result.outcome];
+  return (
+    <Tag tone={tone}>
+      {result.issue_key} {label}
+      {result.policy && `, ${result.policy.clause_id}`}
+    </Tag>
+  );
+}
+
+interface PromptProps {
+  prompt: Prompt;
+  mine: boolean;
+  nameOf: (id: string | null) => string;
+  onAnswer: (value: string) => Promise<void>;
+}
+
+/** A question from the assistant. Only the person it is for can answer. */
+function PromptCard({ prompt, mine, nameOf, onAnswer }: PromptProps) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function choose(value: string) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await onAnswer(value);
+    } catch (error) {
+      setProblem((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (prompt.answer) {
+    const chosen = prompt.options.find((option) => option.value === prompt.answer);
+    const outcome = { expired: "Expired", cancelled: "Dropped" }[prompt.answer];
+    return (
+      <p className="mt-1 text-sm text-muted">
+        {outcome ?? (chosen ? `Answered: ${chosen.label}` : "Answered")}
+      </p>
+    );
+  }
+  if (!mine) {
+    return <p className="mt-1 text-sm text-muted">Waiting for {nameOf(prompt.for_member)}</p>;
+  }
+  return (
+    <div className="mt-2 max-w-prose space-y-2 rounded-md border border-brand/40 bg-brand-soft p-3">
+      {prompt.options.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {prompt.options.map((option) => (
+            <Button key={option.value} disabled={busy} onClick={() => void choose(option.value)}>
+              {option.label}
+            </Button>
+          ))}
+        </div>
+      ) : (
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (text.trim()) void choose(text.trim());
+          }}
+        >
+          <input
+            aria-label="Your answer"
+            value={text}
+            maxLength={4000}
+            placeholder="Your answer, or “cancel” to drop this"
+            onChange={(event) => setText(event.target.value)}
+            className="min-w-0 flex-1 rounded-md border border-line bg-surface px-3 py-1.5 text-sm"
+          />
+          <Button type="submit" look="primary" disabled={busy || !text.trim()}>
+            Answer
+          </Button>
+        </form>
+      )}
+      {busy && (
+        <p role="status" className="text-sm text-muted">
+          Working on it…
+        </p>
+      )}
+      {problem && <Problem>{problem}</Problem>}
+    </div>
+  );
+}

@@ -1,0 +1,182 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  ActivityEvent,
+  BoardView,
+  ChannelKind,
+  ChannelMessage,
+  SignedIn,
+  Standup,
+  StreamEvent,
+} from "@/contracts";
+import { type Api, ApiError, createApi } from "./api";
+import { type LocalMessage, draftMessage, mergeMessages, reloadMessages } from "./messages";
+
+const CHANNELS: ChannelKind[] = ["standup", "sprint_intelligence"];
+const KEPT_EVENTS = 300;
+const RETRY_MS = 2000;
+
+type Messages = Record<ChannelKind, LocalMessage[]>;
+
+export interface WorkspaceState {
+  api: Api;
+  live: boolean;
+  /** False until the first load has finished. */
+  loaded: boolean;
+  messages: Messages;
+  activity: ActivityEvent[];
+  standup: Standup | null;
+  board: BoardView | null;
+  boardProblem: string | null;
+  /** Changes whenever something may have been audited. */
+  version: number;
+  send: (channel: ChannelKind, text: string) => Promise<void>;
+  resend: (message: LocalMessage) => Promise<void>;
+  answer: (message: ChannelMessage, value: string) => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+/** Keeps everything on screen up to date while someone is signed in. */
+export function useWorkspace(session: SignedIn, onExpired: () => void): WorkspaceState {
+  const api = useMemo(() => createApi(session.token), [session.token]);
+  const [live, setLive] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [messages, setMessages] = useState<Messages>({
+    standup: [],
+    retrospective: [],
+    sprint_intelligence: [],
+  });
+  const [activity, setActivity] = useState<ActivityEvent[]>([]);
+  const [standup, setStandup] = useState<Standup | null>(null);
+  const [board, setBoard] = useState<BoardView | null>(null);
+  const [boardProblem, setBoardProblem] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const add = useCallback((channel: ChannelKind, incoming: LocalMessage[]) => {
+    setMessages((all) => ({ ...all, [channel]: mergeMessages(all[channel], incoming) }));
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const [nextStandup, nextBoard] = await Promise.allSettled([api.standup(), api.board()]);
+    if (nextStandup.status === "fulfilled") setStandup(nextStandup.value);
+    if (nextBoard.status === "fulfilled") {
+      setBoard(nextBoard.value);
+      setBoardProblem(null);
+    } else {
+      setBoardProblem(String((nextBoard.reason as Error).message));
+    }
+    setVersion((value) => value + 1);
+  }, [api]);
+
+  const refreshSoon = useCallback(() => {
+    if (pending.current) clearTimeout(pending.current);
+    pending.current = setTimeout(() => void refresh(), 300);
+  }, [refresh]);
+
+  useEffect(() => {
+    const stop = new AbortController();
+
+    async function load() {
+      const [events, ...stored] = await Promise.all([
+        api.activity(),
+        ...CHANNELS.map((channel) => api.messages(channel)),
+      ]);
+      if (stop.signal.aborted) return;
+      setActivity(events);
+      setMessages((all) => {
+        const next = { ...all };
+        CHANNELS.forEach((channel, index) => {
+          next[channel] = reloadMessages(all[channel], stored[index] ?? []);
+        });
+        return next;
+      });
+      await refresh();
+      setLoaded(true);
+    }
+
+    function receive({ activity: event, message }: StreamEvent) {
+      if (event) setActivity((events) => [...events, event].slice(-KEPT_EVENTS));
+      if (message) {
+        add(message.channel, [message]);
+        if (message.sender !== "member") refreshSoon();
+      }
+    }
+
+    async function follow() {
+      while (!stop.signal.aborted) {
+        try {
+          // Load after connecting, so that nothing falls into the gap between the two.
+          await api.listen(
+            () => {
+              setLive(true);
+              load().catch(() => setLive(false));
+            },
+            receive,
+            stop.signal,
+          );
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) {
+            onExpired();
+            return;
+          }
+        }
+        if (stop.signal.aborted) return;
+        setLive(false);
+        await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+      }
+    }
+
+    void follow();
+    return () => {
+      stop.abort();
+      if (pending.current) clearTimeout(pending.current);
+    };
+  }, [api, add, refresh, refreshSoon, onExpired]);
+
+  const deliver = useCallback(
+    async (message: LocalMessage) => {
+      add(message.channel, [{ ...message, delivery: "sending", problem: undefined }]);
+      try {
+        // The same ID goes out each time, so sending again never does the work twice.
+        add(message.channel, await api.send(message.channel, message.message_id, message.text));
+        refreshSoon();
+      } catch (error) {
+        const problem = (error as Error).message;
+        add(message.channel, [{ ...message, delivery: "failed", problem }]);
+      }
+    },
+    [api, add, refreshSoon],
+  );
+
+  const send = useCallback(
+    (channel: ChannelKind, text: string) => deliver(draftMessage(session.member, channel, text)),
+    [deliver, session.member],
+  );
+
+  const answer = useCallback(
+    async (message: ChannelMessage, value: string) => {
+      const prompt = message.prompt!;
+      add(message.channel, await api.answer(prompt.prompt_id, value));
+      refreshSoon();
+    },
+    [api, add, refreshSoon],
+  );
+
+  return {
+    api,
+    live,
+    loaded,
+    messages,
+    activity,
+    standup,
+    board,
+    boardProblem,
+    version,
+    send,
+    resend: deliver,
+    answer,
+    refresh,
+  };
+}

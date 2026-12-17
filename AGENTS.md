@@ -13,24 +13,67 @@ Run these from `backend/`. Python 3.12 and `uv` are required.
 | Format | `uv run ruff format .` |
 | Unit tests | `uv run pytest tests/unit` |
 | Integration tests | `uv run pytest tests/integration` |
-| Evals (from U5) | `uv run pytest tests/evals` |
+| Jira MCP tests | `uv run pytest tests/mcp` |
+| Security tests | `uv run pytest tests/security` |
+| Evals (from U13) | `uv run pytest tests/evals` |
 | Regenerate TypeScript contracts | `uv run python -m scrum_master.contracts.typescript` |
 | Regenerate synthetic documents | `uv run python -m scrum_master.synthetic.generator` |
+| Regenerate the Jira tool list | `uv run python -m scrum_master.jira_mcp.docs` |
+| Run the Jira server | `uv run python -m scrum_master.jira_mcp.server` |
+| Run the web API | `uv run python -m scrum_master.api.server` |
 
 To test against Postgres, run `docker compose up -d postgres` from the repo root, then run the integration tests with `TEST_POSTGRES_URL=postgresql+psycopg://scrum:scrum@localhost:5432/scrum`.
 
-Settings come from the environment or a `.env` file in the repo root. Copy `.env.example` to start. Tests need no credentials.
+If macOS reports `No module named 'scrum_master'`, the `.venv` folder has been flagged hidden, which makes Python skip the package. Run `chflags -R nohidden .venv`.
+
+Settings come from the environment or a `.env` file in the repo root. Copy `.env.example` to start. The Jira server reads its credentials from a separate `.env.jira`; without one it uses the offline board. Tests need no credentials.
+
+A test fails if the app logs an error. If the error is the point of the test, mark it with `@pytest.mark.expects_errors`.
+
+The frontend needs Node 22 or later and pnpm 12. Run these from `frontend/`.
+
+| Task | Command |
+|---|---|
+| Set up | `pnpm install` |
+| Run | `pnpm dev` |
+| Check | `pnpm typecheck && pnpm lint && pnpm test && pnpm build` |
+
+## Run the app
+
+Set `ACTOR_TOKEN_SIGNING_KEY` in `.env` first. Create a key with `openssl rand -hex 32`.
+
+- **With Docker:** run `docker compose up --build` from the repo root.
+- **Without Docker:** set `DATABASE_URL=sqlite+aiosqlite:///scrum.db` and `RETRO_DATABASE_URL=sqlite+aiosqlite:///scrum_retro.db` in `.env`. Then run the Jira server, the web API, and `pnpm dev`, each in its own terminal.
+
+Open http://localhost:3000 and sign in as Hina to open a stand-up. Messages are read by Gemini if `GEMINI_API_KEY` is set, then by Ollama if it is running, and otherwise by fixed rules.
+
+Sign-in has no password, so never expose the API or the web app beyond your own machine.
+
+## Test the running app with Postman
+
+Start the app, choose the "AI Scrum Master (local)" environment, and run the folder "AI Scrum Master (run this folder)". To send single requests instead, run its set-up folder first: it signs everyone in.
+
+The requests that change Jira directly need `actorTokenSigningKey` in the environment, with the same value as `ACTOR_TOKEN_SIGNING_KEY` in `.env`. Without it they are skipped, and you must restart the Jira server between runs to reset the demo board. Never commit the key.
+
+From the repo root, without the Postman app:
+
+```
+npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.postman_environment.json --folder "AI Scrum Master (run this folder)" --env-var "actorTokenSigningKey=<key>"
+```
 
 ## Layout
 
 - `backend/src/scrum_master/`: the Python package. Each subpackage's docstring says what it is for and which unit fills it in.
+- `frontend/src/`: the web app. `lib/` holds data and formatting, and `components/` holds the screens.
 - `frontend/src/contracts/index.ts`: generated from the Pydantic contracts. Do not edit it.
+- `postman/`: requests for the API and the outside services.
 - `docs/team/`: generated synthetic documents. Edit the generator, not the files.
 
 ## Rules
 
 - AI is advisory and code is authoritative. A model never decides an evidence gate, an authorization, or a metric value.
-- Only `jira_mcp` may call Jira.
+- Only `jira_mcp/backends/` may call Jira. `tests/security/test_jira_boundary.py` enforces this.
+- Ask `PolicyEngine` before any Jira write. Pass it only facts that code has verified.
 - Resolve a person's role from `MemberRepository`, never from message text or tool arguments.
 - Wrap consequential external actions in `AuditService.track`, and record policy denials with `AuditService.record`.
 - Never store, log, or trace who wrote retrospective feedback.
@@ -38,3 +81,4 @@ Settings come from the environment or a `.env` file in the repo root. Copy `.env
 - Keep model IDs in settings, not in code.
 - Use synthetic data only. Never commit secrets.
 - Put external services behind an interface with an offline fake.
+- Treat what a model extracts as a claim. Check it against the person's own message before using it (`agents/grounding.py`).

@@ -1,0 +1,109 @@
+import type {
+  ActivityEvent,
+  AuditRecord,
+  BoardView,
+  ChannelKind,
+  ChannelMessage,
+  JiraWriteResult,
+  MemberSummary,
+  OverrideRequest,
+  SignedIn,
+  Standup,
+  StreamEvent,
+} from "@/contracts";
+import { parseEvents } from "./stream";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, token: string | null, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (typeof init.body === "string") headers.set("Content-Type", "application/json");
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, "The server cannot be reached. Check that it is running.");
+  }
+  if (!response.ok) throw new ApiError(response.status, await errorText(response));
+  return (await response.json()) as T;
+}
+
+async function errorText(response: Response): Promise<string> {
+  try {
+    const { detail } = (await response.json()) as { detail?: unknown };
+    if (typeof detail === "string") return detail;
+  } catch {
+    // Not JSON, so use the general message.
+  }
+  if (response.status === 422) return "The server did not accept that. Check what you entered.";
+  return `The server answered with an error (${response.status}). Try again shortly.`;
+}
+
+export const listMembers = () => request<MemberSummary[]>("/members", null);
+
+export const signIn = (memberId: string) =>
+  request<SignedIn>("/session", null, {
+    method: "POST",
+    body: JSON.stringify({ member_id: memberId }),
+  });
+
+/** Everything that someone who is signed in can do. */
+export function createApi(token: string) {
+  const get = <T>(path: string) => request<T>(path, token);
+  const post = <T>(path: string, body?: object) =>
+    request<T>(path, token, {
+      method: "POST",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const at = encodeURIComponent;
+
+  return {
+    messages: (channel: ChannelKind) => get<ChannelMessage[]>(`/channels/${channel}/messages`),
+    send: (channel: ChannelKind, messageId: string, text: string) =>
+      post<ChannelMessage[]>(`/channels/${channel}/messages`, { message_id: messageId, text }),
+    answer: (promptId: string, value: string) =>
+      post<ChannelMessage[]>(`/prompts/${at(promptId)}/answer`, { value }),
+
+    standup: () => get<Standup | null>("/standups/current"),
+    openStandup: (teamId: string) => post<Standup>(`/teams/${at(teamId)}/standups/run-now`),
+    closeStandup: (standupId: string) => post<Standup>(`/standups/${at(standupId)}/close`),
+
+    board: () => get<BoardView>("/board"),
+    override: (issueKey: string, body: OverrideRequest) =>
+      post<JiraWriteResult>(`/tickets/${at(issueKey)}/override`, body),
+    attachScreenshot: (issueKey: string, requestId: string, file: File) => {
+      // The server only accepts plain names, and the name does not matter otherwise.
+      const name = file.name.replace(/[^\w. ()-]/g, "_").slice(-120) || "screenshot";
+      const query = new URLSearchParams({ request_id: requestId, filename: name });
+      return request<JiraWriteResult>(`/tickets/${at(issueKey)}/evidence?${query}`, token, {
+        method: "POST",
+        body: file,
+      });
+    },
+
+    audit: (filter: { target?: string; action_id?: string } = {}) =>
+      get<AuditRecord[]>(`/audit?${new URLSearchParams(filter)}`),
+    activity: () => get<ActivityEvent[]>("/activity"),
+
+    /** Calls `onOpen` once connected, then `onEvent` for each event until the stream ends. */
+    async listen(onOpen: () => void, onEvent: (event: StreamEvent) => void, signal: AbortSignal) {
+      const response = await fetch("/api/stream", {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+      });
+      if (!response.ok || !response.body) throw new ApiError(response.status, "No live updates");
+      onOpen();
+      for await (const event of parseEvents<StreamEvent>(response.body)) onEvent(event);
+    },
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;

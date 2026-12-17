@@ -1,6 +1,5 @@
 """Load and render prompt templates."""
 
-import re
 from functools import lru_cache
 from importlib.resources import files
 from typing import Annotated, Literal
@@ -11,9 +10,9 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import Field, StringConstraints
 
 from scrum_master.contracts import Contract, NonEmptyStr
+from scrum_master.security.untrusted import wrap_untrusted
 
 TRUSTED = "trusted"
-_TAG_LIKE = re.compile(r"<(?=\s*/?\s*untrusted_)", re.IGNORECASE)
 
 
 class PromptError(ValueError):
@@ -62,10 +61,7 @@ class Prompt:
 
     def _wrap(self, name: str, value: str) -> str:
         tag = self.variables[name]
-        if tag == TRUSTED:
-            return value
-        # Escape look-alike tags so the value cannot close its own wrapper.
-        return f"<{tag}>\n{_TAG_LIKE.sub('&lt;', value)}\n</{tag}>"
+        return value if tag == TRUSTED else wrap_untrusted(value, tag)
 
     def _require_exactly(self, actual: set[str], subject: str) -> None:
         declared = set(self.variables)

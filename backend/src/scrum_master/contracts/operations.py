@@ -15,6 +15,23 @@ class ModelTier(StrEnum):
     FRONTIER = "frontier"
 
 
+class ModelTask(StrEnum):
+    """What a model is asked to do. Settings give each task a tier and limits."""
+
+    SAFETY = "safety"
+    TOPIC = "topic"
+    ROUTING = "routing"
+    STANDUP_EXTRACTION = "standup_extraction"
+    MEETING_EXTRACTION = "meeting_extraction"
+    CHAT = "chat"
+    RETRO_THEMES = "retro_themes"
+    RETRO_SUGGESTIONS = "retro_suggestions"
+    KNOWLEDGE_ANSWER = "knowledge_answer"
+    RISK_NARRATIVE = "risk_narrative"
+    SCREENSHOT_CAPTION = "screenshot_caption"
+    JUDGE = "judge"
+
+
 class GuardrailStage(StrEnum):
     INPUT = "input"
     OUTPUT = "output"
@@ -24,6 +41,7 @@ class GuardrailStage(StrEnum):
 
 class GuardrailAction(StrEnum):
     ALLOW = "allow"
+    SKIP = "skip"  # The rail could not run.
     REDACT = "redact"
     BLOCK = "block"
     ESCALATE = "escalate"

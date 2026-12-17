@@ -9,7 +9,29 @@ export type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue };
 
+export interface Absence {
+  member_id: string;
+  first_day: string;
+  last_day: string;
+  declared_at: string;
+}
+
 export type ActionKind = "update_evidence" | "transition" | "override_transition" | "flag_blocker" | "clear_blocker" | "add_comment";
+
+export interface ActivityEvent {
+  event_id: string;
+  run_id: string;
+  kind: ActivityKind;
+  name: string;
+  status: ActivityStatus;
+  detail: string;
+  duration_ms: number | null;
+  occurred_at: string;
+}
+
+export type ActivityKind = "run" | "step" | "tool" | "model" | "guardrail";
+
+export type ActivityStatus = "ok" | "waiting" | "denied" | "failed";
 
 export interface AnonymousFeedback {
   feedback_id: string;
@@ -25,6 +47,23 @@ export interface AnswerFeedback {
   rating: Rating;
   comment: string;
   created_at: string;
+}
+
+export interface AnswerRequest {
+  value: string;
+}
+
+export interface AttachmentContent {
+  attachment: TicketAttachment;
+  content_base64: string;
+}
+
+export type Attendance = "responded" | "excused" | "missing";
+
+export interface Attendee {
+  member_id: string;
+  attendance: Attendance;
+  note: string;
 }
 
 export type AuditOutcome = "started" | "succeeded" | "denied" | "failed";
@@ -52,6 +91,13 @@ export interface Blocker {
   desired_owner: string;
 }
 
+export interface BoardView {
+  sprint: Sprint;
+  tickets: Array<Ticket>;
+}
+
+export type ChangeField = "status" | "sprint" | "story_points" | "assignee" | "flagged";
+
 export type ChannelKind = "standup" | "retrospective" | "sprint_intelligence";
 
 export interface ChannelMessage {
@@ -62,6 +108,13 @@ export interface ChannelMessage {
   member_id: string | null;
   text: string;
   attachment_ids: Array<string>;
+  reply_to: string | null;
+  run_id: string | null;
+  answers: string | null;
+  session_id: string | null;
+  prompt: Prompt | null;
+  outcomes: Array<TicketOutcome>;
+  audit_ids: Array<string>;
   sent_at: string;
 }
 
@@ -71,6 +124,17 @@ export interface CommitmentMetrics {
   completed_points: number;
   spillover_issue_keys: Array<string>;
 }
+
+export interface Confirmation {
+  confirmation_id: string;
+  kind: ConfirmationKind;
+  target: string;
+  confirmed_by: string;
+  created_at: string;
+  used_at: string | null;
+}
+
+export type ConfirmationKind = "pdm_approval" | "blocker_resolved" | "action_item";
 
 export interface DefectMetrics {
   created: number;
@@ -83,7 +147,9 @@ export type EvidenceItem = "assignee" | "work_start_note" | "merge_request_url" 
 
 export type FeedbackCategory = "went_well" | "to_improve" | "idea";
 
-export type GuardrailAction = "allow" | "redact" | "block" | "escalate";
+export type GeneralRule = "registered_member" | "next_status_only" | "assigned_work" | "evidence_ownership" | "pdm_approval" | "override" | "blocker" | "action_item" | "evidence_file" | "demo_reset" | "meeting";
+
+export type GuardrailAction = "allow" | "skip" | "redact" | "block" | "escalate";
 
 export type GuardrailStage = "input" | "output" | "tool" | "loop";
 
@@ -93,6 +159,18 @@ export interface GuardrailVerdict {
   action: GuardrailAction;
   categories: Array<string>;
   reason: string;
+}
+
+export interface JiraWriteResult {
+  tool: string;
+  outcome: AuditOutcome;
+  action_id: string | null;
+  issue_key: string | null;
+  status: TicketStatus | null;
+  created_id: string | null;
+  policy: PolicyResult | null;
+  error: string | null;
+  can_retry: boolean;
 }
 
 export interface MeetingRequest {
@@ -108,10 +186,18 @@ export interface MeetingRequest {
   status: MeetingStatus;
   candidate_slots: Array<TimeSlot>;
   selected_slot: TimeSlot | null;
+  unknown_availability: Array<string>;
+  meet_link: string | null;
   created_at: string;
 }
 
 export type MeetingStatus = "awaiting_selection" | "no_common_slot" | "booked" | "cancelled";
+
+export interface MemberSummary {
+  member_id: string;
+  display_name: string;
+  role: Role;
+}
 
 export interface ModelCallRecord {
   call_id: string;
@@ -131,7 +217,27 @@ export interface ModelCallRecord {
 
 export type ModelTier = "guard" | "local" | "fast" | "frontier";
 
+export interface OverrideRequest {
+  request_id: string;
+  target_status: TicketStatus;
+  reason: string;
+  corrects_action_id: string | null;
+}
+
+export interface PolicyClause {
+  clause_id: string;
+  clause_text: string;
+}
+
 export type PolicyDecision = "allowed" | "denied";
+
+export interface PolicyExplanation {
+  issue_key: string;
+  current_status: TicketStatus;
+  target_status: TicketStatus;
+  gate: TransitionGate | null;
+  missing_evidence: Array<EvidenceItem>;
+}
 
 export interface PolicyResult {
   decision: PolicyDecision;
@@ -140,6 +246,27 @@ export interface PolicyResult {
   clause_text: string;
   missing_evidence: Array<EvidenceItem>;
   reason: string;
+}
+
+export interface PostMessageRequest {
+  message_id: string;
+  text: string;
+}
+
+export interface Prompt {
+  prompt_id: string;
+  kind: PromptKind;
+  for_member: string;
+  options: Array<PromptOption>;
+  issue_key: string | null;
+  answer: string | null;
+}
+
+export type PromptKind = "clarification" | "confirm_resolved" | "slot_selection" | "pdm_approval" | "suggestion";
+
+export interface PromptOption {
+  value: string;
+  label: string;
 }
 
 export interface ProposedAction {
@@ -180,7 +307,22 @@ export interface Retrospective {
 
 export type Role = "dev" | "qa" | "pdm" | "scrum_master";
 
+export interface ScopeChange {
+  issue_key: string;
+  changed_at: string;
+  story_points: number | null;
+}
+
 export type SenderKind = "member" | "assistant" | "system";
+
+export interface SignInRequest {
+  member_id: string;
+}
+
+export interface SignedIn {
+  token: string;
+  member: TeamMember;
+}
 
 export interface Sprint {
   sprint_id: string;
@@ -205,11 +347,34 @@ export interface SprintReport {
   generated_at: string;
 }
 
+export interface SprintScope {
+  sprint_id: string;
+  committed: Array<Ticket>;
+  added: Array<ScopeChange>;
+  removed: Array<ScopeChange>;
+}
+
 export type SprintState = "future" | "active" | "closed";
 
 export interface SprintVelocity {
   sprint_id: string;
   completed_points: number;
+}
+
+export interface Standup {
+  standup_id: string;
+  team_id: string;
+  opened_at: string;
+  closes_at: string;
+  closed_at: string | null;
+  tickets: Array<Ticket>;
+  attendees: Array<Attendee>;
+  summary: string;
+}
+
+export interface StreamEvent {
+  activity: ActivityEvent | null;
+  message: ChannelMessage | null;
 }
 
 export interface TeamConfig {
@@ -219,6 +384,9 @@ export interface TeamConfig {
   standup_time: string;
   standup_window_minutes: number;
   working_days: Array<Weekday>;
+  workday_start: string;
+  workday_end: string;
+  google_groups: Record<string, string>;
 }
 
 export interface TeamMember {
@@ -232,7 +400,7 @@ export interface TeamMember {
 
 export interface Ticket {
   issue_key: string;
-  sprint_id: string;
+  sprint_id: string | null;
   type: TicketType;
   summary: string;
   description: string;
@@ -243,6 +411,33 @@ export interface Ticket {
   blocker: Blocker | null;
   blocker_resolution: string | null;
   blocked_by_defects: Array<string>;
+  created_at: string | null;
+  due_date: string | null;
+}
+
+export interface TicketAttachment {
+  attachment_id: string;
+  issue_key: string;
+  filename: string;
+  media_type: string;
+  size_bytes: number;
+}
+
+export interface TicketChange {
+  issue_key: string;
+  changed_at: string;
+  changed_by: string | null;
+  field: ChangeField;
+  before: string | null;
+  after: string | null;
+}
+
+export interface TicketComment {
+  comment_id: string;
+  issue_key: string;
+  author_id: string | null;
+  text: string;
+  created_at: string;
 }
 
 export interface TicketEvidence {
@@ -256,6 +451,12 @@ export interface TicketEvidence {
   attachment_ids: Array<string>;
   deployed_version: string | null;
   release_confirmation: string | null;
+}
+
+export interface TicketOutcome {
+  update: TicketUpdate;
+  results: Array<JiraWriteResult>;
+  problem: string;
 }
 
 export type TicketStatus = "To Do" | "In Development" | "Ready for Test" | "In Test" | "Ready to Showcase" | "Ready to Release" | "Done";
@@ -291,7 +492,18 @@ export interface TransitionGate {
 
 export interface TransitionPolicy {
   version: string;
+  rules: Record<string, PolicyClause>;
+  evidence_fields: Record<string, Array<string>>;
   gates: Array<TransitionGate>;
+}
+
+export interface Upload {
+  file_ref: string;
+  uploaded_by: string;
+  filename: string;
+  media_type: string;
+  size_bytes: number;
+  created_at: string;
 }
 
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";

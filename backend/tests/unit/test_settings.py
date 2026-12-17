@@ -4,6 +4,7 @@ from pydantic import ValidationError
 
 from scrum_master.config.paths import REPO_ROOT
 from scrum_master.config.settings import Settings
+from scrum_master.jira_mcp.settings import JiraSettings
 
 EXAMPLE = REPO_ROOT / ".env.example"
 
@@ -24,6 +25,19 @@ def test_every_example_variable_is_a_real_setting():
         for part in name.lower().split("__"):
             assert part in model.model_fields, name
             model = model.model_fields[part].annotation
+
+
+def test_jira_example_file_gives_the_defaults(monkeypatch):
+    example = REPO_ROOT / ".env.jira.example"
+    for name in dotenv_values(example):
+        assert name.removeprefix("JIRA_").lower() in JiraSettings.model_fields, name
+        monkeypatch.delenv(name, raising=False)
+    assert JiraSettings(_env_file=example) == JiraSettings(_env_file=None)
+
+
+def test_main_settings_hold_no_jira_credentials():
+    jira = {name for name in Settings.model_fields if "jira" in name}
+    assert jira == {"jira_mcp_url"}
 
 
 def test_secrets_are_not_shown(monkeypatch):
