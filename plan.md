@@ -1123,7 +1123,11 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - The Scrum Master opens the stand-up by hand until the scheduler exists ([U10](#u10)). It closes by itself on time.
   - The frontend uses TypeScript 6 and ESLint 9, because Next.js's lint rules do not support newer versions yet.
   - The ops and quality panels are left to [U13](#u13).
-  - Not tested yet: a real Jira site, Gemini, Google Calendar, ShieldGemma, and the Docker images. Stand-ups and meetings were tested in a browser with `gemma4:12b`, Postgres, and the offline board.
+  - Not tested yet: a real Jira site, Gemini, Google Calendar, and ShieldGemma. Stand-ups and meetings were tested in a browser with `gemma4:12b`, Postgres, and the offline board.
+- `2026-12-17` [U1](#u1)–[U6](#u6) tested together before [U7](#u7), in Docker:
+  - Closing a stand-up that was already closed posted an error message in the channel. Fixed, with a test.
+  - Tests now fail if the app logs an error they do not expect.
+  - The Postman collection now covers the web API and the Jira MCP tools, with checks on each response.
 
 ---
 

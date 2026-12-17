@@ -28,6 +28,8 @@ If macOS reports `No module named 'scrum_master'`, the `.venv` folder has been f
 
 Settings come from the environment or a `.env` file in the repo root. Copy `.env.example` to start. The Jira server reads its credentials from a separate `.env.jira`; without one it uses the offline board. Tests need no credentials.
 
+A test fails if the app logs an error. If the error is the point of the test, mark it with `@pytest.mark.expects_errors`.
+
 The frontend needs Node 22 or later and pnpm 12. Run these from `frontend/`.
 
 | Task | Command |
@@ -46,6 +48,18 @@ Set `ACTOR_TOKEN_SIGNING_KEY` in `.env` first. Create a key with `openssl rand -
 Open http://localhost:3000 and sign in as Hina to open a stand-up. Messages are read by Gemini if `GEMINI_API_KEY` is set, then by Ollama if it is running, and otherwise by fixed rules.
 
 Sign-in has no password, so never expose the API or the web app beyond your own machine.
+
+## Test the running app with Postman
+
+Start the app, choose the "AI Scrum Master (local)" environment, and run the folder "AI Scrum Master (run this folder)". To send single requests instead, run its set-up folder first: it signs everyone in.
+
+The requests that change Jira directly need `actorTokenSigningKey` in the environment, with the same value as `ACTOR_TOKEN_SIGNING_KEY` in `.env`. Without it they are skipped, and you must restart the Jira server between runs to reset the demo board. Never commit the key.
+
+From the repo root, without the Postman app:
+
+```
+npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.postman_environment.json --folder "AI Scrum Master (run this folder)" --env-var "actorTokenSigningKey=<key>"
+```
 
 ## Layout
 
