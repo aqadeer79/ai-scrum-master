@@ -1,0 +1,67 @@
+[project]
+name = "scrum-master"
+version = "0.1.0"
+description = "AI Scrum Master POC backend"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    # Agents and models
+    "google-adk>=2.0,<3",
+    "litellm",
+    "mcp>=2,<3",
+    # Chains and retrieval
+    "langchain",
+    "langchain-community",
+    "langchain-core",
+    "langchain-text-splitters",
+    "pgvector",
+    "rank-bm25",
+    # API, scheduling, integrations
+    "apscheduler>=3.10,<4",
+    "fastapi",
+    "google-api-python-client",
+    "httpx",
+    "uvicorn",
+    # Configuration and storage
+    "psycopg[binary]",
+    "pydantic[email]>=2",
+    "pydantic-settings",
+    "pyyaml",
+    "sqlalchemy[asyncio]>=2",
+]
+
+[dependency-groups]
+dev = [
+    "aiosqlite",
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+evals = [
+    "deepeval",
+    "ragas",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scrum_master"]
+
+[tool.uv]
+default-groups = ["dev", "evals"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]

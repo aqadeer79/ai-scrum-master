@@ -1080,6 +1080,13 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
 - `2026-12-16` Gemini API moved to the paid tier (team decision): content not used for Google product improvement, higher limits; budget alert and token caps added; synthetic-data-only rule kept.
 - `2026-12-16` Team review: n8n dropped from the core build ([KTD9](#ktd9) revised; built-in scheduler posts the stand-up prompt at the configured local time; webhook and notifier in the backend; n8n kept only as an optional stretch). Effort-reduction target changed from 60–70% to 20–30%. Demo storyline rewritten as a timed run of show with fallbacks and Q&A prep. Risks restructured by category with likelihood, impact, and check-by dates.
 - `2026-12-16` Jira access moved to a project-owned Jira MCP server ([KTD3](#ktd3) revised, §3.10) per team requirement: 23-tool catalog covering every Jira task in the plan, policy and audit enforced inside write tools, signed actor token, per-specialist `McpToolset` filters, fake / Jira REST / optional Atlassian Rovo MCP backends. Microsoft Graph calendar stays a direct interface.
+- `2026-12-17` [U1](#u1) built (issues 1–3). Deviations and findings:
+  - Backend code lives in one package, `backend/src/scrum_master/`, instead of directly in `backend/src/` (§3.13), because top-level modules such as `calendar` would hide Python's standard library.
+  - Python is pinned to 3.12. `google-adk` resolved to 2.17, and the §3.6 names checked so far (`Workflow`, `RequestInput`, `DatabaseSessionService`, `McpToolset`, `LiteLlm`) import correctly.
+  - The `mcp` SDK is now 2.x, where `FastMCP` is renamed `MCPServer`. [U2](#u2) should use the new name (§3.10).
+  - ADK creates its own session tables in the main database. Retro tokens use a separate database.
+  - TypeScript contracts are generated from the Pydantic models, and a test fails if they drift.
+  - The initial policy file (`policies/transitions.v1.json`) lets a developer request Ready to Release → Done. The plan does not say who may, so the Scrum Master should confirm this.
 
 ---
 

@@ -1,0 +1,53 @@
+{
+  "version": "1",
+  "gates": [
+    {
+      "clause_id": "TP-1",
+      "clause_text": "To move to In Development, the ticket needs an assignee and a work-start note.",
+      "from_status": "To Do",
+      "to_status": "In Development",
+      "allowed_roles": ["dev"],
+      "required_evidence": ["assignee", "work_start_note"]
+    },
+    {
+      "clause_id": "TP-2",
+      "clause_text": "To move to Ready for Test, the ticket needs a merge-request link, a testable build version, and testing notes.",
+      "from_status": "In Development",
+      "to_status": "Ready for Test",
+      "allowed_roles": ["dev"],
+      "required_evidence": ["merge_request_url", "build_version", "testing_notes"]
+    },
+    {
+      "clause_id": "TP-3",
+      "clause_text": "To move to In Test, the ticket needs a QA owner and an accessible test environment.",
+      "from_status": "Ready for Test",
+      "to_status": "In Test",
+      "allowed_roles": ["qa"],
+      "required_evidence": ["qa_owner", "test_environment"]
+    },
+    {
+      "clause_id": "TP-4",
+      "clause_text": "To move to Ready to Showcase, QA must have passed, screenshots or equivalent evidence must be attached, and no blocking defect may be open.",
+      "from_status": "In Test",
+      "to_status": "Ready to Showcase",
+      "allowed_roles": ["qa"],
+      "required_evidence": ["qa_passed", "evidence_attached", "no_open_blocking_defect"]
+    },
+    {
+      "clause_id": "TP-5",
+      "clause_text": "To move to Ready to Release, the product or PDM approval must be recorded.",
+      "from_status": "Ready to Showcase",
+      "to_status": "Ready to Release",
+      "allowed_roles": ["pdm"],
+      "required_evidence": ["pdm_approval"]
+    },
+    {
+      "clause_id": "TP-6",
+      "clause_text": "To move to Done, the deployed version and the release confirmation must be recorded.",
+      "from_status": "Ready to Release",
+      "to_status": "Done",
+      "allowed_roles": ["dev"],
+      "required_evidence": ["deployed_version", "release_confirmation"]
+    }
+  ]
+}

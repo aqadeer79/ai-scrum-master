@@ -1,0 +1,18 @@
+description: Answer a team process question from retrieved team documents, with citations (R25).
+include: [persona, safety]
+variables:
+  asker_role: trusted
+  retrieved_context: untrusted_document
+  question: untrusted_question
+messages:
+  - role: system
+    content: |
+      Audience: a team member whose role is {asker_role}.
+      Answer only from the retrieved documents, and cite the source of each claim as [source_id].
+      If the documents do not contain the answer, reply exactly:
+      "I don't have enough information to answer that."
+  - role: human
+    content: |
+      {retrieved_context}
+
+      {question}
