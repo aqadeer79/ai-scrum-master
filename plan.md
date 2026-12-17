@@ -1087,6 +1087,43 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - ADK creates its own session tables in the main database. Retro tokens use a separate database.
   - TypeScript contracts are generated from the Pydantic models, and a test fails if they drift.
   - The initial policy file (`policies/transitions.v1.json`) lets a developer request Ready to Release → Done. The plan does not say who may, so the Scrum Master should confirm this.
+- `2026-12-17` [U2](#u2) policy engine built (issue 4). Choices the plan left open, for the Scrum Master to confirm:
+  - Tickets move one step at a time. Moving back, including when QA fails a ticket, needs a Scrum Master override.
+  - Developers act only on tickets assigned to them. QA acts on tickets where they are the QA owner or none is set.
+  - Developers cannot record QA evidence, and QA cannot record development evidence.
+  - General rules have their own clause IDs (GP-1 to GP-6), so every denial cites a clause. A denial is a `PolicyResult` with `decision: denied`.
+- `2026-12-17` [U2](#u2) synthetic board and Jira backends built (issue 5). Choices and limits:
+  - Jira credentials live in `.env.jira`, which only the Jira MCP server reads.
+  - Evidence and blocker details are stored in Jira as issue properties, so no custom fields need setting up. They do not show in the Jira UI, so write tools should also add a comment ([U2](#u2), issue 6).
+  - Searches accept a small subset of JQL that is parsed and rebuilt. This keeps every search inside the project and lets the offline board run the same queries.
+  - A write whose outcome is uncertain is never retried automatically. Repeating it with the same idempotency key is safe. For new issues, wait a few seconds first, because Jira's search can lag.
+  - The synthetic active sprint now holds the tickets named in the demo script (SCRUM-12, 97, 101).
+  - The optional Rovo upstream backend is not built.
+  - The cloud backend is tested against a local stand-in and checked against Atlassian's published API specification, but not yet against a real Jira site.
+- `2026-12-17` [U2](#u2) Jira MCP server built (issue 6). Choices and limits:
+  - The signed actor token travels in the MCP request's metadata or an `X-Actor-Token` header, never as a tool argument. Every write tool needs it. Most read tools do not.
+  - A Scrum Master confirmation, such as for a cleared blocker, is a single-use record in the database, not a flag the model can set.
+  - General rules GP-7 to GP-11 (`docs/team/jira-policy.md`) fill gaps in the plan, so the Scrum Master should confirm them.
+  - Uploads are passed to tools by reference, so file contents never reach a model. The `board_id` and `fields` parameters in §3.10 were dropped, because the server already knows its board.
+  - Sprint scope changes do not include tickets that were moved to the backlog.
+- `2026-12-17` [U3](#u3) LLM gateway and [U4](#u4) guardrails built (issues 21, 22). Choices and limits:
+  - Model IDs and prices were checked on this date. The price of `gemini-3.8-flash` doubles on 2027-01-01, and the cost tracking already accounts for it.
+  - If no model is available, fixed rules in `agents/offline.py` read messages. They understand less varied wording, but the demo and the tests need no model.
+  - The local model is `gemma4:12b` with reasoning turned off. It gets at least 120 seconds (`LOCAL_TIMEOUT_SECONDS`), because Ollama loads it on first use.
+  - If the safety model (ShieldGemma) is unavailable, its check is skipped and the skip is recorded. The rule-based checks always run.
+  - A blocked message is not stored word for word.
+- `2026-12-17` [U5](#u5) and [U6](#u6) built (issues 9, 12, 13, 15, 16, 23). Choices and limits:
+  - The root agent is an ADK graph whose router is an `LlmAgent`. Questions for the knowledge base, retrospective, and sprint reports get an honest "not available yet".
+  - Evidence that a model extracts counts only if it appears in the person's own message. Code checks this.
+  - Release approvals are questions in the channel, so there is no separate approval route.
+  - Sign-in has no password. The API therefore listens on this machine only, and must not be exposed until real sign-in exists.
+  - The activity feed is kept in memory and starts empty after a restart. Messages, stand-ups, and audit entries are stored.
+  - Availability is not checked again when a person picks a meeting time, so a slot taken in between can be double-booked.
+  - Google Calendar is called directly over HTTP, so `google-api-python-client` was removed.
+  - The Scrum Master opens the stand-up by hand until the scheduler exists ([U10](#u10)). It closes by itself on time.
+  - The frontend uses TypeScript 6 and ESLint 9, because Next.js's lint rules do not support newer versions yet.
+  - The ops and quality panels are left to [U13](#u13).
+  - Not tested yet: a real Jira site, Gemini, Google Calendar, ShieldGemma, and the Docker images. Stand-ups and meetings were tested in a browser with `gemma4:12b`, Postgres, and the offline board.
 
 ---
 
