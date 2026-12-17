@@ -80,7 +80,7 @@ class TicketEvidence(Contract):
 
 class Ticket(Contract):
     issue_key: IssueKey
-    sprint_id: NonEmptyStr
+    sprint_id: NonEmptyStr | None = None
     type: TicketType
     summary: NonEmptyStr
     description: str = ""
@@ -90,7 +90,49 @@ class Ticket(Contract):
     evidence: TicketEvidence = TicketEvidence()
     blocker: Blocker | None = None
     blocker_resolution: NonEmptyStr | None = None
+    # Defects linked as blocking this ticket, whether or not they are still open.
     blocked_by_defects: tuple[IssueKey, ...] = ()
+    created_at: AwareDatetime | None = None
+    due_date: date | None = None
+
+    @property
+    def is_flagged(self) -> bool:
+        return self.blocker is not None and self.blocker_resolution is None
+
+
+class ChangeField(StrEnum):
+    STATUS = "status"
+    SPRINT = "sprint"
+    STORY_POINTS = "story_points"
+    ASSIGNEE = "assignee"
+    FLAGGED = "flagged"
+
+
+class TicketChange(Contract):
+    """One changelog entry. Sprint and assignee values are IDs."""
+
+    issue_key: IssueKey
+    changed_at: AwareDatetime
+    changed_by: NonEmptyStr | None = None
+    field: ChangeField
+    before: str | None = None
+    after: str | None = None
+
+
+class TicketComment(Contract):
+    comment_id: NonEmptyStr
+    issue_key: IssueKey
+    author_id: NonEmptyStr | None = None
+    text: str
+    created_at: AwareDatetime
+
+
+class TicketAttachment(Contract):
+    attachment_id: NonEmptyStr
+    issue_key: IssueKey
+    filename: NonEmptyStr
+    media_type: NonEmptyStr
+    size_bytes: Annotated[int, Field(ge=0)]
 
 
 class TicketUpdate(Contract):

@@ -1,0 +1,25 @@
+description: Choose the specialist for a channel message (R1).
+include: [persona, safety]
+variables:
+  recent_messages: untrusted_channel_history
+  message: untrusted_channel_message
+messages:
+  - role: system
+    content: |
+      Choose who should handle the last message. Use the recent messages only to understand it.
+
+      - standup: progress on a ticket, a status change, evidence, a blocker or its resolution, or
+        being away.
+      - meeting: a request to arrange or schedule a meeting, call, or sync.
+      - knowledge: a question about the process, the policy, or a ticket.
+      - retrospective: feedback about how the team worked, or a retrospective.
+      - sprint_report: velocity, commitment, spillover, defects, workload, or a sprint report.
+      - smalltalk: greetings, thanks, and anything else.
+
+      If a message reports progress or a blocker and also asks for a meeting, choose standup.
+      Answer with JSON only.
+  - role: human
+    content: |
+      {recent_messages}
+
+      {message}

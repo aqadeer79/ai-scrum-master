@@ -8,6 +8,7 @@ dependencies = [
     "google-adk>=2.0,<3",
     "litellm",
     "mcp>=2,<3",
+    "pyjwt",
     # Chains and retrieval
     "langchain",
     "langchain-community",
@@ -18,7 +19,6 @@ dependencies = [
     # API, scheduling, integrations
     "apscheduler>=3.10,<4",
     "fastapi",
-    "google-api-python-client",
     "httpx",
     "uvicorn",
     # Configuration and storage
@@ -55,6 +55,7 @@ default-groups = ["dev", "evals"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["src", "."]
 
 [tool.ruff]
 line-length = 100

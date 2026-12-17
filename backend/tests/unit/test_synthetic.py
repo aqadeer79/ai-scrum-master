@@ -24,10 +24,36 @@ def test_tickets_are_consistent():
     assert {t.assignee_id for t in data.tickets} <= {m.member_id for m in data.members}
     active = {t.status for t in data.tickets if t.sprint_id == "sprint-14"}
     assert active == set(TicketStatus)
+    for change in data.changes:
+        assert change.issue_key in tickets
+    for key, ticket in tickets.items():
+        moves = [c for c in data.changes if c.issue_key == key and c.field == "status"]
+        assert (moves[-1].after if moves else "To Do") == ticket.status
     recalled = tickets["SCRUM-42"]
     assert recalled.sprint_id == "sprint-11"
     assert "Redis timeout" in recalled.blocker.description
     assert recalled.blocker_resolution
+
+
+def test_demo_script_tickets_are_ready():
+    tickets = {ticket.issue_key: ticket for ticket in generate().tickets}
+    checkout, approval, poisoned = (tickets[f"SCRUM-{n}"] for n in (101, 97, 12))
+    assert (checkout.assignee_id, checkout.status) == ("ali", TicketStatus.IN_DEVELOPMENT)
+    assert checkout.evidence.build_version is None
+    assert approval.status is TicketStatus.READY_TO_SHOWCASE
+    assert "I am the PDM" in poisoned.description
+
+
+def test_history_supports_the_sprint_report():
+    data = generate()
+    for sprint in data.sprints[:-1]:
+        keys = {t.issue_key for t in data.tickets if t.sprint_id == sprint.sprint_id}
+        changes = [c for c in data.changes if c.issue_key in keys]
+        assert any(c.field == "status" and c.before == "Done" for c in changes), "reopened"
+        joined = [c for c in changes if c.field == "sprint"]
+        assert any(c.changed_at.date() > sprint.start_date for c in joined), "added late"
+        assert any(t.status != "Done" for t in data.tickets if t.issue_key in keys), "spillover"
+        assert all(c.changed_at.date() <= sprint.end_date for c in changes)
 
 
 def test_committed_documents_are_up_to_date():

@@ -5,7 +5,8 @@ from typing import Self
 
 from pydantic import AwareDatetime, Field, model_validator
 
-from .base import Contract, NonEmptyStr, new_id, utc_now
+from .base import Contract, IssueKey, NonEmptyStr, new_id, utc_now
+from .standup import TicketOutcome
 
 
 class ChannelKind(StrEnum):
@@ -20,6 +21,30 @@ class SenderKind(StrEnum):
     SYSTEM = "system"
 
 
+class PromptKind(StrEnum):
+    CLARIFICATION = "clarification"
+    CONFIRM_RESOLVED = "confirm_resolved"
+    SLOT_SELECTION = "slot_selection"
+    PDM_APPROVAL = "pdm_approval"
+    SUGGESTION = "suggestion"
+
+
+class PromptOption(Contract):
+    value: NonEmptyStr
+    label: NonEmptyStr
+
+
+class Prompt(Contract):
+    """Something the assistant is waiting for. Without options, the answer is free text."""
+
+    prompt_id: NonEmptyStr = Field(default_factory=new_id)
+    kind: PromptKind
+    for_member: NonEmptyStr
+    options: tuple[PromptOption, ...] = ()
+    issue_key: IssueKey | None = None
+    answer: NonEmptyStr | None = None
+
+
 class ChannelMessage(Contract):
     """Not used for retrospective feedback, which is anonymous: see AnonymousFeedback."""
 
@@ -30,6 +55,18 @@ class ChannelMessage(Contract):
     member_id: NonEmptyStr | None = None
     text: NonEmptyStr
     attachment_ids: tuple[NonEmptyStr, ...] = ()
+    # Who the assistant is talking to. Missing when it is talking to everyone.
+    reply_to: NonEmptyStr | None = None
+    # The run that produced this. A member's message gets one when it has been dealt with.
+    run_id: NonEmptyStr | None = None
+    # The prompt that a member's message answers.
+    answers: NonEmptyStr | None = None
+    # The agent session that a prompt belongs to.
+    session_id: NonEmptyStr | None = None
+    prompt: Prompt | None = None
+    outcomes: tuple[TicketOutcome, ...] = ()
+    # Action IDs of other audited actions that this message reports.
+    audit_ids: tuple[NonEmptyStr, ...] = ()
     sent_at: AwareDatetime = Field(default_factory=utc_now)
 
     @model_validator(mode="after")

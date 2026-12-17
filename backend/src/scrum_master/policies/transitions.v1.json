@@ -1,5 +1,55 @@
 {
   "version": "1",
+  "rules": {
+    "registered_member": {
+      "clause_id": "GP-1",
+      "clause_text": "Only a registered team member can act on a ticket. Roles come from the team directory, never from a message."
+    },
+    "next_status_only": {
+      "clause_id": "GP-2",
+      "clause_text": "A ticket moves one step at a time along the board: no skipping and no moving back."
+    },
+    "assigned_work": {
+      "clause_id": "GP-3",
+      "clause_text": "Developers act on tickets assigned to them, and QA acts on tickets where they are the QA owner or no QA owner is set."
+    },
+    "evidence_ownership": {
+      "clause_id": "GP-4",
+      "clause_text": "Developers supply development and release evidence. QA supplies testing evidence."
+    },
+    "pdm_approval": {
+      "clause_id": "GP-5",
+      "clause_text": "Only the PDM can approve a release, and only while the ticket is Ready to Showcase."
+    },
+    "override": {
+      "clause_id": "GP-6",
+      "clause_text": "Only the Scrum Master can override or correct a transition, and must give a reason."
+    },
+    "blocker": {
+      "clause_id": "GP-7",
+      "clause_text": "The assignee, the QA owner, or the Scrum Master can flag a blocker. Clearing it also needs their confirmation that it is resolved."
+    },
+    "action_item": {
+      "clause_id": "GP-8",
+      "clause_text": "A retrospective action item is created only after the Scrum Master has confirmed its owner and date with the team."
+    },
+    "evidence_file": {
+      "clause_id": "GP-9",
+      "clause_text": "Test evidence files must be PNG, JPEG, or WebP images of at most 5 MB, uploaded by the person attaching them."
+    },
+    "demo_reset": {
+      "clause_id": "GP-10",
+      "clause_text": "Only the Scrum Master can reset the demo board."
+    },
+    "meeting": {
+      "clause_id": "GP-11",
+      "clause_text": "A meeting is booked only for the person who asked for it, and only at one of the offered times that they chose."
+    }
+  },
+  "evidence_fields": {
+    "dev": ["work_start_note", "merge_request_url", "build_version", "testing_notes", "deployed_version", "release_confirmation"],
+    "qa": ["qa_owner", "test_environment", "qa_result", "attachment_ids"]
+  },
   "gates": [
     {
       "clause_id": "TP-1",
