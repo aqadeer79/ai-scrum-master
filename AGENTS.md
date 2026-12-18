@@ -15,7 +15,10 @@ Run these from `backend/`. Python 3.12 and `uv` are required.
 | Integration tests | `uv run pytest tests/integration` |
 | Jira MCP tests | `uv run pytest tests/mcp` |
 | Security tests | `uv run pytest tests/security` |
-| Evals (from U13) | `uv run pytest tests/evals` |
+| Evals | `uv run pytest tests/evals` (add `--run-live-evals` to use Ollama) |
+| Score the knowledge base with RAGAS | `uv run python -m evals.ragas_report` |
+| Compare chunking methods | `uv run python -m evals.compare_chunking` |
+| Manage the knowledge base | `uv run python -m scrum_master.rag.manage status` (or `sync`, `build`, `swap NAME`, `drop NAME`) |
 | Regenerate TypeScript contracts | `uv run python -m scrum_master.contracts.typescript` |
 | Regenerate synthetic documents | `uv run python -m scrum_master.synthetic.generator` |
 | Regenerate the Jira tool list | `uv run python -m scrum_master.jira_mcp.docs` |
@@ -25,6 +28,8 @@ Run these from `backend/`. Python 3.12 and `uv` are required.
 To test against Postgres, run `docker compose up -d postgres` from the repo root, then run the integration tests with `TEST_POSTGRES_URL=postgresql+psycopg://scrum:scrum@localhost:5432/scrum`.
 
 If macOS reports `No module named 'scrum_master'`, the `.venv` folder has been flagged hidden, which makes Python skip the package. Run `chflags -R nohidden .venv`.
+
+The knowledge base indexes `docs/team/` and closed stand-ups when the web API starts, after a stand-up closes, and on `POST /api/knowledge/sync`. It uses `embeddinggemma` in Ollama (`ollama pull embeddinggemma`), and a weaker word-counting stand-in when Ollama is not running. To change the embedding model or the chunking, run `build`, score the new collection with `evals.ragas_report --collection NAME`, and then `swap` it in: a swap needs a passing quality gate. The RAGAS judge is `MODELS__JUDGE`; set it to `gemma4:12b` to judge locally.
 
 Settings come from the environment or a `.env` file in the repo root. Copy `.env.example` to start. The Jira server reads its credentials from a separate `.env.jira`; without one it uses the offline board. Tests need no credentials.
 
