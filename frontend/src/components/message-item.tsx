@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ChannelMessage, JiraWriteResult, Prompt, TeamMember } from "@/contracts";
 import { timeOf } from "@/lib/format";
-import { type LocalMessage, auditIds } from "@/lib/messages";
+import { type LocalMessage, auditIds, citedText } from "@/lib/messages";
 import { Button, Problem, Tag, type Tone } from "./ui";
 import type { AuditFilter } from "./workspace";
 
@@ -45,7 +45,18 @@ export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAud
             {timeOf(message.sent_at)}
           </time>
         </p>
-        <p className="max-w-prose break-words whitespace-pre-wrap">{message.text}</p>
+        <p className="max-w-prose break-words whitespace-pre-wrap">
+          {citedText(message.text, message.citations).map((part, index) =>
+            "text" in part ? (
+              part.text
+            ) : (
+              <sup key={index} className="ml-0.5 font-medium text-brand">
+                <a href={`#${message.message_id}-source-${part.source}`}>{part.source}</a>
+              </sup>
+            ),
+          )}
+        </p>
+        {message.citations.length > 0 && <Sources message={message} />}
 
         {(results.length > 0 || audited.length > 0) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -82,6 +93,20 @@ export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAud
         )}
       </div>
     </li>
+  );
+}
+
+/** The documents and tickets that an answer is based on. */
+function Sources({ message }: { message: ChannelMessage }) {
+  return (
+    <ol aria-label="Sources" className="mt-1.5 max-w-prose space-y-0.5 text-sm text-muted">
+      {message.citations.map((citation, index) => (
+        <li key={citation.source_id} id={`${message.message_id}-source-${index + 1}`}>
+          <span className="font-medium text-brand">{index + 1}</span> {citation.title}{" "}
+          <span className="font-mono text-xs">({citation.source_id})</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
