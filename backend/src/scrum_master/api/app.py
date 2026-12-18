@@ -30,6 +30,7 @@ from scrum_master.contracts import (
     ChannelMessage,
     IssueKey,
     JiraWriteResult,
+    KnowledgeSyncReport,
     MemberSummary,
     OverrideRequest,
     PostMessageRequest,
@@ -43,6 +44,8 @@ from scrum_master.contracts import (
     Ticket,
 )
 from scrum_master.jira_mcp.client import JiraToolError
+from scrum_master.llm.embeddings import EmbeddingError
+from scrum_master.rag.knowledge_base import KnowledgeError
 from scrum_master.security.images import MAX_IMAGE_BYTES
 from scrum_master.security.signing import InvalidTokenError, TokenSigner
 
@@ -57,9 +60,13 @@ _STATUS_CODES = {NotFoundError: 404, NotAllowedError: 403, ConflictError: 409}
 def create_api(application: Application) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        closing = asyncio.create_task(_close_standups(application))
+        tasks = [
+            asyncio.create_task(_close_standups(application)),
+            asyncio.create_task(_prepare_knowledge(application)),
+        ]
         yield
-        closing.cancel()
+        for task in tasks:
+            task.cancel()
 
     api = FastAPI(title="AI Scrum Master", lifespan=lifespan)
     api.state.application = application
@@ -69,6 +76,8 @@ def create_api(application: Application) -> FastAPI:
     api.include_router(router)
     api.add_exception_handler(ChannelError, _channel_error)
     api.add_exception_handler(JiraToolError, _jira_error)
+    api.add_exception_handler(KnowledgeError, _knowledge_error)
+    api.add_exception_handler(EmbeddingError, _knowledge_error)
     return api
 
 
@@ -82,8 +91,22 @@ async def _close_standups(application: Application) -> None:
         await asyncio.sleep(CLOSE_CHECK_SECONDS)
 
 
+async def _prepare_knowledge(application: Application) -> None:
+    """Index the team's documents at the start, so that the first question need not wait."""
+    try:
+        await application.deps.knowledge.sync()
+    except (KnowledgeError, EmbeddingError) as error:
+        logger.warning("The knowledge base is not up to date: %s", error)
+    except Exception:
+        logger.exception("The knowledge base is not up to date")
+
+
 async def _channel_error(_: Request, error: ChannelError) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, _STATUS_CODES.get(type(error), 400))
+
+
+async def _knowledge_error(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse({"detail": f"Knowledge base: {error}"}, 503)
 
 
 async def _jira_error(_: Request, error: JiraToolError) -> JSONResponse:
@@ -251,6 +274,15 @@ async def attach_evidence(
     )
     await app.channels.announce(member, [result], request_id)
     return result
+
+
+# Knowledge base. Questions are asked in a channel.
+
+
+@router.post("/knowledge/sync")
+async def sync_knowledge(app: App, _: ScrumMaster) -> KnowledgeSyncReport:
+    """Index documents and stand-ups that changed since the last time."""
+    return await app.deps.knowledge.sync()
 
 
 # What happened

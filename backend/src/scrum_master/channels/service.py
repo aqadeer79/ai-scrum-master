@@ -35,6 +35,7 @@ from scrum_master.guardrails.input_rails import InputRails
 from scrum_master.guardrails.output_rails import check_answer
 from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.llm.budget import CircuitBreakerError, Run, find_cause, start_run
+from scrum_master.llm.embeddings import EmbeddingError
 from scrum_master.llm.providers import ModelError
 from scrum_master.observability.activity import ActivityHub
 
@@ -139,7 +140,17 @@ class ChannelService:
             standup = await self._deps.standups.get(standup_id)
             if standup.is_open:
                 await self._run_trigger(Trigger.CLOSE, standup.team_id, standup_id, requested_by)
+                await self._update_knowledge()
         return await self._deps.standups.get(standup_id)
+
+    async def _update_knowledge(self) -> None:
+        """Make the stand-up searchable. If that fails, the next sync does it."""
+        try:
+            await self._deps.knowledge.sync()
+        except EmbeddingError as error:
+            logger.warning("The stand-up is not searchable yet, because of %s", error)
+        except Exception:
+            logger.exception("The stand-up is not searchable yet")
 
     async def close_expired(self) -> None:
         """Close every stand-up whose window has ended."""
@@ -192,7 +203,7 @@ class ChannelService:
                 )
                 reply = Reply(
                     text="I did not act on that message, and no ticket was changed. I can help "
-                    "with ticket updates, blockers, and meetings.",
+                    "with ticket updates, blockers, meetings, and questions about the team's work.",
                     reply_to=member.member_id,
                     audit_ids=(entry.action_id,),
                 )
@@ -359,6 +370,7 @@ class ChannelService:
             session_id=session_id,
             prompt=reply.prompt,
             outcomes=reply.outcomes,
+            citations=reply.citations,
             audit_ids=reply.audit_ids,
         )
         await self._store(message)

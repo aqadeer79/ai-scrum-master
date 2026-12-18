@@ -60,7 +60,7 @@ def check_report(text: str) -> CheckedAnswer:
 def check_citations(text: str, sources: Collection[str]) -> CheckedAnswer:
     """For knowledge answers: every answer cites a source, and only sources it was given."""
     answer = check_answer(text)
-    cited = set(_CITATION.findall(text))
+    cited = set(find_citations(text))
     unknown = sorted(cited - set(sources))
     verdicts = list(answer.verdicts)
     if not cited:
@@ -70,6 +70,11 @@ def check_citations(text: str, sources: Collection[str]) -> CheckedAnswer:
             _verdict("citations", GuardrailAction.BLOCK, f"Unknown sources: {', '.join(unknown)}")
         )
     return CheckedAnswer(answer.text, tuple(verdicts))
+
+
+def find_citations(text: str) -> list[str]:
+    """The source IDs in square brackets, in order."""
+    return _CITATION.findall(text)
 
 
 def _verdict(rail: str, action: GuardrailAction, reason: str) -> GuardrailVerdict:

@@ -13,6 +13,7 @@ from scrum_master.contracts import (
     TicketOutcome,
     TicketStatus,
 )
+from scrum_master.rag.knowledge_base import SimilarBlocker
 
 _DONE = {
     "update_evidence_fields": "I saved the evidence for {key}.",
@@ -69,6 +70,14 @@ def describe_outcome(outcome: TicketOutcome) -> str:
     if outcome.problem:
         lines.append(f"{outcome.update.issue_key}: {outcome.problem}")
     return "\n".join(lines)
+
+
+def similar_blocker(similar: SimilarBlocker) -> str:
+    past = similar.blocker
+    return (
+        f"This looks like {past.issue_key} in {similar.sprint}: “{past.description}”. "
+        f"What solved it: {past.resolution} [{similar.citation.source_id}]"
+    )
 
 
 def opening(standup: Standup, members: Mapping[str, TeamMember], closes: str) -> str:

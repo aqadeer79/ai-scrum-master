@@ -1,7 +1,7 @@
-"""Generate the synthetic Team Phoenix: members, sprints, tickets, and process documents.
+"""Generate the synthetic Team Phoenix: members, sprints, and tickets.
 
-The output is deterministic, so demos and tests are repeatable. Write the documents with
-`uv run python -m scrum_master.synthetic.generator`.
+The output is deterministic, so demos and tests are repeatable. Running this module writes the
+team's documents: see `documents.py`.
 """
 
 import base64
@@ -9,9 +9,7 @@ import random
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
-from pathlib import Path
 
-from scrum_master.config.paths import REPO_ROOT
 from scrum_master.contracts import (
     Blocker,
     ChangeField,
@@ -28,9 +26,7 @@ from scrum_master.contracts import (
     TicketStatus,
     TicketType,
 )
-from scrum_master.policies import load_transition_policy
 
-DOCS_DIR = REPO_ROOT / "docs" / "team"
 TEAM_ID = "phoenix"
 # A 1x1 PNG that stands in for every QA screenshot.
 SCREENSHOT = base64.b64decode(
@@ -61,6 +57,40 @@ _SUBJECTS = (
     "discount rules",
     "admin export",
 )
+# Blockers that the team solved. AE11 expects the assistant to recall the first one.
+_PAST_BLOCKERS = {
+    "SCRUM-42": (
+        "Cache the session lookup in Redis",
+        Blocker(
+            description="Blocked by staging Redis timeout",
+            impact="Session tests cannot run on staging",
+            dependency="Staging Redis cluster",
+            desired_owner="omar",
+        ),
+        "Raised the Redis connection pool from 10 to 50 and set a 2 s timeout.",
+    ),
+    "SCRUM-60": (
+        "Retry a payment after a card error",
+        Blocker(
+            description="The payment provider's sandbox rejects our API key",
+            impact="Payment retries cannot be tested",
+            dependency="The payment provider's support team",
+            desired_owner="zara",
+        ),
+        "The sandbox key had expired. Asked the provider for a new one and updated the test "
+        "configuration.",
+    ),
+    "SCRUM-78": (
+        "Speed up the inventory sync",
+        Blocker(
+            description="Deployments to staging fail because the disk is full",
+            impact="QA cannot test new builds",
+            dependency="The staging server",
+            desired_owner="omar",
+        ),
+        "Deleted old database backups and moved the nightly backup to object storage.",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -126,7 +156,6 @@ class SyntheticDataset:
     changes: tuple[TicketChange, ...]
     comments: tuple[TicketComment, ...]
     attachments: tuple[TicketAttachment, ...]
-    documents: dict[str, str]
 
 
 def generate(seed: int = 14, active_sprint_start: date = date(2026, 12, 14)) -> SyntheticDataset:
@@ -166,14 +195,7 @@ def generate(seed: int = 14, active_sprint_start: date = date(2026, 12, 14)) -> 
             for ticket in tickets
             for attachment_id in ticket.evidence.attachment_ids
         ),
-        documents=_documents(),
     )
-
-
-def write_documents(directory: Path = DOCS_DIR) -> None:
-    directory.mkdir(parents=True, exist_ok=True)
-    for name, text in _documents().items():
-        (directory / name).write_text(text, encoding="utf-8")
 
 
 def _members() -> tuple[TeamMember, ...]:
@@ -212,15 +234,8 @@ def _past_ticket(rng: random.Random, sprint: Sprint, number: int, position: int)
     status = TicketStatus.IN_DEVELOPMENT if unfinished else TicketStatus.DONE
     blocker = resolution = None
     summary = f"Fix an error in the {subject}" if is_defect else f"Improve the {subject}"
-    if issue_key == "SCRUM-42":  # The past blocker that AE11 expects the assistant to recall.
-        summary = "Cache the session lookup in Redis"
-        blocker = Blocker(
-            description="Blocked by staging Redis timeout",
-            impact="Session tests cannot run on staging",
-            dependency="Staging Redis cluster",
-            desired_owner="omar",
-        )
-        resolution = "Raised the Redis connection pool from 10 to 50 and set a 2 s timeout."
+    if issue_key in _PAST_BLOCKERS:
+        summary, blocker, resolution = _PAST_BLOCKERS[issue_key]
     return Ticket(
         issue_key=issue_key,
         sprint_id=sprint.sprint_id,
@@ -344,56 +359,7 @@ def _evidence(issue_key: str, status: TicketStatus) -> TicketEvidence:
     return TicketEvidence(**collected)
 
 
-def _documents() -> dict[str, str]:
-    policy = load_transition_policy()
-    gates = "\n".join(
-        f"- **{gate.clause_id}: {gate.from_status} → {gate.to_status}.** {gate.clause_text} "
-        f"Requested by: {', '.join(role.value for role in gate.allowed_roles)}."
-        for gate in policy.gates
-    )
-    rules = "\n".join(
-        f"- **{clause.clause_id}.** {clause.clause_text}" for clause in policy.rules.values()
-    )
-    return {
-        "jira-policy.md": f"""# Jira transition policy (version {policy.version})
-
-Synthetic document for Team Phoenix. Provisional until the Scrum Master has reviewed it.
-
-## General rules
-
-{rules}
-
-## Transitions
-
-{gates}
-
-When the Scrum Master corrects a transition, both actions stay in the audit trail.
-""",
-        "definition-of-done.md": """# Definition of Done
-
-Synthetic document for Team Phoenix.
-
-A ticket is done when:
-
-- The code is merged through a reviewed merge request.
-- QA has passed the build, with a screenshot or equivalent evidence attached.
-- No blocking defect is open.
-- The PDM has approved the release.
-- The deployed version and the release confirmation are recorded on the ticket.
-""",
-        "working-agreements.md": """# Working agreements
-
-Synthetic document for Team Phoenix.
-
-- Stand-up is asynchronous. It opens at 19:30 Karachi time and closes after 15 minutes.
-- Post one update per ticket, including any blocker on that ticket.
-- A blocker needs a description, its impact, the dependency, and the owner you want.
-- Tell the team in advance when you will be away.
-- Retrospective feedback is anonymous. Do not try to work out who wrote it.
-- Action items need an owner and a target date that the team has confirmed.
-""",
-    }
-
-
 if __name__ == "__main__":
+    from scrum_master.synthetic.documents import write_documents
+
     write_documents()

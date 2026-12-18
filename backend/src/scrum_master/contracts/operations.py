@@ -27,6 +27,7 @@ class ModelTask(StrEnum):
     RETRO_THEMES = "retro_themes"
     RETRO_SUGGESTIONS = "retro_suggestions"
     KNOWLEDGE_ANSWER = "knowledge_answer"
+    QUERY_EXPANSION = "query_expansion"
     RISK_NARRATIVE = "risk_narrative"
     SCREENSHOT_CAPTION = "screenshot_caption"
     JUDGE = "judge"

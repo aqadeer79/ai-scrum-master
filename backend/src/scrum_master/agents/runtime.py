@@ -17,13 +17,12 @@ from google.adk.sessions import BaseSessionService
 from google.genai import types
 
 from scrum_master.agents.deps import AgentDeps
+from scrum_master.agents.knowledge.agent import KNOWLEDGE_TOOLS
 from scrum_master.agents.root import ROOT_NAME, build_root_agent
 from scrum_master.agents.turns import Reply, question_in, reply_in
 from scrum_master.contracts import ActivityKind, ActivityStatus
-from scrum_master.jira_mcp.catalog import CONSUMER_TOOLS
 from scrum_master.observability.activity import ActivityHub
 from scrum_master.plugins.guardrails import GuardrailPlugin
-from scrum_master.security.actor_token import Consumer
 
 
 @dataclass(frozen=True)
@@ -46,7 +45,8 @@ class AgentRuntime:
             app=App(
                 name=ROOT_NAME,
                 root_agent=build_root_agent(deps),
-                plugins=[GuardrailPlugin(CONSUMER_TOOLS[Consumer.STANDUP])],
+                # Only the knowledge agent chooses tools, and all of them only read.
+                plugins=[GuardrailPlugin(KNOWLEDGE_TOOLS)],
                 resumability_config=ResumabilityConfig(is_resumable=True),
             ),
             session_service=sessions,

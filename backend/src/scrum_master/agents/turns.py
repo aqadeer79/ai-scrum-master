@@ -8,7 +8,14 @@ from google.adk.agents.context import Context
 from google.adk.events import Event, RequestInput
 from google.genai import types
 
-from scrum_master.contracts import ChannelKind, Contract, NonEmptyStr, Prompt, TicketOutcome
+from scrum_master.contracts import (
+    ChannelKind,
+    Citation,
+    Contract,
+    NonEmptyStr,
+    Prompt,
+    TicketOutcome,
+)
 
 REPLY_KEY = "reply"
 ANSWER_KEY = "answer"
@@ -46,6 +53,7 @@ class Reply(Contract):
     reply_to: NonEmptyStr | None = None
     prompt: Prompt | None = None
     outcomes: tuple[TicketOutcome, ...] = ()
+    citations: tuple[Citation, ...] = ()
     audit_ids: tuple[NonEmptyStr, ...] = ()
 
 

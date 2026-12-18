@@ -54,6 +54,7 @@ class Standup(Contract):
     opened_at: AwareDatetime
     closes_at: AwareDatetime
     closed_at: AwareDatetime | None = None
+    sprint_name: str = ""
     # The sprint's tickets when the window opened. Questions use these; the Jira server decides.
     tickets: tuple[Ticket, ...] = ()
     attendees: tuple[Attendee, ...] = ()

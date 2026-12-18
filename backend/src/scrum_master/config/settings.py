@@ -5,6 +5,7 @@ Integrations are optional: an unset credential means "use the offline fake" (R32
 
 from datetime import date
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, SecretStr, model_validator
@@ -62,6 +63,9 @@ DEFAULT_ROUTES: dict[ModelTask, Route] = {
         tier=ModelTier.LOCAL, temperature=0.7, timeout_seconds=120, private=True
     ),
     ModelTask.KNOWLEDGE_ANSWER: Route(tier=ModelTier.FAST, temperature=0.1, cacheable=True),
+    ModelTask.QUERY_EXPANSION: Route(
+        tier=ModelTier.FAST, temperature=0.3, max_output_tokens=1024, timeout_seconds=15
+    ),
     ModelTask.RISK_NARRATIVE: Route(
         tier=ModelTier.FRONTIER, temperature=0.2, max_output_tokens=8192, timeout_seconds=90
     ),
@@ -111,6 +115,9 @@ class Settings(BaseSettings):
     )
     budgets: BudgetSettings = BudgetSettings()
     semantic_cache: CacheSettings = CacheSettings()
+
+    # The documents that the knowledge base is built from.
+    knowledge_folder: Path = REPO_ROOT / "docs" / "team"
 
     # Jira MCP server
     jira_mcp_url: str = "http://localhost:8765/mcp"

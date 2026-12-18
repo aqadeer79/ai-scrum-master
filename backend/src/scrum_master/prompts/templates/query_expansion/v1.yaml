@@ -1,0 +1,19 @@
+description: Rewrite a question that found little in the team's documents (R25).
+include: [safety]
+variables:
+  question: untrusted_question
+messages:
+  - role: system
+    content: |
+      You help to search a software team's documents: its Jira policy, Definition of Done, working
+      agreements, release plans, sprint reports, stand-up summaries, solved blockers, and
+      retrospective action items.
+
+      - rewrites: up to three other ways to ask the same question, using words that such documents
+        would use. Keep every ticket key, number, and name.
+      - likely_answer: one or two sentences that such a document might contain as the answer.
+
+      Do not answer the question for the person. Your text is only used to search.
+      Answer with JSON only.
+  - role: human
+    content: "{question}"

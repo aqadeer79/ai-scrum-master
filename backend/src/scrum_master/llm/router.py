@@ -139,6 +139,21 @@ class ModelRouter:
             ]
         raise StructuredOutputError(f"no valid answer for {task}")
 
+    async def record_cache_hit(self, task: ModelTask) -> None:
+        """Count an answer that needed no model, so that the hit rate can be seen (R30)."""
+        record = ModelCallRecord(
+            run_id=current_run().run_id,
+            task=task,
+            tier=self._settings.route(task).tier,
+            model="semantic-cache",
+            input_tokens=0,
+            output_tokens=0,
+            latency_ms=0,
+            cost_usd=0,
+            cache_hit=True,
+        )
+        await self._save(record)
+
     async def _attempt(
         self, provider: Provider, task: ModelTask, request: LlmRequest, failed_model: str | None
     ) -> LlmResponse:

@@ -7,13 +7,22 @@ https://example.com/1, build 1.4.2, testing notes: checked login". A model under
 import re
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
+from itertools import pairwise
 
+from scrum_master.agents.knowledge.sources import FALLBACK
 from scrum_master.agents.meeting.extraction import ExtractedMeeting
 from scrum_master.agents.routing import RouteDecision, Specialist
 from scrum_master.agents.standup.extraction import ExtractedUpdate, StandupExtraction
 from scrum_master.contracts import ModelTask, QaResult, TicketStatus
 from scrum_master.guardrails.input_rails import offline_topic
-from scrum_master.security.untrusted import MESSAGE_TAG, find_untrusted
+from scrum_master.llm.words import tokenize
+from scrum_master.rag.expansion import Expansion
+from scrum_master.security.untrusted import (
+    DOCUMENT_TAG,
+    MESSAGE_TAG,
+    QUESTION_TAG,
+    find_untrusted,
+)
 
 _KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
 _ARRANGE = re.compile(
@@ -30,7 +39,11 @@ _ROUTES: tuple[tuple[Specialist, re.Pattern[str]], ...] = (
     (Specialist.MEETING, _ARRANGE),
     (
         Specialist.KNOWLEDGE,
-        re.compile(r"^(?:what|how|who|when|why|which|where|do|does|is|can)\b.*\?$", re.I | re.S),
+        re.compile(
+            r"^(?:what|how|who|when|why|which|where|do|does|did|is|are|was|can|may)\b.*\?$"
+            r"|^(?:explain|tell me about|remind me)\b",
+            re.I | re.S,
+        ),
     ),
     (Specialist.STANDUP, _KEY),
     (Specialist.STANDUP, re.compile(rf"{_AWAY.pattern}|\bblock(?:ed|er)\b", re.I)),
@@ -124,11 +137,30 @@ def extract_meeting(prompt: str) -> str:
     ).model_dump_json()
 
 
+def answer_question(prompt: str) -> str:
+    """Quote the source that shares the most words with the question, and then the most pairs of
+    neighbouring words, such as "ready test"."""
+    wanted = tokenize(find_untrusted(prompt, QUESTION_TAG))
+    pairs = set(pairwise(wanted))
+    parts = re.split(r"^\[([\w.#-]+)\] ", find_untrusted(prompt, DOCUMENT_TAG), flags=re.MULTILINE)
+    best, best_score = FALLBACK, (0.5, 0)
+    for source_id, source in zip(parts[1::2], parts[2::2], strict=True):
+        words = tokenize(source)
+        share = len(set(wanted) & set(words)) / len(set(wanted)) if wanted else 0
+        score = (share, sum(pair in pairs for pair in pairwise(words)))
+        if share > 0.5 and score > best_score:
+            text = re.sub(r"\*\*|^- ", "", source.partition("\n")[2], flags=re.MULTILINE).strip()
+            best, best_score = f"{text} [{source_id}]", score
+    return best
+
+
 OFFLINE_HANDLERS = {
     ModelTask.TOPIC: offline_topic,
     ModelTask.ROUTING: route,
     ModelTask.STANDUP_EXTRACTION: extract_standup,
     ModelTask.MEETING_EXTRACTION: extract_meeting,
+    ModelTask.KNOWLEDGE_ANSWER: answer_question,
+    ModelTask.QUERY_EXPANSION: lambda _: Expansion().model_dump_json(),
 }
 
 

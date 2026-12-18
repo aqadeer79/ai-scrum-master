@@ -10,6 +10,7 @@ from scrum_master.application import Application, create_application
 from scrum_master.calendar import FakeCalendar
 from scrum_master.contracts import AuditRecord, ChannelKind, ChannelMessage, Prompt, TicketStatus
 from scrum_master.db.engine import Database
+from scrum_master.llm.embeddings import HashingEmbedder
 from scrum_master.llm.router import ModelRouter
 from tests.support.jira import SIGNING_KEY, JiraHarness
 from tests.support.models import offline_settings
@@ -73,6 +74,7 @@ def app_harness(
         database,
         jira_server=jira.server,
         router=router or ModelRouter(settings, {}, OFFLINE_HANDLERS),
+        embedders=parts.pop("embedders", None) or [HashingEmbedder()],
         calendar=calendar,
         sessions=DatabaseSessionService(db_url=session_url),
         now=clock,

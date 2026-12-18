@@ -6,6 +6,7 @@ from typing import Self
 from pydantic import AwareDatetime, Field, model_validator
 
 from .base import Contract, IssueKey, NonEmptyStr, new_id, utc_now
+from .knowledge import Citation
 from .standup import TicketOutcome
 
 
@@ -65,6 +66,7 @@ class ChannelMessage(Contract):
     session_id: NonEmptyStr | None = None
     prompt: Prompt | None = None
     outcomes: tuple[TicketOutcome, ...] = ()
+    citations: tuple[Citation, ...] = ()
     # Action IDs of other audited actions that this message reports.
     audit_ids: tuple[NonEmptyStr, ...] = ()
     sent_at: AwareDatetime = Field(default_factory=utc_now)

@@ -1,6 +1,9 @@
+---
+doc_type: process
+audience: everyone
+note: Synthetic document for Team Phoenix. Provisional until the Scrum Master has reviewed it.
+---
 # Jira transition policy (version 1)
-
-Synthetic document for Team Phoenix. Provisional until the Scrum Master has reviewed it.
 
 ## General rules
 
@@ -24,5 +27,7 @@ Synthetic document for Team Phoenix. Provisional until the Scrum Master has revi
 - **TP-4: In Test → Ready to Showcase.** To move to Ready to Showcase, QA must have passed, screenshots or equivalent evidence must be attached, and no blocking defect may be open. Requested by: qa.
 - **TP-5: Ready to Showcase → Ready to Release.** To move to Ready to Release, the product or PDM approval must be recorded. Requested by: pdm.
 - **TP-6: Ready to Release → Done.** To move to Done, the deployed version and the release confirmation must be recorded. Requested by: dev.
+
+## Corrections
 
 When the Scrum Master corrects a transition, both actions stay in the audit trail.

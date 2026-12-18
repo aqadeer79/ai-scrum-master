@@ -4,7 +4,8 @@ import pytest
 
 from scrum_master.contracts import ModelTask, Role, utc_now
 from scrum_master.llm import cache as cache_module
-from scrum_master.llm.cache import HashingEmbedder, SemanticCache
+from scrum_master.llm.cache import SemanticCache
+from scrum_master.llm.embeddings import HashingEmbedder
 from tests.support.models import offline_settings
 
 TASK = ModelTask.KNOWLEDGE_ANSWER
@@ -28,8 +29,9 @@ async def test_similarity_must_reach_the_threshold(database):
     class Angles:
         model = "angles"
 
-        async def embed(self, text):
-            return {"base": [1.0, 0.0], "close": [0.96, 0.28], "far": [0.94, 0.3412]}[text]
+        async def embed(self, texts, purpose):
+            angles = {"base": [1.0, 0.0], "close": [0.96, 0.28], "far": [0.94, 0.3412]}
+            return [angles[text] for text in texts]
 
     cache = SemanticCache(database.sessions, Angles(), offline_settings())
     await cache.put(TASK, Role.DEV, "kb-1", "base", ANSWER)

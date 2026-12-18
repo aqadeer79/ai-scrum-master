@@ -476,6 +476,16 @@ class StandupRepository:
             row = await session.scalar(query)
             return Standup.model_validate(row.document) if row else None
 
+    async def closed(self, team_id: str) -> list[Standup]:
+        """Oldest first."""
+        query = (
+            select(StandupRow)
+            .where(StandupRow.team_id == team_id, StandupRow.closed_at.is_not(None))
+            .order_by(StandupRow.opened_at)
+        )
+        async with self._sessions() as session:
+            return [Standup.model_validate(row.document) for row in await session.scalars(query)]
+
     async def past_cutoff(self, now: datetime) -> list[Standup]:
         """Stand-ups still open after their window ended."""
         query = select(StandupRow).where(StandupRow.closed_at.is_(None), StandupRow.closes_at < now)

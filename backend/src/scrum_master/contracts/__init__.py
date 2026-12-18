@@ -49,6 +49,7 @@ from .jira_tools import (
     ScopeChange,
     SprintScope,
 )
+from .knowledge import Citation, DocType, KnowledgeSyncReport, RejectedSource
 from .meeting import MeetingRequest, MeetingStatus, TimeSlot
 from .operations import (
     AnswerFeedback,
@@ -105,11 +106,13 @@ __all__ = [
     "ChangeField",
     "ChannelKind",
     "ChannelMessage",
+    "Citation",
     "CommitmentMetrics",
     "Confirmation",
     "ConfirmationKind",
     "Contract",
     "DefectMetrics",
+    "DocType",
     "EvidenceItem",
     "FeedbackCategory",
     "GeneralRule",
@@ -118,6 +121,7 @@ __all__ = [
     "GuardrailVerdict",
     "IssueKey",
     "JiraWriteResult",
+    "KnowledgeSyncReport",
     "MeetingRequest",
     "MeetingStatus",
     "MemberSummary",
@@ -137,6 +141,7 @@ __all__ = [
     "ProposedAction",
     "QaResult",
     "Rating",
+    "RejectedSource",
     "RequestId",
     "RetroActionItem",
     "RetroTheme",

@@ -1,13 +1,15 @@
 """Everything the agents need, passed in so that tests can replace it."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+
+from google.adk.tools.base_toolset import BaseToolset
 
 from scrum_master.audit.service import AuditService
 from scrum_master.calendar.base import CalendarClient
 from scrum_master.config.settings import Settings
-from scrum_master.contracts import Blocker, TeamConfig, TeamMember, utc_now
+from scrum_master.contracts import GuardrailVerdict, TeamConfig, TeamMember, utc_now
 from scrum_master.db.repositories import (
     AbsenceRepository,
     ChannelMessageRepository,
@@ -17,15 +19,10 @@ from scrum_master.db.repositories import (
     StandupRepository,
 )
 from scrum_master.jira_mcp.client import JiraTools
+from scrum_master.llm.cache import SemanticCache
 from scrum_master.llm.router import ModelRouter
 from scrum_master.policies.engine import PolicyEngine
-
-# Describes past blockers like this one. The knowledge base provides it in U7 (R26).
-SimilarBlockers = Callable[[Blocker], Awaitable[list[str]]]
-
-
-async def no_similar_blockers(_blocker: Blocker) -> list[str]:
-    return []
+from scrum_master.rag.knowledge_base import KnowledgeBase
 
 
 @dataclass(frozen=True)
@@ -33,6 +30,9 @@ class AgentDeps:
     settings: Settings
     router: ModelRouter
     jira: JiraTools  # With the stand-up consumer's tools.
+    knowledge_jira: JiraTools  # Can only read.
+    knowledge: KnowledgeBase
+    answers: SemanticCache
     policy: PolicyEngine
     calendar: CalendarClient
     audit: AuditService
@@ -42,7 +42,9 @@ class AgentDeps:
     absences: AbsenceRepository
     meetings: MeetingRequestRepository
     confirmations: ConfirmationRepository
-    similar_blockers: SimilarBlockers = field(default=no_similar_blockers)
+    # Tools that the knowledge agent may choose, besides searching the documents.
+    knowledge_toolsets: Sequence[BaseToolset] = ()
+    on_verdict: Callable[[GuardrailVerdict], None] = field(default=lambda _: None)
     now: Callable[[], datetime] = field(default=utc_now)
 
     def team(self, team_id: str) -> TeamConfig:

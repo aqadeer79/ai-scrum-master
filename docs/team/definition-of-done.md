@@ -1,6 +1,9 @@
+---
+doc_type: process
+audience: everyone
+note: Synthetic document for Team Phoenix. Provisional until the Scrum Master has reviewed it.
+---
 # Definition of Done
-
-Synthetic document for Team Phoenix.
 
 A ticket is done when:
 

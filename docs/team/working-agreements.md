@@ -1,6 +1,9 @@
+---
+doc_type: process
+audience: everyone
+note: Synthetic document for Team Phoenix. Provisional until the Scrum Master has reviewed it.
+---
 # Working agreements
-
-Synthetic document for Team Phoenix.
 
 - Stand-up is asynchronous. It opens at 19:30 Karachi time and closes after 15 minutes.
 - Post one update per ticket, including any blocker on that ticket.

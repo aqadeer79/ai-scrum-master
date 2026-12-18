@@ -146,6 +146,8 @@ class TicketUpdate(Contract):
     intended_status: TicketStatus | None = None
     evidence: TicketEvidence = TicketEvidence()
     blocker: Blocker | None = None
+    # How a blocker was solved, once its flag is cleared.
+    blocker_resolution: NonEmptyStr | None = None
     notes: str = ""
     submitted_at: AwareDatetime = Field(default_factory=utc_now)
 
