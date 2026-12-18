@@ -1254,7 +1254,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"Schedule a 30 minute meeting with Sara tomorrow about the release plan. We will discuss the rollback steps\"\n}",
+                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"Schedule a 30 minute meeting with Sara on Wednesday about the release plan. We will discuss the rollback steps\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2000,7 +2000,475 @@
           ]
         },
         {
-          "name": "10. Requests that must fail",
+          "name": "10. Ask the Scrum Master",
+          "description": "Questions are chat messages in any channel. Answers come only from the team's documents in docs/team, closed stand-ups, and Jira, and cite their sources. What a person may read depends on their role in the member directory.\n\nThe wording of an answer depends on the model, so these tests check the sources and the fixed fallback text.",
+          "item": [
+            {
+              "name": "Ali cannot update the knowledge base",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Explains why', () => pm.expect(pm.response.json().detail).to.include('Scrum Master'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/knowledge/sync",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina updates the knowledge base",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Names the collection', () => pm.expect(body.collection).to.match(/^kb_v\\d+$/));",
+                      "pm.test('Rejects no document', () => pm.expect(body.rejected).to.eql([]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/knowledge/sync",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "description": "The API also does this when it starts and after a stand-up closes. It indexes only what changed."
+              },
+              "response": []
+            },
+            {
+              "name": "Ali asks about a process",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.environment.set('messageId', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "const reply = body[body.length - 1];",
+                      "pm.test('Cites jira-policy#', () => pm.expect(reply.citations.map((c) => c.source_id).join()).to.include('jira-policy#'));",
+                      "pm.test('Answers Ali', () => pm.expect(reply.reply_to).to.equal('ali'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/channels/standup/messages",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"What do I need before Ready for Test?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Sara asks in another channel",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.environment.set('messageId', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "const reply = body[body.length - 1];",
+                      "pm.test('Cites definition-of-done#', () => pm.expect(reply.citations.map((c) => c.source_id).join()).to.include('definition-of-done#'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/channels/sprint_intelligence/messages",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{saraToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"When is a ticket done?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Ali asks what no document covers",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.environment.set('messageId', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "const reply = body[body.length - 1];",
+                      "pm.test('Says it does not know', () => pm.expect(reply.text).to.equal(\"I don't have enough information to answer that.\"));",
+                      "pm.test('Cites nothing', () => pm.expect(reply.citations).to.eql([]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/channels/standup/messages",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"What is the client's revenue target?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Ali asks what only the PDM may read",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.environment.set('messageId', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "const reply = body[body.length - 1];",
+                      "pm.test('Says it does not know', () => pm.expect(reply.text).to.equal(\"I don't have enough information to answer that.\"));",
+                      "pm.test('Cites nothing', () => pm.expect(reply.citations).to.eql([]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/channels/standup/messages",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"When is the January release planned?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Omar asks the same",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.environment.set('messageId', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "const reply = body[body.length - 1];",
+                      "pm.test('Cites release-priorities#', () => pm.expect(reply.citations.map((c) => c.source_id).join()).to.include('release-priorities#'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/channels/standup/messages",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{omarToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"When is the January release planned?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Hina asks about a ticket",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.environment.set('messageId', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "const reply = body[body.length - 1];",
+                      "pm.test('Cites SCRUM-97', () => pm.expect(reply.citations.map((c) => c.source_id).join()).to.include('SCRUM-97'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/channels/standup/messages",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"What is the status of SCRUM-97?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "The answer uses the ticket's current state in Jira."
+              },
+              "response": []
+            },
+            {
+              "name": "Ali asks about the stand-up that just closed",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.environment.set('messageId', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "const reply = body[body.length - 1];",
+                      "pm.test('Cites standup-', () => pm.expect(reply.citations.map((c) => c.source_id).join()).to.include('standup-'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/channels/standup/messages",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"text\": \"Which tickets moved to Ready for Test in the last stand-up?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "Closing the stand-up added its summary to the knowledge base."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "11. Requests that must fail",
           "description": "Nothing is saved by any of these.",
           "item": [
             {
@@ -2499,7 +2967,7 @@
           ]
         },
         {
-          "name": "11. Jira tools: read",
+          "name": "12. Jira tools: read",
           "description": "These call the Jira MCP server directly, as the agents do. Reading needs no token, except for a person's own tickets.",
           "item": [
             {
@@ -3272,7 +3740,7 @@
           ]
         },
         {
-          "name": "12. Jira tools: write",
+          "name": "13. Jira tools: write",
           "description": "Every write is checked against policy and audited. These requests need actorTokenSigningKey: copy ACTOR_TOKEN_SIGNING_KEY from your .env, then run the set-up folder again. Without it they are skipped. The last request resets the demo board.",
           "item": [
             {
@@ -4445,7 +4913,7 @@
     },
     {
       "name": "Planned API (DRAFT, not built yet)",
-      "description": "These requests fail until U7 to U10 are built. Only POST /api/webhooks/jira is fixed by plan.md (3.9). Every other path is a proposal.",
+      "description": "These requests fail until U8 to U10 are built. Only POST /api/webhooks/jira is fixed by plan.md (3.9). Every other path is a proposal.",
       "item": [
         {
           "name": "Retrospective",
@@ -4491,7 +4959,7 @@
           ]
         },
         {
-          "name": "Reports and knowledge",
+          "name": "Reports and answer ratings",
           "description": "U7, U9",
           "item": [
             {
@@ -4509,54 +4977,6 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"team_id\": \"{{teamId}}\",\n  \"sprint_id\": \"sprint-14\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "Ask the Scrum Master",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/knowledge/questions",
-                "description": "",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"question\": \"What do I need before Ready for Test?\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "response": []
-            },
-            {
-              "name": "Sync the knowledge base",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/knowledge/sync",
-                "description": "",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{}",
                   "options": {
                     "raw": {
                       "language": "json"
