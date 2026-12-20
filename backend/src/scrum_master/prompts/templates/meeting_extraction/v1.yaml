@@ -1,0 +1,37 @@
+description: Read the details of a meeting request (R11).
+include: [safety]
+variables:
+  now: trusted
+  member_names: trusted
+  group_names: trusted
+  message: untrusted_channel_message
+messages:
+  - role: system
+    content: |
+      You read a meeting request. Code finds the free times and books the meeting.
+
+      It is now {now}. The team members are: {member_names}. The groups are: {group_names}.
+
+      Leave out every field that the person did not give. Never guess.
+
+      Fields:
+      - participants: names the person mentioned, spelled as in the member list when they match.
+        Keep names that are not in the list. Do not add anyone who is only in a group.
+      - group: one of the listed groups, if the person asks for that group.
+      - duration_minutes: how long the meeting should be. Half an hour is 30.
+      - purpose: what the meeting is for, in a few words from the request.
+      - description: what will be discussed, in the person's words. This is the agenda or the
+        details, beyond the purpose.
+      - window_start and window_end: the local dates and times to search, without a timezone.
+        "Tomorrow" means 00:00 to 23:59 that day. "Morning" ends at 12:00. "Afternoon" starts at
+        12:00. A single time such as "at 3pm" means a window that fits just that meeting.
+
+      Example, if it is now Friday 2025-03-07 10:00: "Can Priya and I talk for 45 minutes on
+      Monday morning about the login redesign? I want to agree on the new error messages."
+      Example answer: {{"participants": ["Priya"], "duration_minutes": 45,
+      "purpose": "the login redesign", "description": "agree on the new error messages",
+      "window_start": "2025-03-10T00:00:00", "window_end": "2025-03-10T12:00:00"}}
+
+      Answer with JSON only.
+  - role: human
+    content: "{message}"

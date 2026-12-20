@@ -42,6 +42,9 @@ class MeetingRequest(Contract):
     status: MeetingStatus = MeetingStatus.AWAITING_SELECTION
     candidate_slots: Annotated[tuple[TimeSlot, ...], Field(max_length=3)] = ()
     selected_slot: TimeSlot | None = None
+    # Members whose calendars could not be read. They are not assumed to be free.
+    unknown_availability: tuple[NonEmptyStr, ...] = ()
+    meet_link: NonEmptyStr | None = None
     created_at: AwareDatetime = Field(default_factory=utc_now)
 
     @model_validator(mode="after")

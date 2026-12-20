@@ -4,9 +4,10 @@ ADK creates and owns its session, event, and state tables in the main database, 
 `DatabaseSessionService`, so they are not declared here.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import JSON, DateTime, Dialect, Index, String, TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -59,7 +60,7 @@ class AnswerFeedbackRow(Base):
     __tablename__ = "answer_feedback"
 
     feedback_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    message_id: Mapped[str] = mapped_column(String(64), index=True)
+    message_id: Mapped[str] = mapped_column(index=True)
     rating: Mapped[str] = mapped_column(String(8))
     created_at: Mapped[datetime]
     document: Mapped[dict[str, Any]]
@@ -77,6 +78,108 @@ class AuditRow(Base):
     occurred_at: Mapped[datetime]
     outcome: Mapped[str] = mapped_column(String(16))
     document: Mapped[dict[str, Any]]
+
+
+class ConfirmationRow(Base):
+    __tablename__ = "confirmations"
+
+    confirmation_id: Mapped[str] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    target: Mapped[str] = mapped_column(index=True)
+    confirmed_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    used_for: Mapped[str | None]
+
+
+class UploadRow(Base):
+    __tablename__ = "uploads"
+
+    file_ref: Mapped[str] = mapped_column(primary_key=True)
+    uploaded_by: Mapped[str] = mapped_column(String(64))
+    filename: Mapped[str]
+    media_type: Mapped[str]
+    created_at: Mapped[datetime]
+    content: Mapped[bytes]
+
+
+class JiraWriteRow(Base):
+    """Remembers finished writes, so repeating a request returns the first result."""
+
+    __tablename__ = "jira_writes"
+
+    write_key: Mapped[str] = mapped_column(primary_key=True)
+    request_hash: Mapped[str] = mapped_column(String(64))
+    policy: Mapped[dict[str, Any] | None]
+    result: Mapped[dict[str, Any] | None]
+    created_at: Mapped[datetime]
+
+
+class ModelCallRow(Base):
+    __tablename__ = "model_calls"
+
+    call_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    run_id: Mapped[str] = mapped_column(index=True)
+    called_at: Mapped[datetime] = mapped_column(index=True)
+    document: Mapped[dict[str, Any]]
+
+
+class CachedAnswerRow(Base):
+    """The semantic cache. Never holds private, retrospective, or write results."""
+
+    __tablename__ = "semantic_cache"
+
+    entry_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    scope: Mapped[str] = mapped_column(index=True)
+    created_at: Mapped[datetime]
+    embedding: Mapped[list[float]] = mapped_column(Vector().with_variant(JSON(), "sqlite"))
+    answer: Mapped[dict[str, Any]]
+
+
+class ChannelMessageRow(Base):
+    """Never holds retrospective feedback."""
+
+    __tablename__ = "channel_messages"
+    __table_args__ = (Index("ix_channel_messages_channel", "team_id", "channel", "sequence"),)
+
+    sequence: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    message_id: Mapped[str] = mapped_column(unique=True)
+    team_id: Mapped[str] = mapped_column(String(64))
+    channel: Mapped[str] = mapped_column(String(32))
+    run_id: Mapped[str | None] = mapped_column(index=True)
+    # Set while the message is waiting for an answer.
+    open_prompt_id: Mapped[str | None] = mapped_column(index=True)
+    open_prompt_for: Mapped[str | None] = mapped_column(String(64))
+    document: Mapped[dict[str, Any]]
+
+
+class StandupRow(Base):
+    __tablename__ = "standups"
+
+    standup_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(64), index=True)
+    opened_at: Mapped[datetime]
+    closes_at: Mapped[datetime]
+    closed_at: Mapped[datetime | None]
+    document: Mapped[dict[str, Any]]
+
+
+class TicketOutcomeRow(Base):
+    __tablename__ = "ticket_outcomes"
+
+    update_id: Mapped[str] = mapped_column(primary_key=True)
+    standup_id: Mapped[str] = mapped_column(String(64), index=True)
+    submitted_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class AbsenceRow(Base):
+    __tablename__ = "absences"
+
+    member_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    first_day: Mapped[date] = mapped_column(primary_key=True)
+    last_day: Mapped[date]
+    declared_at: Mapped[datetime]
 
 
 class RetroBase(DeclarativeBase):

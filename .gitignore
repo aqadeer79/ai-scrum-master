@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.jira.example
 
 # Python
 __pycache__/
@@ -16,6 +17,8 @@ dist/
 # Node
 node_modules/
 .next/
+next-env.d.ts
+*.tsbuildinfo
 
 # Local data
 *.db

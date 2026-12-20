@@ -2,10 +2,10 @@
 
 from datetime import time
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Self
 from zoneinfo import ZoneInfo, available_timezones
 
-from pydantic import EmailStr, Field, field_validator
+from pydantic import EmailStr, Field, field_validator, model_validator
 
 from .base import Contract, NonEmptyStr
 
@@ -49,6 +49,11 @@ class TeamConfig(Contract):
         Weekday.THU,
         Weekday.FRI,
     )
+    # Meetings are only offered between these local times on working days.
+    workday_start: time = time(9)
+    workday_end: time = time(18)
+    # Google Groups that can be invited by name, such as {"leads": "leads@example.com"}.
+    google_groups: dict[NonEmptyStr, EmailStr] = Field(default_factory=dict)
 
     @field_validator("timezone")
     @classmethod
@@ -57,12 +62,18 @@ class TeamConfig(Contract):
             raise ValueError(f"unknown timezone: {value}")
         return value
 
-    @field_validator("standup_time")
+    @field_validator("standup_time", "workday_start", "workday_end")
     @classmethod
     def _local_time(cls, value: time) -> time:
         if value.tzinfo is not None:
-            raise ValueError("standup_time is local to the team timezone; omit the UTC offset")
+            raise ValueError("team times are local to the team timezone; omit the UTC offset")
         return value
+
+    @model_validator(mode="after")
+    def _workday_in_order(self) -> Self:
+        if self.workday_end <= self.workday_start:
+            raise ValueError("workday_end must be after workday_start")
+        return self
 
     @property
     def tz(self) -> ZoneInfo:

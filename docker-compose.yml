@@ -1,4 +1,4 @@
-# Local development only. The api, jira-mcp, web, and ollama services arrive with their units.
+# Local development only.
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -16,6 +16,71 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # The only service that gets Jira credentials, from .env.jira. Without that file it serves the
+  # offline board.
+  jira-mcp:
+    build: ./backend
+    command: ["python", "-m", "scrum_master.jira_mcp.server"]
+    environment:
+      ACTOR_TOKEN_SIGNING_KEY: ${ACTOR_TOKEN_SIGNING_KEY:?create one with openssl rand -hex 32}
+      DATABASE_URL: postgresql+psycopg://scrum:scrum@postgres:5432/scrum
+      RETRO_DATABASE_URL: postgresql+psycopg://scrum:scrum@postgres:5432/scrum_retro
+    env_file:
+      - path: .env.jira
+        required: false
+    # Inside the container it must listen on every interface, whatever .env.jira says.
+    entrypoint: ["env", "JIRA_MCP_HOST=0.0.0.0", "JIRA_MCP_PORT=8765",
+      'JIRA_MCP_ALLOWED_HOSTS=["jira-mcp:*","localhost:*","127.0.0.1:*"]']
+    ports:
+      - "127.0.0.1:8765:8765"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8765/healthz').raise_for_status()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Uses Gemini if .env has a key, and otherwise Ollama running on this machine.
+  api:
+    build: ./backend
+    command: ["python", "-m", "scrum_master.api.server"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      ACTOR_TOKEN_SIGNING_KEY: ${ACTOR_TOKEN_SIGNING_KEY:?create one with openssl rand -hex 32}
+      DATABASE_URL: postgresql+psycopg://scrum:scrum@postgres:5432/scrum
+      RETRO_DATABASE_URL: postgresql+psycopg://scrum:scrum@postgres:5432/scrum_retro
+      JIRA_MCP_URL: http://jira-mcp:8765/mcp
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      jira-mcp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/api/health').raise_for_status()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   postgres-data:

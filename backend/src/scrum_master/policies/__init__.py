@@ -1,4 +1,4 @@
-"""Versioned transition policy. Its evaluation arrives with U2."""
+"""Versioned transition policy. `engine.py` evaluates it."""
 
 from importlib.resources import files
 
