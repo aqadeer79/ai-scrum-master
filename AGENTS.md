@@ -22,6 +22,7 @@ Run these from `backend/`. Python 3.12 and `uv` are required.
 | Regenerate TypeScript contracts | `uv run python -m scrum_master.contracts.typescript` |
 | Regenerate synthetic documents | `uv run python -m scrum_master.synthetic.generator` |
 | Regenerate the Jira tool list | `uv run python -m scrum_master.jira_mcp.docs` |
+| Regenerate the workflow diagrams | `uv run python -m scrum_master.agents.diagrams` |
 | Run the Jira server | `uv run python -m scrum_master.jira_mcp.server` |
 | Run the web API | `uv run python -m scrum_master.api.server` |
 
@@ -53,6 +54,8 @@ Set `ACTOR_TOKEN_SIGNING_KEY` in `.env` first. Create a key with `openssl rand -
 Open http://localhost:3000 and sign in as Hina to open a stand-up. Messages are read by Gemini if `GEMINI_API_KEY` is set, then by Ollama if it is running, and otherwise by fixed rules.
 
 To try a retrospective, open the Retrospective channel as Hina and open one. Switch to other people to send feedback, then close it as Hina. Themes are found only by the local model (`MODELS__LOCAL`), or by fixed rules without Ollama, never by Gemini.
+
+To try a sprint report, open the Sprint intelligence channel as anyone and press "Write report", or ask for one in a message there. Code computes the figures; the models only explain them.
 
 Sign-in has no password, so never expose the API or the web app beyond your own machine.
 
@@ -89,3 +92,4 @@ npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.
 - Use synthetic data only. Never commit secrets.
 - Put external services behind an interface with an offline fake.
 - Treat what a model extracts as a claim. Check it against the person's own message before using it (`agents/grounding.py`).
+- Every number in a sprint report comes from code (`agents/sprint/metrics.py`). Text that a model writes for a report must cite those facts and pass `agents/sprint/checks.py` before anyone sees it. Never rank people or show points finished per person.
