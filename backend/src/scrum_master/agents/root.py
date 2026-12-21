@@ -33,8 +33,8 @@ STANDUP_CHANNEL = frozenset({Specialist.STANDUP, Specialist.MEETING})
 
 # Later units replace these with real specialists.
 _NOT_YET = {
-    Specialist.RETROSPECTIVE: "I cannot run retrospectives yet. Please do not post feedback here, "
-    "because it would not be anonymous.",
+    Specialist.RETROSPECTIVE: "Please add retrospective feedback in the Retrospective panel, where "
+    "it is anonymous. Here, everyone would see that it came from you.",
     Specialist.SPRINT_REPORT: "I cannot write sprint reports yet.",
 }
 _THANKS = re.compile(r"\b(?:thanks?|thx|cheers)\b", re.IGNORECASE)

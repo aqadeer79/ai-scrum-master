@@ -78,11 +78,19 @@ from .report import (
     WorkloadShare,
 )
 from .retrospective import (
+    ActionStatus,
     AnonymousFeedback,
+    ConfirmActionRequest,
     FeedbackCategory,
+    FeedbackItem,
+    FeedbackReceipt,
+    FeedbackSubmission,
+    OpenRetroRequest,
     RetroActionItem,
     Retrospective,
+    RetroStatus,
     RetroTheme,
+    RetroToken,
 )
 from .standup import Absence, Attendance, Attendee, Standup, TicketOutcome
 from .team import Role, TeamConfig, TeamMember, Weekday
@@ -90,6 +98,7 @@ from .team import Role, TeamConfig, TeamMember, Weekday
 __all__ = [
     "Absence",
     "ActionKind",
+    "ActionStatus",
     "ActivityEvent",
     "ActivityKind",
     "ActivityStatus",
@@ -108,6 +117,7 @@ __all__ = [
     "ChannelMessage",
     "Citation",
     "CommitmentMetrics",
+    "ConfirmActionRequest",
     "Confirmation",
     "ConfirmationKind",
     "Contract",
@@ -115,6 +125,9 @@ __all__ = [
     "DocType",
     "EvidenceItem",
     "FeedbackCategory",
+    "FeedbackItem",
+    "FeedbackReceipt",
+    "FeedbackSubmission",
     "GeneralRule",
     "GuardrailAction",
     "GuardrailStage",
@@ -129,6 +142,7 @@ __all__ = [
     "ModelTask",
     "ModelTier",
     "NonEmptyStr",
+    "OpenRetroRequest",
     "OverrideRequest",
     "PolicyClause",
     "PolicyDecision",
@@ -144,7 +158,9 @@ __all__ = [
     "RejectedSource",
     "RequestId",
     "RetroActionItem",
+    "RetroStatus",
     "RetroTheme",
+    "RetroToken",
     "Retrospective",
     "Role",
     "ScopeChange",

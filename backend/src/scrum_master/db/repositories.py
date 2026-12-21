@@ -6,11 +6,12 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from scrum_master.contracts import (
     Absence,
+    AnonymousFeedback,
     AnswerFeedback,
     AuditRecord,
     ChannelKind,
@@ -21,6 +22,8 @@ from scrum_master.contracts import (
     MeetingRequest,
     ModelCallRecord,
     PolicyResult,
+    Retrospective,
+    RetroStatus,
     Standup,
     TeamMember,
     TicketOutcome,
@@ -38,6 +41,9 @@ from scrum_master.db.models import (
     JiraWriteRow,
     MeetingRequestRow,
     ModelCallRow,
+    RetroFeedbackRow,
+    RetroParticipantRow,
+    RetrospectiveRow,
     RetroTokenRow,
     StandupRow,
     TeamMemberRow,
@@ -532,6 +538,137 @@ class AbsenceRepository:
             return await session.scalar(query) is not None
 
 
+class RetroRepository:
+    """Retrospectives, the anonymous feedback in them, and who has taken part."""
+
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, retro: Retrospective) -> None:
+        row = RetrospectiveRow(
+            retro_id=retro.retro_id,
+            team_id=retro.team_id,
+            status=retro.status.value,
+            opened_at=retro.opened_at,
+            closes_at=retro.closes_at,
+            document=retro.model_dump(mode="json"),
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def get(self, retro_id: str) -> Retrospective | None:
+        async with self._sessions() as session:
+            row = await session.get(RetrospectiveRow, retro_id)
+            return Retrospective.model_validate(row.document) if row else None
+
+    async def latest(self, team_id: str) -> Retrospective | None:
+        query = (
+            select(RetrospectiveRow)
+            .where(RetrospectiveRow.team_id == team_id)
+            .order_by(RetrospectiveRow.opened_at.desc())
+            .limit(1)
+        )
+        async with self._sessions() as session:
+            row = await session.scalar(query)
+            return Retrospective.model_validate(row.document) if row else None
+
+    async def past_cutoff(self, now: datetime) -> list[Retrospective]:
+        """Retrospectives still collecting feedback after their window ended."""
+        query = select(RetrospectiveRow).where(
+            RetrospectiveRow.status == RetroStatus.COLLECTING.value,
+            RetrospectiveRow.closes_at <= now,
+        )
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [Retrospective.model_validate(row.document) for row in rows]
+
+    async def with_status(self, status: RetroStatus) -> list[Retrospective]:
+        query = select(RetrospectiveRow).where(RetrospectiveRow.status == status.value)
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [Retrospective.model_validate(row.document) for row in rows]
+
+    async def finished(self, team_id: str) -> list[Retrospective]:
+        """Retrospectives whose themes are known, oldest first."""
+        query = (
+            select(RetrospectiveRow)
+            .where(
+                RetrospectiveRow.team_id == team_id,
+                RetrospectiveRow.status.in_([RetroStatus.REVIEWING.value, RetroStatus.DONE.value]),
+            )
+            .order_by(RetrospectiveRow.opened_at)
+        )
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [Retrospective.model_validate(row.document) for row in rows]
+
+    async def join(self, retro_id: str, member_id: str) -> bool:
+        """Record that someone takes part. False if they already have."""
+        try:
+            async with self._sessions.begin() as session:
+                session.add(RetroParticipantRow(retro_id=retro_id, member_id=member_id))
+        except IntegrityError:
+            return False
+        return True
+
+    async def participants(self, retro_id: str) -> int:
+        query = select(func.count()).where(RetroParticipantRow.retro_id == retro_id)
+        async with self._sessions() as session:
+            return await session.scalar(query) or 0
+
+    async def has_joined(self, retro_id: str, member_id: str) -> bool:
+        async with self._sessions() as session:
+            row = await session.get(RetroParticipantRow, (retro_id, member_id))
+            return row is not None
+
+    async def add_feedback(self, feedback: list[AnonymousFeedback]) -> None:
+        async with self._sessions.begin() as session:
+            session.add_all(
+                RetroFeedbackRow(
+                    feedback_id=item.feedback_id,
+                    retro_id=item.retro_id,
+                    category=item.category.value,
+                    text=item.text,
+                )
+                for item in feedback
+            )
+
+    async def reshuffle(self, retro_id: str) -> None:
+        """Write the feedback again in a random order. Some databases keep rows in the order they
+        arrived, which could be compared with the order people asked for tokens."""
+        rows = [
+            {
+                "feedback_id": new_id(),
+                "retro_id": retro_id,
+                "category": item.category.value,
+                "text": item.text,
+            }
+            for item in await self.feedback(retro_id)
+        ]
+        async with self._sessions.begin() as session:
+            await session.execute(
+                delete(RetroFeedbackRow).where(RetroFeedbackRow.retro_id == retro_id)
+            )
+            if rows:
+                await session.execute(insert(RetroFeedbackRow), rows)
+
+    async def feedback(self, retro_id: str) -> list[AnonymousFeedback]:
+        """In a random order, so that the order says nothing about who wrote what."""
+        query = select(RetroFeedbackRow).where(RetroFeedbackRow.retro_id == retro_id)
+        async with self._sessions() as session:
+            rows = list(await session.scalars(query))
+        secrets.SystemRandom().shuffle(rows)
+        return [
+            AnonymousFeedback(
+                feedback_id=row.feedback_id,
+                retro_id=row.retro_id,
+                category=row.category,
+                text=row.text,
+            )
+            for row in rows
+        ]
+
+
 class RetroTokenStore:
     """Single-use tokens that prove someone may submit feedback without saying who they are."""
 
@@ -555,6 +692,11 @@ class RetroTokenStore:
         async with self._sessions.begin() as session:
             result = await session.execute(statement)
             return result.rowcount == 1
+
+    async def discard(self, retro_id: str) -> None:
+        """Delete the unspent tokens of a retrospective that has closed."""
+        async with self._sessions.begin() as session:
+            await session.execute(delete(RetroTokenRow).where(RetroTokenRow.retro_id == retro_id))
 
     @staticmethod
     def _hash(token: str) -> str:

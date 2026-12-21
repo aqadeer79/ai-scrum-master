@@ -7,6 +7,7 @@ TICKET_TAG = "untrusted_ticket_data"
 MESSAGE_TAG = "untrusted_channel_message"
 DOCUMENT_TAG = "untrusted_document"
 QUESTION_TAG = "untrusted_question"
+FEEDBACK_TAG = "untrusted_feedback"
 
 _TAG_LIKE = re.compile(r"<(?=\s*/?\s*untrusted_)", re.IGNORECASE)
 

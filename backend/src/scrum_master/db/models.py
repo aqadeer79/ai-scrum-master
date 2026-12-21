@@ -208,6 +208,43 @@ class StandupRow(Base):
     document: Mapped[dict[str, Any]]
 
 
+class RetrospectiveRow(Base):
+    __tablename__ = "retrospectives"
+
+    retro_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(32))
+    opened_at: Mapped[datetime]
+    closes_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class RetroParticipantRow(Base):
+    """Who asked for a token, so that nobody gets two. Never linked to the token or to feedback,
+    and with no time, which could be matched with when feedback arrived."""
+
+    __tablename__ = "retro_participants"
+    # Rows are kept in key order, not in the order they arrived, which could be matched up.
+    __table_args__ = {"sqlite_with_rowid": False}
+
+    retro_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    member_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
+class RetroFeedbackRow(Base):
+    """One anonymous comment: no author, time, token, or sequence number (R14). The ID is random,
+    and comments are read back in a random order."""
+
+    __tablename__ = "retro_feedback"
+    # Rows are kept in key order, not in the order they arrived, which could be matched up.
+    __table_args__ = {"sqlite_with_rowid": False}
+
+    feedback_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    retro_id: Mapped[str] = mapped_column(String(64), index=True)
+    category: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str]
+
+
 class TicketOutcomeRow(Base):
     __tablename__ = "ticket_outcomes"
 
@@ -234,6 +271,8 @@ class RetroTokenRow(RetroBase):
     """An unspent token. No member, timestamp, or sequence: each could identify an author."""
 
     __tablename__ = "retro_tokens"
+    # Rows are kept in key order, not in the order they arrived, which could be matched up.
+    __table_args__ = {"sqlite_with_rowid": False}
 
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     retro_id: Mapped[str] = mapped_column(String(64), index=True)

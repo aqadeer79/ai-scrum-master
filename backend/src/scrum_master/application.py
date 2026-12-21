@@ -25,6 +25,8 @@ from scrum_master.db.repositories import (
     MeetingRequestRepository,
     MemberRepository,
     ModelCallRepository,
+    RetroRepository,
+    RetroTokenStore,
     StandupRepository,
     UploadRepository,
 )
@@ -35,9 +37,11 @@ from scrum_master.llm.router import ModelRouter
 from scrum_master.observability.activity import ActivityHub
 from scrum_master.policies import load_transition_policy
 from scrum_master.policies.engine import PolicyEngine
+from scrum_master.privacy.retrospectives import RetroService
 from scrum_master.rag.documents import FolderSource
 from scrum_master.rag.expansion import create_expander
 from scrum_master.rag.knowledge_base import KnowledgeBase
+from scrum_master.rag.retro_actions import RetroActionsSource
 from scrum_master.rag.standups import StandupSource
 from scrum_master.rag.store import KnowledgeStore
 from scrum_master.security.actor_token import ActorTokens, Consumer
@@ -52,6 +56,7 @@ class Application:
     actions: TicketActions
     activity: ActivityHub
     audit_log: AuditRepository
+    retros: RetroService
 
 
 def create_application(
@@ -123,14 +128,23 @@ def create_application(
     )
     sessions = sessions or DatabaseSessionService(db_url=settings.database_url.get_secret_value())
     runtime = AgentRuntime(deps, sessions, activity)
+    channels = ChannelService(deps, runtime, actions, activity)
+    retros = RetroService(
+        deps,
+        jira(Consumer.RETRO),
+        RetroRepository(database.sessions),
+        RetroTokenStore(database.retro_sessions),
+        channels,
+    )
     return Application(
         settings=settings,
         deps=deps,
         runtime=runtime,
-        channels=ChannelService(deps, runtime, actions, activity),
+        channels=channels,
         actions=actions,
         activity=activity,
         audit_log=audit_log,
+        retros=retros,
     )
 
 
@@ -150,6 +164,9 @@ def create_knowledge_base(
             StandupRepository(database.sessions),
             MemberRepository(database.sessions),
             settings.teams,
+        ),
+        RetroActionsSource(
+            RetroRepository(database.sessions), MemberRepository(database.sessions), settings.teams
         ),
     ]
     return KnowledgeBase(

@@ -4,6 +4,7 @@ They understand plain, labelled sentences such as "SCRUM-97 is ready for test. M
 https://example.com/1, build 1.4.2, testing notes: checked login". A model understands more.
 """
 
+import json
 import re
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
@@ -11,6 +12,7 @@ from itertools import pairwise
 
 from scrum_master.agents.knowledge.sources import FALLBACK
 from scrum_master.agents.meeting.extraction import ExtractedMeeting
+from scrum_master.agents.retro.checks import GENERIC_WORDS
 from scrum_master.agents.routing import RouteDecision, Specialist
 from scrum_master.agents.standup.extraction import ExtractedUpdate, StandupExtraction
 from scrum_master.contracts import ModelTask, QaResult, TicketStatus
@@ -19,6 +21,7 @@ from scrum_master.llm.words import tokenize
 from scrum_master.rag.expansion import Expansion
 from scrum_master.security.untrusted import (
     DOCUMENT_TAG,
+    FEEDBACK_TAG,
     MESSAGE_TAG,
     QUESTION_TAG,
     find_untrusted,
@@ -154,12 +157,61 @@ def answer_question(prompt: str) -> str:
     return best
 
 
+def retro_themes(prompt: str) -> str:
+    """Either a topic for one comment, or themes for groups of comments."""
+    text = find_untrusted(prompt, FEEDBACK_TAG)
+    if "Give the comment a topic" in prompt:
+        words = [
+            word
+            for word in re.findall(r"[a-z][a-z-]{2,}", text.casefold())
+            if tokenize(word) and not set(tokenize(word)) <= GENERIC_WORDS
+        ]
+        return json.dumps({"topic": " ".join(words[:2]) or "other"})
+    themes = []
+    for group in re.split(r"\n\n(?=Group: )", text):
+        topic = re.match(r"Group: (.+)", group)
+        items = re.findall(r"^\[(c\d+)\] \((\w+)\) ", group, re.MULTILINE)
+        if topic and len(items) >= 2:
+            categories = [category for _, category in items]
+            themes.append(
+                {
+                    "title": topic[1].strip().capitalize(),
+                    "summary": f"Several comments are about {topic[1].strip()}.",
+                    "category": max(set(categories), key=categories.count),
+                    "comment_ids": [label for label, _ in items],
+                }
+            )
+    return json.dumps({"themes": themes})
+
+
+def retro_actions(prompt: str) -> str:
+    themes = re.findall(
+        r"^\[(t\d+)\] (.+?) \((?:to_improve|idea)\): ",
+        find_untrusted(prompt, FEEDBACK_TAG),
+        re.MULTILINE,
+    )
+    return json.dumps(
+        {
+            "actions": [
+                {
+                    "theme_id": theme_id,
+                    "summary": f"Agree on one change for {title.casefold()}, and check at the "
+                    "next retrospective whether it helped.",
+                }
+                for theme_id, title in themes
+            ]
+        }
+    )
+
+
 OFFLINE_HANDLERS = {
     ModelTask.TOPIC: offline_topic,
     ModelTask.ROUTING: route,
     ModelTask.STANDUP_EXTRACTION: extract_standup,
     ModelTask.MEETING_EXTRACTION: extract_meeting,
     ModelTask.KNOWLEDGE_ANSWER: answer_question,
+    ModelTask.RETRO_THEMES: retro_themes,
+    ModelTask.RETRO_SUGGESTIONS: retro_actions,
     ModelTask.QUERY_EXPANSION: lambda _: Expansion().model_dump_json(),
 }
 

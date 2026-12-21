@@ -71,7 +71,10 @@ class ChannelService:
     ) -> list[ChannelMessage]:
         if channel is ChannelKind.RETROSPECTIVE:
             # Storing this would link a person to their feedback.
-            raise NotAllowedError("The retrospective is not open yet, so nothing was saved.")
+            raise NotAllowedError(
+                "Messages here would show who wrote them, so nothing was saved. Add feedback in "
+                "the Retrospective panel, which is anonymous."
+            )
         message_id = message_id or new_id()
         async with self._locks[message_id]:
             message = await self._messages.get(message_id)
@@ -341,6 +344,21 @@ class ChannelService:
         return find_cause(error, CircuitBreakerError) is not None
 
     # Posting
+
+    async def say(
+        self,
+        team_id: str,
+        channel: ChannelKind,
+        text: str,
+        key: str,
+        reply_to: str | None = None,
+        audit_ids: tuple[str, ...] = (),
+    ) -> ChannelMessage:
+        """Post as the assistant, for work that does not start with a message. Posting again
+        with the same `key` changes nothing."""
+        reply = Reply(text=text, reply_to=reply_to, audit_ids=audit_ids)
+        with start_run(self._deps.settings.budgets, key, team_id) as run:
+            return await self._say(reply, run, team_id, channel, 1)
 
     async def _say_to(self, run: Run, message: ChannelMessage, text: str, *audit_ids: str) -> None:
         reply = Reply(text=text, reply_to=message.member_id, audit_ids=audit_ids)

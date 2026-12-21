@@ -123,6 +123,6 @@ def test_policy_denial_must_be_explained():
         c.PolicyResult(decision="denied", policy_version="1", clause_id="TP-2", clause_text="text")
 
 
-def test_confirmed_action_item_needs_owner_and_date():
+def test_created_action_item_needs_owner_and_date():
     with pytest.raises(ValidationError):
-        c.RetroActionItem(summary="Fix flaky tests", confirmed=True)
+        c.RetroActionItem(summary="Fix flaky tests", status=c.ActionStatus.CREATED)

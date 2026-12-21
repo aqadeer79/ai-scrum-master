@@ -28,13 +28,19 @@ from scrum_master.contracts import (
     BoardView,
     ChannelKind,
     ChannelMessage,
+    ConfirmActionRequest,
+    FeedbackReceipt,
+    FeedbackSubmission,
     IssueKey,
     JiraWriteResult,
     KnowledgeSyncReport,
     MemberSummary,
+    OpenRetroRequest,
     OverrideRequest,
     PostMessageRequest,
     RequestId,
+    Retrospective,
+    RetroToken,
     Role,
     SignedIn,
     SignInRequest,
@@ -63,6 +69,7 @@ def create_api(application: Application) -> FastAPI:
         tasks = [
             asyncio.create_task(_close_standups(application)),
             asyncio.create_task(_prepare_knowledge(application)),
+            asyncio.create_task(_close_retros(application)),
         ]
         yield
         for task in tasks:
@@ -70,6 +77,8 @@ def create_api(application: Application) -> FastAPI:
 
     api = FastAPI(title="AI Scrum Master", lifespan=lifespan)
     api.state.application = application
+    api.state.background = set()
+    _hide_feedback_requests()
     api.state.signer = TokenSigner(
         application.settings.actor_token_signing_key, "web-api", SESSION_LIFETIME
     )
@@ -89,6 +98,42 @@ async def _close_standups(application: Application) -> None:
         except Exception:
             logger.exception("Could not close a stand-up, so trying again")
         await asyncio.sleep(CLOSE_CHECK_SECONDS)
+
+
+async def _close_retros(application: Application) -> None:
+    """Finish analyses that a restart interrupted, then close retrospectives on time."""
+    try:
+        await application.retros.resume()
+    except Exception:
+        logger.exception("Could not finish a retrospective's analysis")
+    while True:
+        try:
+            await application.retros.close_expired()
+        except Exception:
+            logger.exception("Could not close a retrospective, so trying again")
+        await asyncio.sleep(CLOSE_CHECK_SECONDS)
+
+
+class _NoFeedbackRequests(logging.Filter):
+    """Access logs show when and from where a request came. For anonymous feedback, that could
+    be matched with the time someone asked for a token, so those lines are dropped (R14)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not any("/feedback" in str(arg) for arg in (record.args or ()))
+
+
+def _hide_feedback_requests() -> None:
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(item, _NoFeedbackRequests) for item in access.filters):
+        access.addFilter(_NoFeedbackRequests())
+
+
+def _in_background(request: Request, work: Awaitable[object]) -> None:
+    """Run slow work after answering. Holding the task keeps it from being collected early."""
+    tasks = request.app.state.background
+    task = asyncio.create_task(work)
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
 
 
 async def _prepare_knowledge(application: Application) -> None:
@@ -283,6 +328,71 @@ async def attach_evidence(
 async def sync_knowledge(app: App, _: ScrumMaster) -> KnowledgeSyncReport:
     """Index documents and stand-ups that changed since the last time."""
     return await app.deps.knowledge.sync()
+
+
+# Retrospectives. Feedback is sent without signing in, so the server never knows who sent it.
+
+
+@router.post("/teams/{team_id}/retros")
+async def open_retro(
+    app: App, member: ScrumMaster, team_id: str, body: OpenRetroRequest | None = None
+) -> Retrospective:
+    if team_id != member.team_id:
+        raise HTTPException(404, "There is no such team.")
+    minutes = (body or OpenRetroRequest()).minutes
+    return await app.retros.open(team_id, minutes)
+
+
+@router.get("/retros/current")
+async def current_retro(app: App, member: Member) -> Retrospective | None:
+    return await app.retros.current(member.team_id)
+
+
+@router.post("/retros/{retro_id}/token")
+async def retro_token(app: App, member: Member, retro_id: str) -> RetroToken:
+    """Once per person. Keep it in the browser only until the feedback is sent."""
+    return await app.retros.token(retro_id, member)
+
+
+@router.post("/retros/{retro_id}/feedback", status_code=202)
+async def submit_feedback(app: App, retro_id: str, body: FeedbackSubmission) -> FeedbackReceipt:
+    """No sign-in, on purpose: send it without the Authorization header."""
+    return await app.retros.submit(retro_id, body)
+
+
+@router.post("/retros/{retro_id}/close")
+async def close_retro(
+    request: Request, app: App, member: ScrumMaster, retro_id: str
+) -> Retrospective:
+    """Closes at once. Themes follow in the channel when the local model has found them."""
+    retro = await app.retros.current(member.team_id)
+    if retro is None or retro.retro_id != retro_id:
+        raise HTTPException(404, "There is no such retrospective.")
+    closed = await app.retros.close(retro_id)
+    _in_background(request, _analyse(app, retro_id))
+    return closed
+
+
+async def _analyse(app: Application, retro_id: str) -> None:
+    try:
+        await app.retros.analyse(retro_id)
+    except Exception:
+        logger.exception("The retrospective could not be analysed; it is tried again at start")
+
+
+@router.post("/retros/{retro_id}/actions/{action_id}/confirm")
+async def confirm_action(
+    app: App, member: ScrumMaster, retro_id: str, action_id: str, body: ConfirmActionRequest
+) -> Retrospective:
+    """The owner and date the team agreed. Only now is the Jira item created (R16)."""
+    return await app.retros.confirm(retro_id, action_id, member, body)
+
+
+@router.post("/retros/{retro_id}/actions/{action_id}/drop")
+async def drop_action(
+    app: App, member: ScrumMaster, retro_id: str, action_id: str
+) -> Retrospective:
+    return await app.retros.drop(retro_id, action_id, member)
 
 
 # What happened

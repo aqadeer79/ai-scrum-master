@@ -18,6 +18,8 @@ export interface Absence {
 
 export type ActionKind = "update_evidence" | "transition" | "override_transition" | "flag_blocker" | "clear_blocker" | "add_comment";
 
+export type ActionStatus = "proposed" | "created" | "dropped" | "failed";
+
 export interface ActivityEvent {
   event_id: string;
   run_id: string;
@@ -131,6 +133,12 @@ export interface CommitmentMetrics {
   spillover_issue_keys: Array<string>;
 }
 
+export interface ConfirmActionRequest {
+  owner_id: string;
+  target_date: string;
+  summary: string | null;
+}
+
 export interface Confirmation {
   confirmation_id: string;
   kind: ConfirmationKind;
@@ -152,6 +160,20 @@ export interface DefectMetrics {
 export type EvidenceItem = "assignee" | "work_start_note" | "merge_request_url" | "build_version" | "testing_notes" | "qa_owner" | "test_environment" | "qa_passed" | "evidence_attached" | "no_open_blocking_defect" | "pdm_approval" | "deployed_version" | "release_confirmation";
 
 export type FeedbackCategory = "went_well" | "to_improve" | "idea";
+
+export interface FeedbackItem {
+  category: FeedbackCategory;
+  text: string;
+}
+
+export interface FeedbackReceipt {
+  accepted: number;
+}
+
+export interface FeedbackSubmission {
+  token: string;
+  items: Array<FeedbackItem>;
+}
 
 export type GeneralRule = "registered_member" | "next_status_only" | "assigned_work" | "evidence_ownership" | "pdm_approval" | "override" | "blocker" | "action_item" | "evidence_file" | "demo_reset" | "meeting";
 
@@ -234,6 +256,10 @@ export interface ModelCallRecord {
 
 export type ModelTier = "guard" | "local" | "fast" | "frontier";
 
+export interface OpenRetroRequest {
+  minutes: number;
+}
+
 export interface OverrideRequest {
   request_id: string;
   target_status: TicketStatus;
@@ -307,23 +333,44 @@ export interface RejectedSource {
 }
 
 export interface RetroActionItem {
+  action_id: string;
+  theme: string;
   summary: string;
+  status: ActionStatus;
   owner_id: string | null;
   target_date: string | null;
-  confirmed: boolean;
+  issue_key: string | null;
+  audit_ids: Array<string>;
+  problem: string;
 }
+
+export type RetroStatus = "collecting" | "analysing" | "reviewing" | "done";
 
 export interface RetroTheme {
   title: string;
   summary: string;
   category: FeedbackCategory;
+  comment_count: number;
+}
+
+export interface RetroToken {
+  token: string;
 }
 
 export interface Retrospective {
   retro_id: string;
   team_id: string;
   sprint_id: string;
+  sprint_name: string;
+  status: RetroStatus;
+  opened_at: string;
+  closes_at: string;
+  closed_at: string | null;
+  participants: number;
+  comment_count: number;
+  unthemed_count: number;
   themes: Array<RetroTheme>;
+  template_themes: boolean;
   action_items: Array<RetroActionItem>;
 }
 
