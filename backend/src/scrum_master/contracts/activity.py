@@ -12,6 +12,7 @@ from .channel import ChannelMessage
 class ActivityKind(StrEnum):
     RUN = "run"
     STEP = "step"
+    AGENT = "agent"
     TOOL = "tool"
     MODEL = "model"
     GUARDRAIL = "guardrail"

@@ -52,6 +52,8 @@ class TeamConfig(Contract):
     # Meetings are only offered between these local times on working days.
     workday_start: time = time(9)
     workday_end: time = time(18)
+    # How many closed sprints a sprint report's velocity covers.
+    report_history_sprints: Annotated[int, Field(ge=1, le=10)] = 3
     # Google Groups that can be invited by name, such as {"leads": "leads@example.com"}.
     google_groups: dict[NonEmptyStr, EmailStr] = Field(default_factory=dict)
 

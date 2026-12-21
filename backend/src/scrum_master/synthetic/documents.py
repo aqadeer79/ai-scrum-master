@@ -156,6 +156,11 @@ def _report(
     done = [ticket for ticket in tickets if ticket.status is TicketStatus.DONE]
     unfinished = [ticket.issue_key for ticket in tickets if ticket not in done]
     defects = [ticket for ticket in tickets if ticket.type is TicketType.DEFECT]
+    raised = [
+        ticket
+        for ticket in defects
+        if ticket.created_at and sprint.start_date <= ticket.created_at.date() <= sprint.end_date
+    ]
     reopened = {
         change.issue_key
         for change in changes
@@ -186,8 +191,9 @@ were added after the sprint started ({", ".join(sorted(late))}). Work that was n
 
 ## Defects
 
-Defects created: {len(defects)}. Resolved: {len([d for d in defects if d in done])}. \
-Reopened: {len(reopened)} ({", ".join(sorted(reopened))}).
+Defects in the sprint: {len(defects)}. Raised during the sprint: {len(raised)}. Resolved: \
+{len([d for d in defects if d in done])}. Reopened after reaching Done: {len(reopened)} \
+({", ".join(sorted(reopened))}).
 
 ## Workload
 

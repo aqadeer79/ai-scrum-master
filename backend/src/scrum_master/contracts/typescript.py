@@ -57,7 +57,11 @@ def _type(schema: dict[str, Any]) -> str:
         case "array":
             return f"Array<{_type(schema['items'])}>"
         case "object":
-            return f"Record<string, {_type(schema['additionalProperties'])}>"
+            # A dict whose keys have a pattern, such as ticket keys, has no additionalProperties.
+            values = schema.get("additionalProperties") or next(
+                iter(schema["patternProperties"].values())
+            )
+            return f"Record<string, {_type(values)}>"
     raise ValueError(f"no TypeScript mapping for {schema}")
 
 

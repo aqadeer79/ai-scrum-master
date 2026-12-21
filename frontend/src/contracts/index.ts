@@ -31,7 +31,7 @@ export interface ActivityEvent {
   occurred_at: string;
 }
 
-export type ActivityKind = "run" | "step" | "tool" | "model" | "guardrail";
+export type ActivityKind = "run" | "step" | "agent" | "tool" | "model" | "guardrail";
 
 export type ActivityStatus = "ok" | "waiting" | "denied" | "failed";
 
@@ -127,10 +127,19 @@ export interface Citation {
 }
 
 export interface CommitmentMetrics {
-  committed_points: number;
-  added_points: number;
-  completed_points: number;
-  spillover_issue_keys: Array<string>;
+  committed: Array<string>;
+  committed_points: number | null;
+  completed_committed: Array<string>;
+  completed_committed_points: number | null;
+  completion_percent: number | null;
+  added: Array<string>;
+  added_points: number | null;
+  removed: Array<string>;
+  unfinished: Array<string>;
+  unfinished_points: number | null;
+  not_started: Array<string>;
+  open_blockers: Array<string>;
+  unestimated: Array<string>;
 }
 
 export interface ConfirmActionRequest {
@@ -151,10 +160,12 @@ export interface Confirmation {
 export type ConfirmationKind = "pdm_approval" | "blocker_resolved" | "action_item";
 
 export interface DefectMetrics {
-  created: number;
-  resolved: number;
-  reopened: number;
-  open_blocking: number;
+  in_sprint: Array<string>;
+  raised_during_sprint: Array<string>;
+  resolved: Array<string>;
+  reopened: Array<string>;
+  open: Array<string>;
+  blocking: Record<string, Array<string>>;
 }
 
 export type EvidenceItem = "assignee" | "work_start_note" | "merge_request_url" | "build_version" | "testing_notes" | "qa_owner" | "test_environment" | "qa_passed" | "evidence_attached" | "no_open_blocking_defect" | "pdm_approval" | "deployed_version" | "release_confirmation";
@@ -237,6 +248,14 @@ export interface MemberSummary {
   display_name: string;
   role: Role;
 }
+
+export interface MetricFact {
+  fact_id: string;
+  group: MetricGroup;
+  text: string;
+}
+
+export type MetricGroup = "velocity" | "commitment" | "defects" | "workload";
 
 export interface ModelCallRecord {
   call_id: string;
@@ -332,6 +351,18 @@ export interface RejectedSource {
   reason: string;
 }
 
+export interface ReportRisk {
+  text: string;
+  fact_ids: Array<string>;
+}
+
+export interface ReportSection {
+  group: MetricGroup;
+  text: string;
+  fact_ids: Array<string>;
+  written_by: WrittenBy;
+}
+
 export interface RetroActionItem {
   action_id: string;
   theme: string;
@@ -374,6 +405,14 @@ export interface Retrospective {
   action_items: Array<RetroActionItem>;
 }
 
+export type RiskKind = "blocking_defect" | "open_blocker" | "scope_added" | "spillover" | "not_started" | "reopened" | "unestimated";
+
+export interface RiskSignal {
+  kind: RiskKind;
+  text: string;
+  fact_ids: Array<string>;
+}
+
 export type Role = "dev" | "qa" | "pdm" | "scrum_master";
 
 export interface ScopeChange {
@@ -403,17 +442,34 @@ export interface Sprint {
   goal: string;
 }
 
-export interface SprintReport {
-  report_id: string;
+export interface SprintMetrics {
   team_id: string;
-  sprint_id: string;
-  velocity: Array<SprintVelocity>;
+  sprint: Sprint;
+  as_of: string;
+  day: number | null;
+  length_days: number;
+  velocity: VelocityMetrics;
   commitment: CommitmentMetrics;
   defects: DefectMetrics;
   workload: Array<WorkloadShare>;
-  narrative: string;
-  risks: Array<string>;
+  facts: Array<MetricFact>;
+}
+
+export interface SprintReport {
+  report_id: string;
+  team_id: string;
+  requested_by: string;
+  metrics: SprintMetrics;
+  summary: string;
+  summary_by: WrittenBy;
+  sections: Array<ReportSection>;
+  risks: Array<ReportRisk>;
+  drafts: number;
   generated_at: string;
+}
+
+export interface SprintReportRequest {
+  sprint_id: string | null;
 }
 
 export interface SprintScope {
@@ -427,7 +483,9 @@ export type SprintState = "future" | "active" | "closed";
 
 export interface SprintVelocity {
   sprint_id: string;
-  completed_points: number;
+  name: string;
+  completed_points: number | null;
+  unestimated: Array<string>;
 }
 
 export interface Standup {
@@ -456,6 +514,7 @@ export interface TeamConfig {
   working_days: Array<Weekday>;
   workday_start: string;
   workday_end: string;
+  report_history_sprints: number;
   google_groups: Record<string, string>;
 }
 
@@ -577,9 +636,20 @@ export interface Upload {
   created_at: string;
 }
 
+export interface VelocityMetrics {
+  history: Array<SprintVelocity>;
+  average_points: number | null;
+  in_progress: SprintVelocity | null;
+}
+
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
 export interface WorkloadShare {
-  member_id: string;
-  assigned_points: number;
+  member_id: string | null;
+  display_name: string;
+  assigned_points: number | null;
+  issue_keys: Array<string>;
+  unestimated: Array<string>;
 }
+
+export type WrittenBy = "model" | "template";
