@@ -52,6 +52,8 @@ Set `ACTOR_TOKEN_SIGNING_KEY` in `.env` first. Create a key with `openssl rand -
 
 Open http://localhost:3000 and sign in as Hina to open a stand-up. Messages are read by Gemini if `GEMINI_API_KEY` is set, then by Ollama if it is running, and otherwise by fixed rules.
 
+To try a retrospective, open the Retrospective channel as Hina and open one. Switch to other people to send feedback, then close it as Hina. Themes are found only by the local model (`MODELS__LOCAL`), or by fixed rules without Ollama, never by Gemini.
+
 Sign-in has no password, so never expose the API or the web app beyond your own machine.
 
 ## Test the running app with Postman
@@ -81,7 +83,7 @@ npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.
 - Ask `PolicyEngine` before any Jira write. Pass it only facts that code has verified.
 - Resolve a person's role from `MemberRepository`, never from message text or tool arguments.
 - Wrap consequential external actions in `AuditService.track`, and record policy denials with `AuditService.record`.
-- Never store, log, or trace who wrote retrospective feedback.
+- Never store, log, or trace who wrote retrospective feedback. Feedback is sent without signing in (`sendFeedback` in `frontend/src/lib/api.ts`); keep it that way. `tests/integration/test_retrospective.py` checks every table, the logs, and the prompts.
 - Keep prompts in `prompts/templates/`. To change one, add a new version. Declare any outside text as `untrusted_*`.
 - Keep model IDs in settings, not in code.
 - Use synthetic data only. Never commit secrets.
