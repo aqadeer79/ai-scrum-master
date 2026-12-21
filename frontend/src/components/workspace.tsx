@@ -124,6 +124,7 @@ export function Workspace({ session, members, onSwitch, onSignOut }: Props) {
           key={channel}
           channel={channel}
           me={me}
+          members={members}
           workspace={workspace}
           nameOf={nameOf}
           onShowAudit={showAudit}

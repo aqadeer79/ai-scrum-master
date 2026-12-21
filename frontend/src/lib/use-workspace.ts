@@ -6,6 +6,7 @@ import type {
   BoardView,
   ChannelKind,
   ChannelMessage,
+  Retrospective,
   SignedIn,
   Standup,
   StreamEvent,
@@ -13,7 +14,7 @@ import type {
 import { type Api, ApiError, createApi } from "./api";
 import { type LocalMessage, draftMessage, mergeMessages, reloadMessages } from "./messages";
 
-const CHANNELS: ChannelKind[] = ["standup", "sprint_intelligence"];
+const CHANNELS: ChannelKind[] = ["standup", "retrospective", "sprint_intelligence"];
 const KEPT_EVENTS = 300;
 const RETRY_MS = 2000;
 
@@ -27,6 +28,7 @@ export interface WorkspaceState {
   messages: Messages;
   activity: ActivityEvent[];
   standup: Standup | null;
+  retro: Retrospective | null;
   board: BoardView | null;
   boardProblem: string | null;
   /** Changes whenever something may have been audited. */
@@ -49,6 +51,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
   });
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [standup, setStandup] = useState<Standup | null>(null);
+  const [retro, setRetro] = useState<Retrospective | null>(null);
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardProblem, setBoardProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -59,8 +62,13 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
   }, []);
 
   const refresh = useCallback(async () => {
-    const [nextStandup, nextBoard] = await Promise.allSettled([api.standup(), api.board()]);
+    const [nextStandup, nextBoard, nextRetro] = await Promise.allSettled([
+      api.standup(),
+      api.board(),
+      api.retro(),
+    ]);
     if (nextStandup.status === "fulfilled") setStandup(nextStandup.value);
+    if (nextRetro.status === "fulfilled") setRetro(nextRetro.value);
     if (nextBoard.status === "fulfilled") {
       setBoard(nextBoard.value);
       setBoardProblem(null);
@@ -171,6 +179,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     messages,
     activity,
     standup,
+    retro,
     board,
     boardProblem,
     version,

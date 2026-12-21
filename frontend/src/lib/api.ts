@@ -4,9 +4,14 @@ import type {
   BoardView,
   ChannelKind,
   ChannelMessage,
+  ConfirmActionRequest,
+  FeedbackReceipt,
+  FeedbackSubmission,
   JiraWriteResult,
   MemberSummary,
   OverrideRequest,
+  RetroToken,
+  Retrospective,
   SignedIn,
   Standup,
   StreamEvent,
@@ -55,6 +60,17 @@ export const signIn = (memberId: string) =>
     body: JSON.stringify({ member_id: memberId }),
   });
 
+/**
+ * Sends retrospective feedback without the session token, so the server cannot tell who sent it.
+ * The single-use token proves only that the sender is on the team.
+ */
+export const sendFeedback = (retroId: string, body: FeedbackSubmission) =>
+  request<FeedbackReceipt>(`/retros/${encodeURIComponent(retroId)}/feedback`, null, {
+    method: "POST",
+    body: JSON.stringify(body),
+    credentials: "omit",
+  });
+
 /** Everything that someone who is signed in can do. */
 export function createApi(token: string) {
   const get = <T>(path: string) => request<T>(path, token);
@@ -75,6 +91,16 @@ export function createApi(token: string) {
     standup: () => get<Standup | null>("/standups/current"),
     openStandup: (teamId: string) => post<Standup>(`/teams/${at(teamId)}/standups/run-now`),
     closeStandup: (standupId: string) => post<Standup>(`/standups/${at(standupId)}/close`),
+
+    retro: () => get<Retrospective | null>("/retros/current"),
+    openRetro: (teamId: string, minutes: number) =>
+      post<Retrospective>(`/teams/${at(teamId)}/retros`, { minutes }),
+    retroToken: (retroId: string) => post<RetroToken>(`/retros/${at(retroId)}/token`),
+    closeRetro: (retroId: string) => post<Retrospective>(`/retros/${at(retroId)}/close`),
+    confirmAction: (retroId: string, actionId: string, body: ConfirmActionRequest) =>
+      post<Retrospective>(`/retros/${at(retroId)}/actions/${at(actionId)}/confirm`, body),
+    dropAction: (retroId: string, actionId: string) =>
+      post<Retrospective>(`/retros/${at(retroId)}/actions/${at(actionId)}/drop`),
 
     board: () => get<BoardView>("/board"),
     override: (issueKey: string, body: OverrideRequest) =>

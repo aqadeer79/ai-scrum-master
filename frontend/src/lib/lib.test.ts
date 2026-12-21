@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AuditRecord, ChannelMessage, TeamMember } from "@/contracts";
 import { countdown, groupByAction, show } from "./format";
 import {
@@ -10,6 +10,7 @@ import {
   mergeMessages,
   reloadMessages,
 } from "./messages";
+import { dateAfter, feedbackState } from "./retro";
 import { parseEvents } from "./stream";
 
 const ali = { member_id: "ali", team_id: "phoenix" } as TeamMember;
@@ -124,5 +125,31 @@ describe("formatting", () => {
 
   it("shows nested values as text", () => {
     expect(show({ build_version: "1.4.2", files: [] })).toBe("Build version: 1.4.2; Files: –");
+  });
+});
+
+describe("retrospective", () => {
+  it("gives dates in the browser's time zone", () => {
+    expect(dateAfter(new Date(2026, 11, 28, 23, 30), 7)).toBe("2027-01-04");
+    expect(dateAfter(new Date(2026, 1, 3), 0)).toBe("2026-02-03");
+  });
+
+  it("forgets the token once feedback is sent", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("window", {
+      sessionStorage: {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => kept.set(key, value),
+        removeItem: (key: string) => kept.delete(key),
+      },
+    });
+    feedbackState.keepToken("r1", "ali", "secret-token");
+    expect(feedbackState.token("r1", "ali")).toBe("secret-token");
+    expect(feedbackState.token("r1", "sara")).toBeNull();
+    feedbackState.markSent("r1", "ali");
+    expect(feedbackState.token("r1", "ali")).toBeNull();
+    expect(feedbackState.sent("r1", "ali")).toBe(true);
+    expect(feedbackState.sent("r1", "sara")).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

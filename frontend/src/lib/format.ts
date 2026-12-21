@@ -20,6 +20,14 @@ export const ROLE_NAMES: Record<Role, string> = {
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 export const timeOf = (moment: string) => clock.format(new Date(moment));
 
+const dayClock = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+/** Such as "Tuesday 16:16", in the browser's language. */
+export const dayAndTime = (moment: string) => dayClock.format(new Date(moment));
+
 /** "request_transition" becomes "Request transition". */
 export function sentence(name: string): string {
   const words = name.replaceAll("_", " ");
