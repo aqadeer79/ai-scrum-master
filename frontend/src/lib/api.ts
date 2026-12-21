@@ -9,14 +9,19 @@ import type {
   FeedbackSubmission,
   JiraWriteResult,
   MemberSummary,
+  OperatorAlert,
   OverrideRequest,
   RetroToken,
   Retrospective,
+  ScheduleEntry,
+  ScheduledJob,
+  ScheduledRun,
   SignedIn,
   Sprint,
   SprintReport,
   Standup,
   StreamEvent,
+  TeamSettings,
 } from "@/contracts";
 import { parseEvents } from "./stream";
 
@@ -81,6 +86,8 @@ export function createApi(token: string) {
       method: "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+  const put = <T>(path: string, body: object) =>
+    request<T>(path, token, { method: "PUT", body: JSON.stringify(body) });
   const at = encodeURIComponent;
 
   return {
@@ -116,6 +123,15 @@ export function createApi(token: string) {
     },
     writeReport: (teamId: string, sprintId: string | null) =>
       post<SprintReport>(`/teams/${at(teamId)}/sprint-reports`, { sprint_id: sprintId }),
+
+    teamSettings: (teamId: string) => get<TeamSettings>(`/teams/${at(teamId)}/settings`),
+    saveTeamSettings: (teamId: string, settings: TeamSettings) =>
+      put<TeamSettings>(`/teams/${at(teamId)}/settings`, settings),
+    schedule: (teamId: string) => get<ScheduleEntry[]>(`/teams/${at(teamId)}/schedule`),
+    runJob: (teamId: string, job: ScheduledJob) =>
+      post<ScheduledRun>(`/teams/${at(teamId)}/schedule/${at(job)}/run`),
+    alerts: (teamId: string) => get<OperatorAlert[]>(`/teams/${at(teamId)}/alerts`),
+    clearAlert: (alertId: string) => post<OperatorAlert>(`/alerts/${at(alertId)}/clear`),
 
     board: () => get<BoardView>("/board"),
     override: (issueKey: string, body: OverrideRequest) =>

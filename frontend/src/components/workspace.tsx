@@ -7,6 +7,7 @@ import { useWorkspace } from "@/lib/use-workspace";
 import { ActivityPanel } from "./activity-panel";
 import { AuditPanel } from "./audit-panel";
 import { BoardPanel } from "./board-panel";
+import { SchedulePanel } from "./schedule-panel";
 import { Conversation } from "./conversation";
 import { StandupBar } from "./standup-bar";
 import { Button } from "./ui";
@@ -17,7 +18,12 @@ const CHANNELS: { kind: ChannelKind; name: string; about: string }[] = [
   { kind: "sprint_intelligence", name: "Sprint intelligence", about: "Reports and trends" },
 ];
 
-const PANELS = { board: "Board", activity: "Activity", audit: "Audit" } as const;
+const PANELS = {
+  board: "Board",
+  activity: "Activity",
+  audit: "Audit",
+  schedule: "Schedule",
+} as const;
 type PanelName = keyof typeof PANELS;
 
 /** Which audit entries to show. */
@@ -148,6 +154,11 @@ export function Workspace({ session, members, onSwitch, onSignOut }: Props) {
               className="-mb-px border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted hover:text-ink aria-selected:border-brand aria-selected:text-ink"
             >
               {PANELS[name]}
+              {name === "schedule" && workspace.alerts.length > 0 && (
+                <span className="ml-1 rounded-full bg-bad px-1.5 text-xs text-on-brand">
+                  {workspace.alerts.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -161,6 +172,7 @@ export function Workspace({ session, members, onSwitch, onSignOut }: Props) {
             <BoardPanel me={me} workspace={workspace} nameOf={nameOf} onShowAudit={showAudit} />
           )}
           {panel === "activity" && <ActivityPanel events={workspace.activity} />}
+          {panel === "schedule" && <SchedulePanel me={me} workspace={workspace} />}
           {panel === "audit" && (
             <AuditPanel
               workspace={workspace}

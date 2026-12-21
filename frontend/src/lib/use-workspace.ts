@@ -6,6 +6,7 @@ import type {
   BoardView,
   ChannelKind,
   ChannelMessage,
+  OperatorAlert,
   Retrospective,
   SignedIn,
   SprintReport,
@@ -31,6 +32,8 @@ export interface WorkspaceState {
   standup: Standup | null;
   retro: Retrospective | null;
   report: SprintReport | null;
+  /** Failed scheduled jobs. Only the Scrum Master sees them. */
+  alerts: OperatorAlert[];
   board: BoardView | null;
   boardProblem: string | null;
   /** Changes whenever something may have been audited. */
@@ -55,6 +58,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
   const [standup, setStandup] = useState<Standup | null>(null);
   const [retro, setRetro] = useState<Retrospective | null>(null);
   const [report, setReport] = useState<SprintReport | null>(null);
+  const [alerts, setAlerts] = useState<OperatorAlert[]>([]);
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardProblem, setBoardProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -65,12 +69,15 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
   }, []);
 
   const refresh = useCallback(async () => {
-    const [nextStandup, nextBoard, nextRetro, nextReport] = await Promise.allSettled([
+    const { team_id: teamId, role } = session.member;
+    const [nextStandup, nextBoard, nextRetro, nextReport, nextAlerts] = await Promise.allSettled([
       api.standup(),
       api.board(),
       api.retro(),
-      api.latestReport(session.member.team_id),
+      api.latestReport(teamId),
+      role === "scrum_master" ? api.alerts(teamId) : Promise.resolve([]),
     ]);
+    if (nextAlerts.status === "fulfilled") setAlerts(nextAlerts.value);
     if (nextStandup.status === "fulfilled") setStandup(nextStandup.value);
     if (nextRetro.status === "fulfilled") setRetro(nextRetro.value);
     if (nextReport.status === "fulfilled") setReport(nextReport.value);
@@ -81,7 +88,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
       setBoardProblem(String((nextBoard.reason as Error).message));
     }
     setVersion((value) => value + 1);
-  }, [api, session.member.team_id]);
+  }, [api, session.member]);
 
   const refreshSoon = useCallback(() => {
     if (pending.current) clearTimeout(pending.current);
@@ -109,8 +116,9 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
       setLoaded(true);
     }
 
-    function receive({ activity: event, message }: StreamEvent) {
+    function receive({ activity: event, message, refresh: changed }: StreamEvent) {
       if (event) setActivity((events) => [...events, event].slice(-KEPT_EVENTS));
+      if (changed) refreshSoon();
       if (message) {
         add(message.channel, [message]);
         if (message.sender !== "member") refreshSoon();
@@ -186,6 +194,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     standup,
     retro,
     report,
+    alerts,
     board,
     boardProblem,
     version,

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AuditRecord, ChannelMessage, SprintMetrics, SprintReport, TeamMember } from "@/contracts";
+import type {
+  AuditRecord,
+  ChannelMessage,
+  ScheduledRun,
+  SprintMetrics,
+  SprintReport,
+  TeamMember,
+} from "@/contracts";
 import { countdown, groupByAction, show } from "./format";
 import {
   auditIds,
@@ -12,6 +19,7 @@ import {
 } from "./messages";
 import { howWritten, points, reportHeadline } from "./report";
 import { dateAfter, feedbackState } from "./retro";
+import { describeRun, fromInput, toInput, toggleDay } from "./schedule";
 import { parseEvents } from "./stream";
 
 const ali = { member_id: "ali", team_id: "phoenix" } as TeamMember;
@@ -185,5 +193,24 @@ describe("sprint report", () => {
         "passed the checks in 3 drafts, so it repeats the figures. The workload at sprint start " +
         "text repeats the figures, because the explanation did not pass.",
     );
+  });
+});
+
+describe("schedule", () => {
+  it("keeps working days in the order of the week", () => {
+    expect(toggleDay(["wed", "mon"], "tue")).toEqual(["mon", "tue", "wed"]);
+    expect(toggleDay(["mon", "tue"], "mon")).toEqual(["tue"]);
+  });
+
+  it("converts times for time inputs", () => {
+    expect(toInput("19:30:00")).toBe("19:30");
+    expect(fromInput("08:05")).toBe("08:05:00");
+  });
+
+  it("says how the last run went", () => {
+    const run = { status: "skipped", scheduled: false, detail: "A stand-up was already open." };
+    expect(describeRun(run as ScheduledRun)).toBe("Skipped by hand: A stand-up was already open.");
+    const quiet = { ...run, status: "succeeded", scheduled: true, detail: "" } as ScheduledRun;
+    expect(describeRun(quiet)).toBe("Succeeded.");
   });
 });
