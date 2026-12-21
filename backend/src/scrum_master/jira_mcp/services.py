@@ -26,6 +26,7 @@ from scrum_master.contracts import (
 from scrum_master.db.repositories import (
     AuditRepository,
     ConfirmationRepository,
+    EvidenceCaptionRepository,
     JiraWriteRepository,
     MemberRepository,
     UploadRepository,
@@ -69,6 +70,8 @@ class JiraServices:
     audit_log: AuditRepository
     confirmations: ConfirmationRepository
     uploads: UploadRepository
+    # Read only to show captions in the audit trail. Policy never sees them.
+    captions: EvidenceCaptionRepository
     writes: JiraWriteRepository
 
     @functools.cached_property

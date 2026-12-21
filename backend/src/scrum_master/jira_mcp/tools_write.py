@@ -187,6 +187,7 @@ class WriteTools:
             act,
             issue_key,
             already_done=lambda ticket: ticket.status is target_status,
+            show_captions=True,
         )
 
     async def flag_blocker(
@@ -393,6 +394,7 @@ class WriteTools:
             issue_key,
             already_done=lambda ticket: ticket.status is target_status,
             corrects_action_id=corrects_action_id,
+            show_captions=True,
         )
 
     async def reset_synthetic_board(
@@ -433,6 +435,7 @@ class WriteTools:
         target: str | None = None,
         already_done: Callable[[Ticket], bool] | None = None,
         corrects_action_id: str | None = None,
+        show_captions: bool = False,
     ) -> JiraWriteResult:
         actor_id = self._services.authorize(context, tool).member_id
         target = target or issue_key
@@ -467,6 +470,9 @@ class WriteTools:
                 "policy": policy,
                 "before": _state(ticket),
             }
+            if show_captions and ticket:
+                # After the policy check, which never sees them. Kept for people to read (R28).
+                audited["before"] = await self._with_captions(ticket, audited["before"])
             if policy.decision is PolicyDecision.DENIED:
                 entry = await self._services.audit.record(
                     AuditRecord(**audited, outcome=AuditOutcome.DENIED)
@@ -506,6 +512,16 @@ class WriteTools:
             )
             await self._services.writes.save(key, request_hash, policy, result)
             return result
+
+    async def _with_captions(
+        self, ticket: Ticket, state: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        """The ticket's state, with what the vision model said about its screenshots."""
+        ids = ticket.evidence.attachment_ids
+        captions = await self._services.captions.for_attachments(ids) if ids else []
+        if not captions:
+            return state
+        return {**(state or {}), "advisory_captions": [item.for_audit() for item in captions]}
 
     async def _move(self, write: _Write, target: TicketStatus, evidence: TicketEvidence) -> None:
         ticket = write.ticket

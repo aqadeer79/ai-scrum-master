@@ -25,6 +25,7 @@ from .channel import (
     SenderKind,
 )
 from .confirmation import Confirmation, ConfirmationKind, Upload
+from .evidence import CaptionStatus, EvidenceCaption, ScreenshotCaption
 from .jira import (
     ActionKind,
     Blocker,
@@ -130,6 +131,7 @@ __all__ = [
     "AuditRecord",
     "Blocker",
     "BoardView",
+    "CaptionStatus",
     "ChangeField",
     "ChannelKind",
     "ChannelMessage",
@@ -141,6 +143,7 @@ __all__ = [
     "Contract",
     "DefectMetrics",
     "DocType",
+    "EvidenceCaption",
     "EvidenceItem",
     "FeedbackCategory",
     "FeedbackItem",
@@ -193,6 +196,7 @@ __all__ = [
     "ScheduledJob",
     "ScheduledRun",
     "ScopeChange",
+    "ScreenshotCaption",
     "SenderKind",
     "SignInRequest",
     "SignedIn",

@@ -7,6 +7,7 @@ from google.adk.sessions import BaseSessionService, DatabaseSessionService
 from mcp.server.mcpserver import MCPServer
 
 from scrum_master.agents.deps import AgentDeps
+from scrum_master.agents.evidence.caption import EvidenceCaptions, ScreenshotCaptioner
 from scrum_master.agents.offline import OFFLINE_HANDLERS
 from scrum_master.agents.runtime import AgentRuntime
 from scrum_master.agents.toolsets import jira_toolset
@@ -23,6 +24,7 @@ from scrum_master.db.repositories import (
     AuditRepository,
     ChannelMessageRepository,
     ConfirmationRepository,
+    EvidenceCaptionRepository,
     MeetingRequestRepository,
     MemberRepository,
     ModelCallRepository,
@@ -36,6 +38,7 @@ from scrum_master.db.repositories import (
     UploadRepository,
     WebhookEventRepository,
 )
+from scrum_master.guardrails.input_rails import InputRails
 from scrum_master.jira_mcp.client import JiraTools
 from scrum_master.llm.cache import SemanticCache
 from scrum_master.llm.embeddings import Embedder, create_embedders
@@ -71,6 +74,7 @@ class Application:
     alerts: OperatorAlertRepository
     webhooks: JiraWebhooks
     knowledge_refresh: KnowledgeRefresh
+    captions: EvidenceCaptions
 
 
 def create_application(
@@ -190,6 +194,12 @@ def create_application(
             jira_changed,
         ),
         knowledge_refresh=KnowledgeRefresh(deps.knowledge.sync),
+        captions=EvidenceCaptions(
+            ScreenshotCaptioner(router, InputRails(router), settings),
+            EvidenceCaptionRepository(database.sessions),
+            audit,
+            activity.changed,
+        ),
     )
 
 

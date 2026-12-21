@@ -29,6 +29,7 @@ from scrum_master.contracts import (
     ChannelKind,
     ChannelMessage,
     ConfirmActionRequest,
+    EvidenceCaption,
     FeedbackReceipt,
     FeedbackSubmission,
     IssueKey,
@@ -339,7 +340,15 @@ async def attach_evidence(
         member, issue_key, filename, bytes(content), request_id
     )
     await app.channels.announce(member, [result], request_id)
+    # The caption is advisory and slow, so the answer does not wait for it (R28).
+    _in_background(request, app.captions.caption(member, result, filename, bytes(content)))
     return result
+
+
+@router.get("/tickets/{issue_key}/captions")
+async def evidence_captions(app: App, _: Member, issue_key: IssueKey) -> list[EvidenceCaption]:
+    """What the vision model said about each screenshot. Advisory: no decision uses it."""
+    return await app.captions.for_issue(issue_key)
 
 
 # Knowledge base. Questions are asked in a channel.
