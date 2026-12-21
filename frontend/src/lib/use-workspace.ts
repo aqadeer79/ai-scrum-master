@@ -8,6 +8,7 @@ import type {
   ChannelMessage,
   Retrospective,
   SignedIn,
+  SprintReport,
   Standup,
   StreamEvent,
 } from "@/contracts";
@@ -29,6 +30,7 @@ export interface WorkspaceState {
   activity: ActivityEvent[];
   standup: Standup | null;
   retro: Retrospective | null;
+  report: SprintReport | null;
   board: BoardView | null;
   boardProblem: string | null;
   /** Changes whenever something may have been audited. */
@@ -52,6 +54,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [standup, setStandup] = useState<Standup | null>(null);
   const [retro, setRetro] = useState<Retrospective | null>(null);
+  const [report, setReport] = useState<SprintReport | null>(null);
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardProblem, setBoardProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -62,13 +65,15 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
   }, []);
 
   const refresh = useCallback(async () => {
-    const [nextStandup, nextBoard, nextRetro] = await Promise.allSettled([
+    const [nextStandup, nextBoard, nextRetro, nextReport] = await Promise.allSettled([
       api.standup(),
       api.board(),
       api.retro(),
+      api.latestReport(session.member.team_id),
     ]);
     if (nextStandup.status === "fulfilled") setStandup(nextStandup.value);
     if (nextRetro.status === "fulfilled") setRetro(nextRetro.value);
+    if (nextReport.status === "fulfilled") setReport(nextReport.value);
     if (nextBoard.status === "fulfilled") {
       setBoard(nextBoard.value);
       setBoardProblem(null);
@@ -76,7 +81,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
       setBoardProblem(String((nextBoard.reason as Error).message));
     }
     setVersion((value) => value + 1);
-  }, [api]);
+  }, [api, session.member.team_id]);
 
   const refreshSoon = useCallback(() => {
     if (pending.current) clearTimeout(pending.current);
@@ -180,6 +185,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     activity,
     standup,
     retro,
+    report,
     board,
     boardProblem,
     version,

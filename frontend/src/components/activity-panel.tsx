@@ -5,6 +5,7 @@ import { Tag, type Tone } from "./ui";
 const KINDS: Record<ActivityKind, string> = {
   run: "Run",
   step: "Step",
+  agent: "Agent",
   tool: "Jira",
   model: "Model",
   guardrail: "Check",

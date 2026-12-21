@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AuditRecord, ChannelMessage, TeamMember } from "@/contracts";
+import type { AuditRecord, ChannelMessage, SprintMetrics, SprintReport, TeamMember } from "@/contracts";
 import { countdown, groupByAction, show } from "./format";
 import {
   auditIds,
@@ -10,6 +10,7 @@ import {
   mergeMessages,
   reloadMessages,
 } from "./messages";
+import { howWritten, points, reportHeadline } from "./report";
 import { dateAfter, feedbackState } from "./retro";
 import { parseEvents } from "./stream";
 
@@ -151,5 +152,38 @@ describe("retrospective", () => {
     expect(feedbackState.sent("r1", "ali")).toBe(true);
     expect(feedbackState.sent("r1", "sara")).toBe(false);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("sprint report", () => {
+  const sprint = { sprint_id: "sprint-13", name: "Sprint 13", end_date: "2026-12-13" };
+
+  it("says how far a sprint is", () => {
+    const running = { sprint: { ...sprint, name: "Sprint 14" }, day: 4, length_days: 14 };
+    expect(reportHeadline(running as SprintMetrics)).toBe("Sprint 14, day 4 of 14");
+    const closed = { sprint, day: null, length_days: 14 } as unknown as SprintMetrics;
+    expect(reportHeadline(closed)).toMatch(/^Sprint 13, closed on (13 Dec|Dec 13)$/);
+  });
+
+  it("never shows a missing total as zero", () => {
+    expect(points(null)).toBe("unavailable");
+    expect(points(0)).toBe("0 points");
+    expect(points(1)).toBe("1 point");
+  });
+
+  it("explains which text repeats the figures", () => {
+    const report = {
+      summary_by: "template",
+      drafts: 3,
+      sections: [
+        { group: "velocity", written_by: "model" },
+        { group: "workload", written_by: "template" },
+      ],
+    } as unknown as SprintReport;
+    expect(howWritten(report)).toBe(
+      "Every figure was computed from Jira by code, and code checked every sentence. No summary " +
+        "passed the checks in 3 drafts, so it repeats the figures. The workload at sprint start " +
+        "text repeats the figures, because the explanation did not pass.",
+    );
   });
 });

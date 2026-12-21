@@ -5,6 +5,7 @@ import type { ChannelKind, MemberSummary, TeamMember } from "@/contracts";
 import type { WorkspaceState } from "@/lib/use-workspace";
 import { MessageItem } from "./message-item";
 import { RetroPanel } from "./retro-panel";
+import { SprintReportPanel } from "./sprint-report-panel";
 import { Button } from "./ui";
 import type { AuditFilter } from "./workspace";
 
@@ -48,11 +49,12 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
   const box = useRef<HTMLTextAreaElement>(null);
 
   const anonymous = channel === "retrospective"; // Posts would show who wrote them.
+  const reports = channel === "sprint_intelligence";
 
   useEffect(() => {
-    // The retrospective's panel sits above its messages, so it stays in view there.
-    if (!anonymous) end.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, anonymous]);
+    // These channels have a panel above their messages, so it stays in view there.
+    if (!anonymous && !reports) end.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, anonymous, reports]);
 
   function submit() {
     const message = text.trim();
@@ -72,13 +74,18 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
             <RetroPanel me={me} members={members} workspace={workspace} nameOf={nameOf} />
           </div>
         )}
+        {reports && (
+          <div className="mb-6 border-b border-line pb-6">
+            <SprintReportPanel me={me} workspace={workspace} nameOf={nameOf} />
+          </div>
+        )}
         {messages.length === 0 ? (
           workspace.loaded &&
           !anonymous && (
             <p className="py-12 text-center text-muted">
               {channel === "standup"
                 ? "Nothing here yet. The Scrum Master opens the stand-up, and anyone can ask for a meeting."
-                : "Nothing here yet. Sprint reports are not available in this version."}
+                : "Nothing here yet. Ask for a report above, or ask a question about the sprint."}
             </p>
           )
         ) : (

@@ -13,6 +13,8 @@ import type {
   RetroToken,
   Retrospective,
   SignedIn,
+  Sprint,
+  SprintReport,
   Standup,
   StreamEvent,
 } from "@/contracts";
@@ -101,6 +103,19 @@ export function createApi(token: string) {
       post<Retrospective>(`/retros/${at(retroId)}/actions/${at(actionId)}/confirm`, body),
     dropAction: (retroId: string, actionId: string) =>
       post<Retrospective>(`/retros/${at(retroId)}/actions/${at(actionId)}/drop`),
+
+    sprints: (teamId: string) => get<Sprint[]>(`/teams/${at(teamId)}/sprints`),
+    /** The newest report, or null before the first one. */
+    async latestReport(teamId: string): Promise<SprintReport | null> {
+      try {
+        return await get<SprintReport>(`/teams/${at(teamId)}/sprint-reports/latest`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    writeReport: (teamId: string, sprintId: string | null) =>
+      post<SprintReport>(`/teams/${at(teamId)}/sprint-reports`, { sprint_id: sprintId }),
 
     board: () => get<BoardView>("/board"),
     override: (issueKey: string, body: OverrideRequest) =>
