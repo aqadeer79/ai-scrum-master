@@ -3636,7 +3636,558 @@
           ]
         },
         {
-          "name": "13. Requests that must fail",
+          "name": "13. Schedule and Jira webhook",
+          "description": "The scheduler opens the stand-up on working days and, on the last working day of each sprint, opens the retrospective and writes the report. It also syncs the knowledge base every night. Each run happens once per day, even after a restart. A failed run raises an alert for the Scrum Master.\n\nJira's webhook needs jiraWebhookSecret, with the same value as JIRA_WEBHOOK_SECRET in .env. Without it the signed requests are skipped.",
+          "item": [
+            {
+              "name": "Everyone sees the team settings",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Has the stand-up time', () => pm.expect(body.standup_time).to.match(/^\\d{2}:\\d{2}:00$/));",
+                      "pm.environment.set('teamSettings', JSON.stringify(body));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/settings",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Ali cannot change them",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Explains why', () => pm.expect(pm.response.json().detail).to.include('Scrum Master'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/settings",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{teamSettings}}"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Hina moves the report to 18:15",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const s = JSON.parse(pm.environment.get('teamSettings'));",
+                      "s.report_time = '18:15:00';",
+                      "pm.environment.set('changedSettings', JSON.stringify(s));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Changed', () => pm.expect(body.report_time).to.equal('18:15:00'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/settings",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{changedSettings}}"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "The schedule uses it at once",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Four jobs', () => pm.expect(body.map((e) => e.job)).to.eql(['standup_open', 'retro_open', 'report_generate', 'kb_nightly_sync']));",
+                      "pm.test('The report at 18:15', () => pm.expect(body.find((e) => e.job === 'report_generate').description).to.include('18:15'));",
+                      "pm.test('The stand-up has a next run', () => pm.expect(body[0].next_run_at).to.be.a('string'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/schedule",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "The change is audited",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('By Hina', () => pm.expect(body.some((e) => e.action === 'update_team_settings' && e.outcome === 'succeeded' && e.requested_by === 'hina' && e.after.report_time === '18:15:00')).to.equal(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/audit?target=team:{{teamId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina puts them back",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('As before', () => pm.expect(body).to.eql(JSON.parse(pm.environment.get('teamSettings'))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/settings",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{teamSettings}}"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Ali cannot run a job",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Explains why', () => pm.expect(pm.response.json().detail).to.include('Scrum Master'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/schedule/kb_nightly_sync/run",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina syncs the knowledge base now",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Ran by hand', () => { pm.expect(body.status).to.equal('succeeded'); pm.expect(body.scheduled).to.equal(false); pm.expect(body.requested_by).to.equal('hina'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/schedule/kb_nightly_sync/run",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Only the Scrum Master sees alerts",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/alerts",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina sees the alerts",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('A list', () => pm.expect(body).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/alerts",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "An unsigned webhook is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Refused: 401, or 503 when the webhook is off', () => pm.expect([401, 503]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/webhooks/jira",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"webhookEvent\": \"jira:issue_updated\",\n  \"issue\": {\n    \"key\": \"SCRUM-94\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "A webhook with a wrong signature is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Refused: 401, or 503 when the webhook is off', () => pm.expect([401, 503]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/webhooks/jira",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"webhookEvent\": \"jira:issue_updated\",\n  \"issue\": {\n    \"key\": \"SCRUM-94\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "X-Hub-Signature",
+                    "value": "sha256=0000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "A signed webhook is accepted",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.environment.set('deliveryId', pm.variables.replaceIn('{{$guid}}'));",
+                      "if (!pm.environment.get('jiraWebhookSecret')) pm.execution.skipRequest();",
+                      "// Jira signs each delivery with the secret, as JIRA_WEBHOOK_SECRET in .env.",
+                      "const library = require('crypto-js');",
+                      "const secret = pm.environment.get('jiraWebhookSecret');",
+                      "pm.environment.set('webhookSignature', 'sha256=' + library.HmacSHA256(pm.request.body.raw, secret).toString(library.enc.Hex));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                      "const body = pm.response.json();",
+                      "pm.test('For SCRUM-94', () => pm.expect(body).to.eql({ accepted: true, duplicate: false, issue_key: 'SCRUM-94' }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/webhooks/jira",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"webhookEvent\": \"jira:issue_updated\",\n  \"issue\": {\n    \"key\": \"SCRUM-94\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "X-Hub-Signature",
+                    "value": "{{webhookSignature}}"
+                  },
+                  {
+                    "key": "X-Atlassian-Webhook-Identifier",
+                    "value": "{{deliveryId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "The web app loads the board again, and the knowledge base syncs."
+              },
+              "response": []
+            },
+            {
+              "name": "The same delivery again changes nothing",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.environment.get('jiraWebhookSecret')) pm.execution.skipRequest();",
+                      "// Jira signs each delivery with the secret, as JIRA_WEBHOOK_SECRET in .env.",
+                      "const library = require('crypto-js');",
+                      "const secret = pm.environment.get('jiraWebhookSecret');",
+                      "pm.environment.set('webhookSignature', 'sha256=' + library.HmacSHA256(pm.request.body.raw, secret).toString(library.enc.Hex));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                      "const body = pm.response.json();",
+                      "pm.test('A duplicate', () => pm.expect(body.duplicate).to.equal(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/webhooks/jira",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"webhookEvent\": \"jira:issue_updated\",\n  \"issue\": {\n    \"key\": \"SCRUM-94\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "X-Hub-Signature",
+                    "value": "{{webhookSignature}}"
+                  },
+                  {
+                    "key": "X-Atlassian-Webhook-Identifier",
+                    "value": "{{deliveryId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "14. Requests that must fail",
           "description": "Nothing is saved by any of these.",
           "item": [
             {
@@ -4280,7 +4831,7 @@
           ]
         },
         {
-          "name": "14. Jira tools: read",
+          "name": "15. Jira tools: read",
           "description": "These call the Jira MCP server directly, as the agents do. Reading needs no token, except for a person's own tickets.",
           "item": [
             {
@@ -5053,7 +5604,7 @@
           ]
         },
         {
-          "name": "15. Jira tools: write",
+          "name": "16. Jira tools: write",
           "description": "Every write is checked against policy and audited. These requests need actorTokenSigningKey: copy ACTOR_TOKEN_SIGNING_KEY from your .env, then run the set-up folder again. Without it they are skipped. The last request resets the demo board.",
           "item": [
             {
@@ -6226,7 +6777,7 @@
     },
     {
       "name": "Planned API (DRAFT, not built yet)",
-      "description": "These requests fail until U10 and U13 are built. Only POST /api/webhooks/jira is fixed by plan.md (3.9). Every other path is a proposal.",
+      "description": "These requests fail until U13 is built. The path is a proposal.",
       "item": [
         {
           "name": "Answer ratings",
@@ -6247,136 +6798,6 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"message_id\": \"{{messageId}}\",\n  \"member_id\": \"ali\",\n  \"rating\": \"up\",\n  \"comment\": \"Clear and cited\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "response": []
-            }
-          ]
-        },
-        {
-          "name": "Webhooks",
-          "description": "U10. The path is fixed by plan.md. The signature header is an assumption.",
-          "item": [
-            {
-              "name": "Jira issue updated (signed)",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/webhooks/jira",
-                "description": "Needs jiraWebhookSecret.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"webhookEvent\": \"jira:issue_updated\",\n  \"issue\": {\n    \"key\": \"{{issueKey}}\"\n  }\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "auth": {
-                  "type": "noauth"
-                }
-              },
-              "response": [],
-              "event": [
-                {
-                  "listen": "prerequest",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "// Assumes Jira Cloud's scheme: HMAC-SHA256 of the exact body, in X-Hub-Signature.",
-                      "const body = pm.variables.replaceIn(pm.request.body.raw);",
-                      "pm.request.body.update(body);",
-                      "const signature = CryptoJS.HmacSHA256(body, pm.environment.get('jiraWebhookSecret')).toString();",
-                      "pm.request.headers.upsert({ key: 'X-Hub-Signature', value: `sha256=${signature}` });"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Jira webhook with a bad signature",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "X-Hub-Signature",
-                    "value": "sha256=bad"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/webhooks/jira",
-                "description": "Must be refused.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"webhookEvent\": \"jira:issue_updated\",\n  \"issue\": {\n    \"key\": \"{{issueKey}}\"\n  }\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "auth": {
-                  "type": "noauth"
-                }
-              },
-              "response": [],
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Is refused', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));"
-                    ]
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Settings",
-          "description": "U5, U10",
-          "item": [
-            {
-              "name": "Get team settings",
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": "{{baseUrl}}/api/teams/{{teamId}}/settings",
-                "description": ""
-              },
-              "response": []
-            },
-            {
-              "name": "Update team settings",
-              "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/teams/{{teamId}}/settings",
-                "description": "Contract: TeamConfig.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"team_id\": \"{{teamId}}\",\n  \"name\": \"Team Phoenix\",\n  \"timezone\": \"Asia/Karachi\",\n  \"standup_time\": \"19:30\",\n  \"standup_window_minutes\": 15,\n  \"working_days\": [\n    \"mon\",\n    \"tue\",\n    \"wed\",\n    \"thu\",\n    \"fri\"\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
