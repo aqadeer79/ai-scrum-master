@@ -932,6 +932,40 @@
               "response": []
             },
             {
+              "name": "Anyone reads the screenshot captions",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('A list', () => pm.expect(body).to.be.an('array'));",
+                      "pm.test('Every caption is advisory', () => body.forEach((c) => pm.expect(c.advisory).to.equal(true)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/tickets/SCRUM-98/captions",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "description": "The vision model's captions of screenshots attached through the app. They inform people; the gate never reads them."
+              },
+              "response": []
+            },
+            {
               "name": "Sara passes a ticket with an open defect",
               "event": [
                 {
@@ -6416,6 +6450,39 @@
                 "src": "test-screenshot.png"
               }
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Read the screenshot's caption",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Advisory', () => body.forEach((c) => pm.expect(c.advisory).to.equal(true)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tickets/SCRUM-96/captions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{saraToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Wait a few seconds after attaching: the vision model writes the caption in the background. Without Ollama, the caption says why there is none. Either way, the gate decides alone."
           },
           "response": []
         },
