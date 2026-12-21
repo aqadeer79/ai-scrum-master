@@ -3379,7 +3379,264 @@
           ]
         },
         {
-          "name": "12. Requests that must fail",
+          "name": "12. Sprint report",
+          "description": "Code reads Jira through the read-only sprint tools and computes every figure. Four analysts explain one group each, at the same time, and a report writer adds a summary and the delivery risks. Code checks every sentence: a forecast, a ranking, or a number that no fact contains sends the text back, and after three drafts the report repeats the figures instead.\n\nWith a local model each report takes about a minute.",
+          "item": [
+            {
+              "name": "List the sprints",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Four sprints, one running', () => { pm.expect(body.length).to.equal(4); pm.expect(body.filter((s) => s.state === 'active').length).to.equal(1); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/sprints",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Ali asks for a report on the running sprint",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "pm.test('Covers the running sprint', () => pm.expect(body.metrics.day).to.be.a('number'));",
+                      "pm.test('Explains all four groups', () => pm.expect(body.sections.map((s) => s.group)).to.eql(['velocity', 'commitment', 'defects', 'workload']));",
+                      "pm.test('SCRUM-100 was added, not committed', () => { pm.expect(body.metrics.commitment.added).to.include('SCRUM-100'); pm.expect(body.metrics.commitment.committed).to.not.include('SCRUM-100'); });",
+                      "pm.test('Forecasts and ranks no one', () => [body.summary, ...body.sections.map((s) => s.text), ...body.risks.map((r) => r.text)].forEach((t) => pm.expect(t).to.not.match(/\\b(will|won't|likely|forecast|best|worst|productive|performance|rank)/i)));",
+                      "pm.test('Cites only computed facts', () => { const ids = body.metrics.facts.map((f) => f.fact_id); body.sections.forEach((s) => s.fact_ids.forEach((id) => pm.expect(ids).to.include(id))); body.risks.forEach((r) => pm.expect(r.fact_ids.length).to.be.above(0)); });",
+                      "pm.environment.set('reportId', body.report_id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/sprint-reports",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "description": "Anyone in the team may ask. Without a body, the report covers the running sprint."
+              },
+              "response": []
+            },
+            {
+              "name": "Everyone sees the latest report",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('The same report', () => pm.expect(body.report_id).to.equal(pm.environment.get('reportId')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/sprint-reports/latest",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{saraToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina asks for Sprint 13's report",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                      "const body = pm.response.json();",
+                      "const m = body.metrics;",
+                      "pm.test('Completed 35 of 38 committed points', () => { pm.expect(m.velocity.history.at(-1).completed_points).to.equal(35); pm.expect(m.commitment.committed_points).to.equal(38); });",
+                      "pm.test('SCRUM-84 spilled over', () => pm.expect(m.commitment.unfinished).to.eql(['SCRUM-84']));",
+                      "pm.test('SCRUM-81 was reopened', () => pm.expect(m.defects.reopened).to.eql(['SCRUM-81']));",
+                      "pm.test('Workload at the start, by name', () => pm.expect(m.workload.map((w) => [w.display_name, w.assigned_points])).to.eql([['Ali', 14], ['Zara', 24]]));",
+                      "pm.test('Forecasts and ranks no one', () => [body.summary, ...body.sections.map((s) => s.text), ...body.risks.map((r) => r.text)].forEach((t) => pm.expect(t).to.not.match(/\\b(will|won't|likely|forecast|best|worst|productive|performance|rank)/i)));",
+                      "pm.test('Cites only computed facts', () => { const ids = body.metrics.facts.map((f) => f.fact_id); body.sections.forEach((s) => s.fact_ids.forEach((id) => pm.expect(ids).to.include(id))); body.risks.forEach((r) => pm.expect(r.fact_ids.length).to.be.above(0)); });",
+                      "pm.environment.set('reportId', body.report_id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/sprint-reports",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sprint_id\": \"sprint-13\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Get a report by its ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Sprint 13', () => pm.expect(body.metrics.sprint.name).to.equal('Sprint 13'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/sprint-reports/{{reportId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "The report is posted in the channel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Posted for everyone', () => { const last = body[body.length - 1]; pm.expect(last.text).to.match(/^\\*\\*Sprint report: Sprint 13\\*\\*/); pm.expect(last.reply_to).to.equal(null); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/channels/sprint_intelligence/messages",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "The report is audited",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Posted for Hina', () => pm.expect(body.some((e) => e.action === 'post_sprint_report' && e.outcome === 'succeeded' && e.requested_by === 'hina' && e.after.report_id === pm.environment.get('reportId'))).to.equal(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/audit?target=sprint-13",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "13. Requests that must fail",
           "description": "Nothing is saved by any of these.",
           "item": [
             {
@@ -3943,11 +4200,87 @@
                 "header": []
               },
               "response": []
+            },
+            {
+              "name": "Report on an unknown sprint",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Explains why', () => pm.expect(pm.response.json().detail).to.include('no such sprint'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/teams/{{teamId}}/sprint-reports",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sprint_id\": \"sprint-99\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Report for another team",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Explains why', () => pm.expect(pm.response.json().detail).to.include('no such team'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/teams/other/sprint-reports",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
             }
           ]
         },
         {
-          "name": "13. Jira tools: read",
+          "name": "14. Jira tools: read",
           "description": "These call the Jira MCP server directly, as the agents do. Reading needs no token, except for a person's own tickets.",
           "item": [
             {
@@ -4720,7 +5053,7 @@
           ]
         },
         {
-          "name": "14. Jira tools: write",
+          "name": "15. Jira tools: write",
           "description": "Every write is checked against policy and audited. These requests need actorTokenSigningKey: copy ACTOR_TOKEN_SIGNING_KEY from your .env, then run the set-up folder again. Without it they are skipped. The last request resets the demo board.",
           "item": [
             {
@@ -5893,36 +6226,12 @@
     },
     {
       "name": "Planned API (DRAFT, not built yet)",
-      "description": "These requests fail until U9 and U10 are built. Only POST /api/webhooks/jira is fixed by plan.md (3.9). Every other path is a proposal.",
+      "description": "These requests fail until U10 and U13 are built. Only POST /api/webhooks/jira is fixed by plan.md (3.9). Every other path is a proposal.",
       "item": [
         {
-          "name": "Reports and answer ratings",
+          "name": "Answer ratings",
           "description": "U7, U9",
           "item": [
-            {
-              "name": "Generate a sprint report",
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/reports",
-                "description": "",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"team_id\": \"{{teamId}}\",\n  \"sprint_id\": \"sprint-14\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "response": []
-            },
             {
               "name": "Rate an answer",
               "request": {
