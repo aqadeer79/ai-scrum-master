@@ -24,6 +24,7 @@ from scrum_master.security.untrusted import (
     FEEDBACK_TAG,
     MESSAGE_TAG,
     QUESTION_TAG,
+    TICKET_TAG,
     find_untrusted,
 )
 
@@ -204,6 +205,28 @@ def retro_actions(prompt: str) -> str:
     )
 
 
+_FACT = re.compile(r"^\[([vcdw]\d+)\] (.+)$", re.MULTILINE)
+
+
+def explain_metrics(prompt: str) -> str:
+    """Repeat up to three facts with their IDs. For velocity, the latest three."""
+    facts = _FACT.findall(find_untrusted(prompt, TICKET_TAG))
+    chosen = facts[-3:] if facts and facts[0][0].startswith("v") else facts[:3]
+    explanation = " ".join(f"{text.rstrip('.')} [{fact_id}]." for fact_id, text in chosen)
+    return json.dumps({"reasoning": "", "explanation": explanation})
+
+
+def write_sprint_report(prompt: str) -> str:
+    """Summarise from the sprint's dates and its committed work, and repeat code's risks."""
+    facts = dict(_FACT.findall(find_untrusted(prompt, TICKET_TAG)))
+    summary = " ".join(
+        f"{facts[fact_id].rstrip('.')} [{fact_id}]." for fact_id in ("c1", "c3") if fact_id in facts
+    )
+    found = prompt.split("Risks that code found:", 1)[-1]
+    risks = [line[2:].strip() for line in found.splitlines() if line.startswith("- ")]
+    return json.dumps({"reasoning": "", "summary": summary, "risks": risks})
+
+
 OFFLINE_HANDLERS = {
     ModelTask.TOPIC: offline_topic,
     ModelTask.ROUTING: route,
@@ -213,6 +236,8 @@ OFFLINE_HANDLERS = {
     ModelTask.RETRO_THEMES: retro_themes,
     ModelTask.RETRO_SUGGESTIONS: retro_actions,
     ModelTask.QUERY_EXPANSION: lambda _: Expansion().model_dump_json(),
+    ModelTask.SPRINT_ANALYSIS: explain_metrics,
+    ModelTask.RISK_NARRATIVE: write_sprint_report,
 }
 
 

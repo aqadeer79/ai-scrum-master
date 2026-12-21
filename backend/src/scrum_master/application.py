@@ -27,6 +27,7 @@ from scrum_master.db.repositories import (
     ModelCallRepository,
     RetroRepository,
     RetroTokenStore,
+    SprintReportRepository,
     StandupRepository,
     UploadRepository,
 )
@@ -98,6 +99,7 @@ def create_application(
         "router": router,
         "jira": jira(Consumer.STANDUP),
         "knowledge_jira": jira(Consumer.KNOWLEDGE),
+        "sprint_jira": jira(Consumer.SPRINT_INTELLIGENCE),
         "knowledge": create_knowledge_base(
             settings, database, embedders, router=router, observe=activity.tool_call
         ),
@@ -107,6 +109,7 @@ def create_application(
             [jira_toolset(server, tokens, Consumer.KNOWLEDGE)] if isinstance(server, str) else []
         ),
         "on_verdict": activity.guardrail,
+        "on_agent": activity.agent,
         "policy": PolicyEngine(load_transition_policy(), members.get),
         "calendar": calendar or create_calendar(settings),
         "audit": audit,
@@ -116,6 +119,7 @@ def create_application(
         "absences": AbsenceRepository(database.sessions),
         "meetings": MeetingRequestRepository(database.sessions),
         "confirmations": confirmations,
+        "reports": SprintReportRepository(database.sessions),
     }
     deps = AgentDeps(**parts | replaced)
     actions = TicketActions(

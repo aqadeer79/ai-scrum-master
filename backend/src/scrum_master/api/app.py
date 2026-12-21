@@ -45,6 +45,8 @@ from scrum_master.contracts import (
     SignedIn,
     SignInRequest,
     Sprint,
+    SprintReport,
+    SprintReportRequest,
     Standup,
     TeamMember,
     Ticket,
@@ -328,6 +330,53 @@ async def attach_evidence(
 async def sync_knowledge(app: App, _: ScrumMaster) -> KnowledgeSyncReport:
     """Index documents and stand-ups that changed since the last time."""
     return await app.deps.knowledge.sync()
+
+
+# Sprint reports
+
+
+@router.get("/teams/{team_id}/sprints")
+async def list_sprints(app: App, member: Member, team_id: str) -> list[Sprint]:
+    _own_team(member, team_id)
+    return await app.channels.sprints()
+
+
+@router.post("/teams/{team_id}/sprint-reports", status_code=201)
+async def write_sprint_report(
+    app: App, member: Member, team_id: str, body: SprintReportRequest | None = None
+) -> SprintReport:
+    """Write a report and post it in the sprint intelligence channel. Anyone in the team may ask.
+    It takes as long as the models do."""
+    _own_team(member, team_id)
+    sprint_id = (body or SprintReportRequest()).sprint_id
+    return await app.channels.request_report(team_id, member.member_id, sprint_id)
+
+
+@router.get("/teams/{team_id}/sprint-reports/latest")
+async def latest_sprint_report(
+    app: App,
+    member: Member,
+    team_id: str,
+    sprint_id: Annotated[str | None, Query(min_length=1, max_length=64)] = None,
+) -> SprintReport:
+    _own_team(member, team_id)
+    report = await app.deps.reports.latest(team_id, sprint_id)
+    if report is None:
+        raise HTTPException(404, "There is no sprint report yet.")
+    return report
+
+
+@router.get("/sprint-reports/{report_id}")
+async def get_sprint_report(app: App, member: Member, report_id: str) -> SprintReport:
+    report = await app.deps.reports.get(report_id)
+    if report is None or report.team_id != member.team_id:
+        raise HTTPException(404, "There is no such sprint report.")
+    return report
+
+
+def _own_team(member: TeamMember, team_id: str) -> None:
+    if team_id != member.team_id:
+        raise HTTPException(404, "There is no such team.")
 
 
 # Retrospectives. Feedback is sent without signing in, so the server never knows who sent it.

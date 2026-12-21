@@ -66,6 +66,12 @@ class ActivityHub:
 
     # What other parts of the application report
 
+    def agent(self, name: str, duration_ms: int | None) -> None:
+        """An agent started (no duration) or finished."""
+        status = ActivityStatus.WAITING if duration_ms is None else ActivityStatus.OK
+        detail = "started" if duration_ms is None else "finished"
+        self.add(ActivityKind.AGENT, name, status=status, detail=detail, duration_ms=duration_ms)
+
     def tool_call(
         self, tool: str, started: float, result: JiraWriteResult | None, error: str
     ) -> None:

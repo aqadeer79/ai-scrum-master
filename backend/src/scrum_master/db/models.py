@@ -208,6 +208,16 @@ class StandupRow(Base):
     document: Mapped[dict[str, Any]]
 
 
+class SprintReportRow(Base):
+    __tablename__ = "sprint_reports"
+
+    report_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(64), index=True)
+    sprint_id: Mapped[str] = mapped_column(String(64), index=True)
+    generated_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
 class RetrospectiveRow(Base):
     __tablename__ = "retrospectives"
 

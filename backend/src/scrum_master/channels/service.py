@@ -25,6 +25,8 @@ from scrum_master.contracts import (
     PromptKind,
     Role,
     SenderKind,
+    Sprint,
+    SprintReport,
     Standup,
     TeamMember,
     TicketStatus,
@@ -145,6 +147,49 @@ class ChannelService:
                 await self._run_trigger(Trigger.CLOSE, standup.team_id, standup_id, requested_by)
                 await self._update_knowledge()
         return await self._deps.standups.get(standup_id)
+
+    # Sprint reports
+
+    async def sprints(self) -> list[Sprint]:
+        """Sprints that a report can cover, newest first."""
+        try:
+            return await self._deps.sprint_jira.read("list_sprints", list[Sprint], limit=100)
+        except JiraToolError as error:
+            raise ConflictError(f"Jira did not answer: {error}. Try again shortly.") from error
+
+    async def request_report(
+        self, team_id: str, requested_by: str = SYSTEM, sprint_id: str | None = None
+    ) -> SprintReport:
+        """Write a report on a sprint, the running one by default, and post it in the sprint
+        intelligence channel."""
+        lock = self._locks[f"report:{team_id}"]
+        if lock.locked():
+            raise ConflictError("A sprint report is already being written. It will appear soon.")
+        async with lock:
+            sprints = await self.sprints()
+            if sprint_id is not None and sprint_id not in {item.sprint_id for item in sprints}:
+                raise NotFoundError("There is no such sprint.")
+            if not sprints:
+                raise ConflictError("There is no sprint to report on yet.")
+            report_id = new_id()
+            turn = Turn(
+                trigger=Trigger.REPORT,
+                team_id=team_id,
+                channel=ChannelKind.SPRINT_INTELLIGENCE,
+                actor_id=requested_by,
+                message_id=report_id,
+                sprint_id=sprint_id,
+            )
+            channel = ChannelKind.SPRINT_INTELLIGENCE
+            with start_run(self._deps.settings.budgets, report_id, team_id) as run:
+                session_id = f"{channel}-report-{report_id}"
+                await self._converse(
+                    run, team_id, channel, session_id, turn.to_content(), requested_by
+                )
+            report = await self._deps.reports.get(report_id)
+            if report is None:
+                raise ConflictError("The report could not be written. Try again shortly.")
+            return report
 
     async def _update_knowledge(self) -> None:
         """Make the stand-up searchable. If that fails, the next sync does it."""

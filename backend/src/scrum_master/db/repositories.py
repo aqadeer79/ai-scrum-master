@@ -24,6 +24,7 @@ from scrum_master.contracts import (
     PolicyResult,
     Retrospective,
     RetroStatus,
+    SprintReport,
     Standup,
     TeamMember,
     TicketOutcome,
@@ -45,6 +46,7 @@ from scrum_master.db.models import (
     RetroParticipantRow,
     RetrospectiveRow,
     RetroTokenRow,
+    SprintReportRow,
     StandupRow,
     TeamMemberRow,
     TicketOutcomeRow,
@@ -536,6 +538,39 @@ class AbsenceRepository:
         )
         async with self._sessions() as session:
             return await session.scalar(query) is not None
+
+
+class SprintReportRepository:
+    """Sprint reports, as they were posted. They hold computed metrics and checked text only."""
+
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, report: SprintReport) -> None:
+        row = SprintReportRow(
+            report_id=report.report_id,
+            team_id=report.team_id,
+            sprint_id=report.metrics.sprint.sprint_id,
+            generated_at=report.generated_at,
+            document=report.model_dump(mode="json"),
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def get(self, report_id: str) -> SprintReport | None:
+        async with self._sessions() as session:
+            row = await session.get(SprintReportRow, report_id)
+            return SprintReport.model_validate(row.document) if row else None
+
+    async def latest(self, team_id: str, sprint_id: str | None = None) -> SprintReport | None:
+        """The newest report for the team, or for one of its sprints."""
+        query = select(SprintReportRow).where(SprintReportRow.team_id == team_id)
+        if sprint_id is not None:
+            query = query.where(SprintReportRow.sprint_id == sprint_id)
+        query = query.order_by(SprintReportRow.generated_at.desc()).limit(1)
+        async with self._sessions() as session:
+            row = await session.scalar(query)
+            return SprintReport.model_validate(row.document) if row else None
 
 
 class RetroRepository:

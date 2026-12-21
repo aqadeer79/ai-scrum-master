@@ -287,3 +287,34 @@ async def test_feedback_cannot_be_sent_for_a_closed_or_unknown_retrospective(cli
     await hina.post(f"/retros/{retro['retro_id']}/close")
     late = await client.post(f"/api/retros/{retro['retro_id']}/feedback", json=body)
     assert late.status_code == 409
+
+
+async def test_a_sprint_report_through_the_api(sign_in):
+    ali = await sign_in("ali")
+    assert (await ali.get("/teams/phoenix/sprint-reports/latest")).status_code == 404
+    sprints = (await ali.get("/teams/phoenix/sprints")).json()
+    assert [sprint["sprint_id"] for sprint in sprints] == [f"sprint-{n}" for n in (14, 13, 12, 11)]
+
+    response = await ali.post("/teams/phoenix/sprint-reports", {"sprint_id": "sprint-13"})
+    assert response.status_code == 201
+    report = response.json()
+    assert (report["metrics"]["sprint"]["name"], report["requested_by"]) == ("Sprint 13", "ali")
+    running = (await ali.post("/teams/phoenix/sprint-reports")).json()
+    assert running["metrics"]["sprint"]["sprint_id"] == "sprint-14"
+
+    assert (await ali.get("/teams/phoenix/sprint-reports/latest")).json() == running
+    latest = await ali.get("/teams/phoenix/sprint-reports/latest", sprint_id="sprint-13")
+    assert latest.json() == report
+    assert (await ali.get(f"/sprint-reports/{report['report_id']}")).json() == report
+
+
+async def test_sprint_report_errors(sign_in):
+    ali = await sign_in("ali")
+
+    unknown = await ali.post("/teams/phoenix/sprint-reports", {"sprint_id": "sprint-99"})
+    assert (unknown.status_code, unknown.json()["detail"]) == (404, "There is no such sprint.")
+    assert (await ali.post("/teams/other/sprint-reports")).status_code == 404
+    assert (await ali.get("/teams/other/sprints")).status_code == 404
+    assert (await ali.get("/sprint-reports/nothing")).status_code == 404
+    bad = await ali.post("/teams/phoenix/sprint-reports", {"sprint_id": ""})
+    assert bad.status_code == 422

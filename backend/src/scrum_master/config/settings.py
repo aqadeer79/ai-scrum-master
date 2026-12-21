@@ -66,6 +66,9 @@ DEFAULT_ROUTES: dict[ModelTask, Route] = {
     ModelTask.QUERY_EXPANSION: Route(
         tier=ModelTier.FAST, temperature=0.3, max_output_tokens=1024, timeout_seconds=15
     ),
+    ModelTask.SPRINT_ANALYSIS: Route(
+        tier=ModelTier.FAST, temperature=0.1, max_output_tokens=2048, timeout_seconds=30
+    ),
     ModelTask.RISK_NARRATIVE: Route(
         tier=ModelTier.FRONTIER, temperature=0.2, max_output_tokens=8192, timeout_seconds=90
     ),
@@ -114,6 +117,11 @@ class Settings(BaseSettings):
         ModelPrice(model="gemini-4-carbon", input=4.00, output=20.00),
     )
     budgets: BudgetSettings = BudgetSettings()
+    # A sprint report makes seven model calls, or up to three times as many if answers do not
+    # parse, and runs about twenty workflow steps.
+    report_budgets: BudgetSettings = BudgetSettings(
+        max_model_calls=24, max_graph_steps=30, max_tokens=150_000
+    )
     semantic_cache: CacheSettings = CacheSettings()
 
     # The documents that the knowledge base is built from.
