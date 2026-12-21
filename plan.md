@@ -1141,6 +1141,7 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - Closed stand-ups become searchable: the summary per ticket and each resolved blocker. Attendance and absences are left out.
   - Not built yet: the `get_sprint_report` tool ([U9](#u9)); syncing from the Jira webhook and at night ([U10](#u10)). Sprint reports and retro actions in `docs/team/` are synthetic until [U8](#u8) and [U9](#u9).
   - The knowledge agent reads Jira without an actor token, as the read tools allow. Follow-up questions that rely on an earlier message are not understood.
+  - First RAGAS run, with `gemma4:12b` answering and judging (125 minutes): Recall@3 1.00, context recall 1.00, faithfulness 0.74, answer relevancy 0.77, so the gate failed. The judge had counted each citation marker as a claim the passages do not support: five answers scored 0.50 with markers and 1.00 without. The report now removes the markers before judging, and needs a new run. Two answerable questions got the fallback; all seven unanswerable or restricted ones did too, as they should.
 
 ---
 

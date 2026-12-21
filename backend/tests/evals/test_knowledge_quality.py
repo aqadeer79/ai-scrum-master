@@ -5,9 +5,10 @@ import csv
 import pytest
 
 from evals.golden import check_retrieval, load_golden
-from evals.ragas_report import Judge, evaluate
+from evals.ragas_report import Judge, evaluate, without_citations
 from scrum_master.agents.offline import OFFLINE_HANDLERS
-from scrum_master.contracts import Role
+from scrum_master.agents.turns import Reply
+from scrum_master.contracts import Citation, Role
 from scrum_master.db.bootstrap import prepare_database
 from scrum_master.llm.embeddings import HashingEmbedder, OllamaEmbedder
 from scrum_master.llm.router import ModelRouter
@@ -96,6 +97,17 @@ async def test_a_collection_that_cannot_be_judged_is_not_swapped_in(database, tm
     (row,) = rows
     assert row["id"] == GOLDEN[0].id and "merge-request link" in row["answer"]
     assert "no model is available for judge" in row["error"]
+
+
+def test_the_judge_does_not_see_citation_markers():
+    reply = Reply(
+        text="Add the link [jira-policy#8]. Keep [draft] notes [jira-policy#8][SCRUM-97].",
+        citations=(
+            Citation(source_id="jira-policy#8", title="Policy"),
+            Citation(source_id="SCRUM-97", title="Ticket"),
+        ),
+    )
+    assert without_citations(reply) == "Add the link. Keep [draft] notes."
 
 
 async def test_the_judge_goes_through_the_gateway():

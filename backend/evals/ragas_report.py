@@ -14,6 +14,7 @@ import csv
 import dataclasses
 import logging
 import math
+import re
 import secrets
 from collections.abc import Sequence
 from datetime import datetime
@@ -160,7 +161,7 @@ async def score(
                     sample.scores = dict.fromkeys(("faithfulness", "answer_relevancy"), 0.0)
                     sample.scores["context_recall"] = 0.0 if not sample.contexts else math.nan
                     continue
-                inputs = {"user_input": question.question, "response": reply.text}
+                inputs = {"user_input": question.question, "response": without_citations(reply)}
                 sample.scores = {
                     "faithfulness": (
                         await faithfulness.ascore(**inputs, retrieved_contexts=sample.contexts)
@@ -177,6 +178,15 @@ async def score(
         except ModelError as error:
             sample.error = str(error)
             logger.warning("Could not score %s: %s", question.id, error)
+
+
+def without_citations(reply: Reply) -> str:
+    """The answer without its "[source]" markers. Code checks citations; a judge would count
+    each marker as a claim that the passages do not support, and halve the score."""
+    text = reply.text
+    for citation in reply.citations:
+        text = text.replace(f"[{citation.source_id}]", "")
+    return re.sub(r" +([.,;:!?])", r"\1", text).strip()
 
 
 class _Recording:
