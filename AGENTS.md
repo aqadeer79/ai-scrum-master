@@ -57,18 +57,22 @@ To try a retrospective, open the Retrospective channel as Hina and open one. Swi
 
 To try a sprint report, open the Sprint intelligence channel as anyone and press "Write report", or ask for one in a message there. Code computes the figures; the models only explain them.
 
+The scheduler opens the stand-up at each team's time on working days. On the last working day of a sprint it also opens the retrospective and writes the report, and it syncs the knowledge base every night. To try it, open the Schedule tab as Hina: change a time there, or press "Run now". A scheduled run happens at most once per team and day, even after a restart. A failed run raises an alert in that tab. Set `SCHEDULER__ENABLED=false` to turn the scheduler off.
+
+Jira's webhook (`POST /api/webhooks/jira`) needs `JIRA_WEBHOOK_SECRET`, the same secret Jira signs with. Without it, every delivery is refused.
+
 Sign-in has no password, so never expose the API or the web app beyond your own machine.
 
 ## Test the running app with Postman
 
 Start the app, choose the "AI Scrum Master (local)" environment, and run the folder "AI Scrum Master (run this folder)". To send single requests instead, run its set-up folder first: it signs everyone in.
 
-The requests that change Jira directly need `actorTokenSigningKey` in the environment, with the same value as `ACTOR_TOKEN_SIGNING_KEY` in `.env`. Without it they are skipped, and you must restart the Jira server between runs to reset the demo board. Never commit the key.
+The requests that change Jira directly need `actorTokenSigningKey` in the environment, with the same value as `ACTOR_TOKEN_SIGNING_KEY` in `.env`. Without it they are skipped, and you must restart the Jira server between runs to reset the demo board. The signed webhook requests need `jiraWebhookSecret`, the same as `JIRA_WEBHOOK_SECRET`, and are skipped without it. Never commit either.
 
 From the repo root, without the Postman app:
 
 ```
-npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.postman_environment.json --folder "AI Scrum Master (run this folder)" --env-var "actorTokenSigningKey=<key>"
+npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.postman_environment.json --folder "AI Scrum Master (run this folder)" --env-var "actorTokenSigningKey=<key>" --env-var "jiraWebhookSecret=<secret>"
 ```
 
 ## Layout
@@ -86,6 +90,7 @@ npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.
 - Ask `PolicyEngine` before any Jira write. Pass it only facts that code has verified.
 - Resolve a person's role from `MemberRepository`, never from message text or tool arguments.
 - Wrap consequential external actions in `AuditService.track`, and record policy denials with `AuditService.record`.
+- A scheduled job must claim its run (`ScheduledRunRepository.claim`) before it does anything, so that it runs once per team and day.
 - Never store, log, or trace who wrote retrospective feedback. Feedback is sent without signing in (`sendFeedback` in `frontend/src/lib/api.ts`); keep it that way. `tests/integration/test_retrospective.py` checks every table, the logs, and the prompts.
 - Keep prompts in `prompts/templates/`. To change one, add a new version. Declare any outside text as `untrusted_*`.
 - Keep model IDs in settings, not in code.
