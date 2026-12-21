@@ -60,6 +60,6 @@ def trim_history(messages: list[ChannelMessage], members: dict[str, TeamMember])
 
 
 def _render(message: str, recent: str) -> tuple[str, str]:
-    prompt = load_prompt("routing", 2).render(message=message, recent_messages=recent)
+    prompt = load_prompt("routing", 3).render(message=message, recent_messages=recent)
     request = to_request(prompt)
     return request.config.system_instruction, request.contents[0].parts[0].text
