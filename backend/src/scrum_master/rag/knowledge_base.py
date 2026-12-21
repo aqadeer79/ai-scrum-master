@@ -39,6 +39,15 @@ MAX_SIMILAR_BLOCKERS = 3
 # Below this the best passage is a weak match, and other wordings are worth a model call.
 CONFIDENT_SCORE = 0.6
 _KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b", re.IGNORECASE)
+# "The last stand-up" means the newest one, which a search by meaning cannot know.
+_LATEST = re.compile(r"\b(?:last|latest|most recent|previous|newest)\b", re.IGNORECASE)
+_LATEST_KINDS = (
+    (DocType.STANDUP_SUMMARY, re.compile(r"\bstand-?ups?\b", re.IGNORECASE)),
+    (DocType.RETRO_ACTIONS, re.compile(r"\bretro(?:spective)?s?\b", re.IGNORECASE)),
+    (DocType.SPRINT_REPORT, re.compile(r"\bsprint\b(?!\s*\d)", re.IGNORECASE)),
+)
+_NAMED_SPRINT = re.compile(r"\bsprint\s*\d", re.IGNORECASE)
+MAX_LATEST = 12
 Splitter = Callable[[SourceDocument], list[Chunk]]
 
 
@@ -230,13 +239,37 @@ class KnowledgeBase:
         place = await (self._store.get(collection) if collection else self.live())
         if place is None:
             raise KnowledgeError(f"there is no collection {collection}")
+        newest = await self._newest(place, role, question, doc_type)
         found = await self._rank(place, role, question, Expansion(), doc_type)
-        if expand and self._expand and (not found or found[0].score < CONFIDENT_SCORE):
+        weak = not (newest or found) or (found and found[0].score < CONFIDENT_SCORE)
+        if expand and self._expand and weak and not newest:
             other = await self._expand(question)
             if other.rewrites or other.likely_answer:
                 found = await self._rank(place, role, question, other, doc_type)
         self._observe("search_kb", started, None, "")
+        if newest:
+            shown = {passage.chunk.chunk_id for passage in newest}
+            rest = [passage for passage in found if passage.chunk.chunk_id not in shown]
+            return [*newest, *rest][: max(limit, len(newest))]
         return found[:limit]
+
+    async def _newest(
+        self, place: Collection, role: Role, question: str, doc_type: DocType | None
+    ) -> list[Passage]:
+        """Every passage of the newest stand-up, sprint report, or retrospective, if the question
+        asks for the last one. A question that names a sprint or a ticket is left to the search."""
+        if not _LATEST.search(question) or _KEY.search(question) or _NAMED_SPRINT.search(question):
+            return []
+        kind = next((kind for kind, words in _LATEST_KINDS if words.search(question)), None)
+        if kind is None or doc_type not in (None, kind):
+            return []
+        index = await self._index(place, role)
+        dated = [c for c in index.chunks.values() if c.doc_type is kind and c.as_of]
+        if not dated:
+            return []
+        newest = max(dated, key=lambda chunk: (chunk.as_of, chunk.document_id)).document_id
+        chunks = [chunk for chunk in dated if chunk.document_id == newest]
+        return [Passage(chunk, 1.0) for chunk in chunks[:MAX_LATEST]]
 
     async def similar_blockers(self, blocker: Blocker, role: Role) -> list[SimilarBlocker]:
         """Up to three solved blockers like this one (R26)."""

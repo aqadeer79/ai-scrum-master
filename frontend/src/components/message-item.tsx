@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ChannelMessage, JiraWriteResult, Prompt, TeamMember } from "@/contracts";
 import { timeOf } from "@/lib/format";
-import { type LocalMessage, auditIds, citedText } from "@/lib/messages";
+import { type LocalMessage, auditIds, blocks, boldParts, citedText } from "@/lib/messages";
 import { Button, Problem, Tag, type Tone } from "./ui";
 import type { AuditFilter } from "./workspace";
 
@@ -45,17 +45,27 @@ export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAud
             {timeOf(message.sent_at)}
           </time>
         </p>
-        <p className="max-w-prose break-words whitespace-pre-wrap">
-          {citedText(message.text, message.citations).map((part, index) =>
-            "text" in part ? (
-              part.text
-            ) : (
-              <sup key={index} className="ml-0.5 font-medium text-brand">
-                <a href={`#${message.message_id}-source-${part.source}`}>{part.source}</a>
-              </sup>
-            ),
+        <div className="max-w-prose space-y-1.5 break-words">
+          {fromMember ? (
+            <p className="whitespace-pre-wrap">{message.text}</p>
+          ) : (
+            blocks(message.text).map((block, index) =>
+              block.kind === "list" ? (
+                <ul key={index} className="list-disc space-y-0.5 pl-5">
+                  {block.items.map((item, number) => (
+                    <li key={number}>
+                      <Cited text={item} message={message} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p key={index} className="whitespace-pre-wrap">
+                  <Cited text={block.text} message={message} />
+                </p>
+              ),
+            )
           )}
-        </p>
+        </div>
         {message.citations.length > 0 && <Sources message={message} />}
 
         {(results.length > 0 || audited.length > 0) && (
@@ -93,6 +103,21 @@ export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAud
         )}
       </div>
     </li>
+  );
+}
+
+/** Text from the assistant, with bold words and numbered links to its sources. */
+function Cited({ text, message }: { text: string; message: ChannelMessage }) {
+  return citedText(text, message.citations).map((part, index) =>
+    "text" in part ? (
+      boldParts(part.text).map((piece, at) =>
+        at % 2 === 1 ? <strong key={`${index}-${at}`}>{piece}</strong> : piece,
+      )
+    ) : (
+      <sup key={index} className="ml-0.5 font-medium text-brand">
+        <a href={`#${message.message_id}-source-${part.source}`}>{part.source}</a>
+      </sup>
+    ),
   );
 }
 

@@ -117,6 +117,38 @@ async def test_ae11_the_key_and_a_paraphrase_both_find_the_blocker(phoenix, ques
     assert any("connection pool from 10 to 50" in passage.chunk.content for passage in best)
 
 
+@pytest.mark.parametrize(
+    ("question", "newest"),
+    [
+        (
+            "Which tickets moved to Ready for Test in the last stand-up?",
+            "sprint-13-standup-2026-12-03",
+        ),
+        ("What was our velocity in the last sprint?", "sprint-13-report"),
+        ("Who owns the actions from the latest retro?", "sprint-13-retro-actions"),
+    ],
+)
+async def test_the_last_one_is_the_newest(phoenix, question, newest):
+    found = await phoenix.search(question, Role.DEV)
+    document = [p for p in found if p.chunk.document_id == newest]
+    assert found[: len(document)] == document
+    every = [c for c in await phoenix._store.chunks("kb_v1", Role.DEV) if c.document_id == newest]
+    assert len(document) == len(every)  # Every ticket of that stand-up, not only the best match.
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What was our velocity in Sprint 12?",
+        "Was SCRUM-42 in the last stand-up?",
+        "What is the last step before Done?",
+    ],
+)
+async def test_a_named_sprint_or_ticket_is_searched_as_usual(phoenix, question):
+    found = await phoenix.search(question, Role.DEV)
+    assert not found or found[0].score < 1.0 or "sprint-13" not in found[0].chunk.document_id
+
+
 async def test_restricted_passages_are_never_ranked_for_others(phoenix):
     question = "When is the January release planned?"
     assert ids(await phoenix.search(question, Role.PDM))[0] == "release-priorities"

@@ -6,6 +6,7 @@ about.
 """
 
 import re
+from datetime import date
 
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
@@ -37,6 +38,7 @@ class Chunk(Contract):
     audience: tuple[Role, ...]
     sprint_id: NonEmptyStr | None = None
     issue_keys: tuple[IssueKey, ...] = ()
+    as_of: date | None = None
     blocker: PastBlocker | None = None
 
     @property
@@ -73,6 +75,7 @@ def to_chunks(document: SourceDocument, pieces: list[tuple[str, str]]) -> list[C
                 audience=document.audience,
                 sprint_id=document.sprint_id,
                 issue_keys=tuple(dict.fromkeys([*keys, *_KEY.findall(text)])),
+                as_of=document.as_of,
                 blocker=document.blocker,
             )
         )

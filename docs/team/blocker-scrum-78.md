@@ -3,6 +3,7 @@ doc_type: resolved_blocker
 audience: everyone
 sprint_id: sprint-13
 sprint: Sprint 13
+as_of: '2026-12-13'
 blocker:
   issue_key: SCRUM-78
   description: Deployments to staging fail because the disk is full

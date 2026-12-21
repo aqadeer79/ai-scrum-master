@@ -3,6 +3,7 @@ doc_type: sprint_report
 audience: everyone
 sprint_id: sprint-11
 sprint: Sprint 11
+as_of: '2026-11-15'
 note: Synthetic document for Team Phoenix.
 ---
 # Sprint report

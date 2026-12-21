@@ -239,6 +239,7 @@ def _standup(
         DocType.STANDUP_SUMMARY,
         f"Stand-up summary, {when}",
         "\n\n".join(sections),
+        when,
     )
 
 
@@ -261,7 +262,12 @@ def _blocker(sprint: Sprint, ticket: Ticket) -> SourceDocument:
 
 
 def _history_document(
-    sprint: Sprint, document_id: str, doc_type: DocType, title: str, text: str
+    sprint: Sprint,
+    document_id: str,
+    doc_type: DocType,
+    title: str,
+    text: str,
+    as_of: date | None = None,
 ) -> SourceDocument:
     return SourceDocument(
         document_id=document_id,
@@ -271,6 +277,7 @@ def _history_document(
         audience=EVERYONE,
         sprint_id=sprint.sprint_id,
         sprint=sprint.name,
+        as_of=as_of or sprint.end_date,
     )
 
 

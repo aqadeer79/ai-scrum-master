@@ -247,6 +247,23 @@ async def test_a_closed_standup_can_be_asked_about(team):
     assert mine and not any("leave" in text or "Sara" in text for text in mine)
 
 
+async def test_the_last_standup_is_the_one_that_closed_most_recently(team):
+    standup = await team.app.channels.open_standup("phoenix", "hina")
+    for key in ("SCRUM-95", "SCRUM-101"):
+        await team.say(
+            "ali",
+            f"{key} is ready for test. MR: https://git.example.com/mr/9, build 1.4.2, "
+            "testing notes: checked the main flows",
+        )
+    await team.app.channels.close_standup(standup.standup_id, "hina")
+    passages = await team.app.deps.knowledge.search(
+        "Which tickets moved to Ready for Test in the last stand-up?", Role.DEV
+    )
+    newest = {p.chunk.document_id for p in passages[:2]}
+    assert len(newest) == 1 and newest.pop().startswith("standup-2026-12-17")
+    assert {key for p in passages[:2] for key in p.chunk.issue_keys} == {"SCRUM-95", "SCRUM-101"}
+
+
 async def test_a_blocker_solved_in_a_standup_is_recalled_later(team):
     standup = await team.app.channels.open_standup("phoenix", "hina")
     blocked = (

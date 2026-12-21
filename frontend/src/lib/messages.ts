@@ -75,3 +75,33 @@ export function citedText(text: string, citations: Citation[]): Cited[] {
   if (rest < text.length) parts.push({ text: text.slice(rest) });
   return parts;
 }
+
+/** A paragraph, or a list. Models often answer with Markdown bullets. */
+export type Block = { kind: "text"; text: string } | { kind: "list"; items: string[] };
+
+const BULLET = /^\s*(?:[-*\u2022]|\d+[.)])\s+/;
+
+/** Split a message into paragraphs and bulleted or numbered lists. */
+export function blocks(text: string): Block[] {
+  const found: Block[] = [];
+  for (const line of text.split("\n")) {
+    const last = found[found.length - 1];
+    if (BULLET.test(line)) {
+      const item = line.replace(BULLET, "");
+      if (last?.kind === "list") last.items.push(item);
+      else found.push({ kind: "list", items: [item] });
+    } else if (line.trim() === "") {
+      if (last && !(last.kind === "text" && last.text === "")) found.push({ kind: "text", text: "" });
+    } else if (last?.kind === "text" && last.text !== "") {
+      last.text += `\n${line}`;
+    } else {
+      found.push({ kind: "text", text: line });
+    }
+  }
+  return found.filter((block) => block.kind === "list" || block.text !== "");
+}
+
+/** Split text on **bold** markers: odd parts are bold. */
+export function boldParts(text: string): string[] {
+  return text.split(/\*\*(.+?)\*\*/);
+}

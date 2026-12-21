@@ -7,6 +7,7 @@ listed in `DocType`, so raw retrospective feedback has no way in.
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Any, Protocol
@@ -53,6 +54,8 @@ class SourceDocument(Contract):
     audience: Annotated[tuple[Role, ...], Field(min_length=1)]
     sprint_id: NonEmptyStr | None = None
     sprint: NonEmptyStr | None = None  # Its name, such as "Sprint 14".
+    # The day it describes: a stand-up's day, or the end of a sprint. Finds "the last stand-up".
+    as_of: date | None = None
     blocker: PastBlocker | None = None
 
     @property

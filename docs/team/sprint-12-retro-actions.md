@@ -3,6 +3,7 @@ doc_type: retro_actions
 audience: everyone
 sprint_id: sprint-12
 sprint: Sprint 12
+as_of: '2026-11-29'
 note: Synthetic document for Team Phoenix.
 ---
 # Confirmed retrospective action items

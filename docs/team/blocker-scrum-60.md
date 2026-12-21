@@ -3,6 +3,7 @@ doc_type: resolved_blocker
 audience: everyone
 sprint_id: sprint-12
 sprint: Sprint 12
+as_of: '2026-11-29'
 blocker:
   issue_key: SCRUM-60
   description: The payment provider's sandbox rejects our API key

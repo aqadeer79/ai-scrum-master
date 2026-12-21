@@ -4,6 +4,7 @@ Only ticket news is indexed. Who was away, and why, stays out.
 """
 
 from collections.abc import Sequence
+from datetime import date
 
 from scrum_master.contracts import (
     AuditOutcome,
@@ -43,7 +44,7 @@ class StandupSource:
                 outcomes = await self._standups.outcomes(standup.standup_id)
                 if not outcomes:
                     continue
-                day = standup.opened_at.astimezone(team.tz).date().isoformat()
+                day = standup.opened_at.astimezone(team.tz).date()
                 documents.append(_summary(standup, outcomes, members, day))
                 for outcome in outcomes:
                     update = outcome.update
@@ -58,7 +59,7 @@ class StandupSource:
 
 
 def _summary(
-    standup: Standup, outcomes: list[TicketOutcome], members: dict[str, TeamMember], day: str
+    standup: Standup, outcomes: list[TicketOutcome], members: dict[str, TeamMember], day: date
 ) -> SourceDocument:
     titles = {ticket.issue_key: ticket.summary for ticket in standup.tickets}
     sections = []
@@ -85,6 +86,7 @@ def _summary(
         DocType.STANDUP_SUMMARY,
         f"Stand-up summary, {day}",
         "\n\n".join(sections),
+        day,
     )
 
 
@@ -109,7 +111,12 @@ def _solved(
 
 
 def _document(
-    standup: Standup, document_id: str, doc_type: DocType, title: str, text: str
+    standup: Standup,
+    document_id: str,
+    doc_type: DocType,
+    title: str,
+    text: str,
+    as_of: date | None = None,
 ) -> SourceDocument:
     sprint_ids = {ticket.sprint_id for ticket in standup.tickets if ticket.sprint_id}
     return SourceDocument(
@@ -120,4 +127,5 @@ def _document(
         audience=EVERYONE,
         sprint_id=sprint_ids.pop() if len(sprint_ids) == 1 else None,
         sprint=standup.sprint_name or None,
+        as_of=as_of,
     )

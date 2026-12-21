@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { AuditRecord, ChannelMessage, TeamMember } from "@/contracts";
 import { countdown, groupByAction, show } from "./format";
-import { auditIds, citedText, draftMessage, mergeMessages, reloadMessages } from "./messages";
+import {
+  auditIds,
+  blocks,
+  boldParts,
+  citedText,
+  draftMessage,
+  mergeMessages,
+  reloadMessages,
+} from "./messages";
 import { parseEvents } from "./stream";
 
 const ali = { member_id: "ali", team_id: "phoenix" } as TeamMember;
@@ -55,6 +63,30 @@ describe("citations", () => {
   it("leaves other brackets and plain answers alone", () => {
     expect(citedText("A [draft] note [x#1]", citations)).toEqual([{ text: "A [draft] note [x#1]" }]);
     expect(citedText("No sources [jira-policy#8]", [])).toEqual([{ text: "No sources [jira-policy#8]" }]);
+  });
+});
+
+describe("formatted answers", () => {
+  it("turns bullets and numbered lines into lists", () => {
+    const text = "These moved:\n\n*   SCRUM-95 [a#1]\n- SCRUM-101\n\n1. First\n2) Second\nDone.";
+    expect(blocks(text)).toEqual([
+      { kind: "text", text: "These moved:" },
+      { kind: "list", items: ["SCRUM-95 [a#1]", "SCRUM-101"] },
+      { kind: "list", items: ["First", "Second"] },
+      { kind: "text", text: "Done." },
+    ]);
+  });
+
+  it("keeps plain text and line breaks", () => {
+    expect(blocks("One\nTwo\n\nThree")).toEqual([
+      { kind: "text", text: "One\nTwo" },
+      { kind: "text", text: "Three" },
+    ]);
+  });
+
+  it("finds bold words", () => {
+    expect(boldParts("Needs a **build version** now")).toEqual(["Needs a ", "build version", " now"]);
+    expect(boldParts("5 * 3 = 15")).toEqual(["5 * 3 = 15"]);
   });
 });
 

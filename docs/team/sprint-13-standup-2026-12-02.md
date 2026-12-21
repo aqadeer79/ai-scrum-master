@@ -3,6 +3,7 @@ doc_type: standup_summary
 audience: everyone
 sprint_id: sprint-13
 sprint: Sprint 13
+as_of: '2026-12-02'
 note: Synthetic document for Team Phoenix.
 ---
 # Stand-up summary, 2026-12-02
