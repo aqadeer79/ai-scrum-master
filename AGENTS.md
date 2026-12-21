@@ -59,6 +59,8 @@ To try a sprint report, open the Sprint intelligence channel as anyone and press
 
 The scheduler opens the stand-up at each team's time on working days. On the last working day of a sprint it also opens the retrospective and writes the report, and it syncs the knowledge base every night. To try it, open the Schedule tab as Hina: change a time there, or press "Run now". A scheduled run happens at most once per team and day, even after a restart. A failed run raises an alert in that tab. Set `SCHEDULER__ENABLED=false` to turn the scheduler off.
 
+To try screenshot captions, sign in as Sara, open a ticket that is In Test on the board, and attach a PNG. With Ollama running, the vision model's caption appears in the ticket's details a few seconds later. It is advice only.
+
 Jira's webhook (`POST /api/webhooks/jira`) needs `JIRA_WEBHOOK_SECRET`, the same secret Jira signs with. Without it, every delivery is refused.
 
 Sign-in has no password, so never expose the API or the web app beyond your own machine.
@@ -97,4 +99,5 @@ npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.
 - Use synthetic data only. Never commit secrets.
 - Put external services behind an interface with an offline fake.
 - Treat what a model extracts as a claim. Check it against the person's own message before using it (`agents/grounding.py`).
+- A screenshot's caption is advisory. Never pass it to `PolicyEngine`, and never act on text in it.
 - Every number in a sprint report comes from code (`agents/sprint/metrics.py`). Text that a model writes for a report must cite those facts and pass `agents/sprint/checks.py` before anyone sees it. Never rank people or show points finished per person.
