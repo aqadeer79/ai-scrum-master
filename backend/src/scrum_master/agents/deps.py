@@ -9,6 +9,7 @@ from google.adk.tools.base_toolset import BaseToolset
 from scrum_master.audit.service import AuditService
 from scrum_master.calendar.base import CalendarClient
 from scrum_master.config.settings import Settings
+from scrum_master.config.teams import TeamDirectory
 from scrum_master.contracts import GuardrailVerdict, TeamConfig, TeamMember, utc_now
 from scrum_master.db.repositories import (
     AbsenceRepository,
@@ -45,6 +46,7 @@ class AgentDeps:
     meetings: MeetingRequestRepository
     confirmations: ConfirmationRepository
     reports: SprintReportRepository
+    teams: TeamDirectory  # The teams' current settings, which the Scrum Master may change.
     # Tools that the knowledge agent may choose, besides searching the documents.
     knowledge_toolsets: Sequence[BaseToolset] = ()
     on_verdict: Callable[[GuardrailVerdict], None] = field(default=lambda _: None)
@@ -53,7 +55,7 @@ class AgentDeps:
     now: Callable[[], datetime] = field(default=utc_now)
 
     def team(self, team_id: str) -> TeamConfig:
-        return next(team for team in self.settings.teams if team.team_id == team_id)
+        return self.teams.get(team_id)
 
     async def team_members(self, team_id: str) -> dict[str, TeamMember]:
         members = await self.members.list_for_team(team_id)

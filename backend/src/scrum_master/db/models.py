@@ -218,6 +218,49 @@ class SprintReportRow(Base):
     document: Mapped[dict[str, Any]]
 
 
+class ScheduledRunRow(Base):
+    """`claim` is unique, so each scheduled run happens once per job, team, and local date, even
+    across restarts and several servers. Runs started by hand have no claim."""
+
+    __tablename__ = "scheduled_runs"
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    claim: Mapped[str | None] = mapped_column(String(160), unique=True)
+    job: Mapped[str] = mapped_column(String(32), index=True)
+    team_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    started_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class OperatorAlertRow(Base):
+    __tablename__ = "operator_alerts"
+
+    alert_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    raised_at: Mapped[datetime]
+    cleared_at: Mapped[datetime | None]
+    document: Mapped[dict[str, Any]]
+
+
+class TeamSettingsRow(Base):
+    """Changes that the Scrum Master made to a team's schedule."""
+
+    __tablename__ = "team_settings"
+
+    team_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    updated_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class WebhookEventRow(Base):
+    """Jira webhooks already handled, so that a delivery sent again changes nothing."""
+
+    __tablename__ = "webhook_events"
+
+    event_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    received_at: Mapped[datetime]
+
+
 class RetrospectiveRow(Base):
     __tablename__ = "retrospectives"
 

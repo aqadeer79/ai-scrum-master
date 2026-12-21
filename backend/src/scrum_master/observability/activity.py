@@ -59,6 +59,10 @@ class ActivityHub:
         self._events[run.team_id].append(event)
         self._send(run.team_id, StreamEvent(activity=event))
 
+    def changed(self, team_id: str) -> None:
+        """Tell the team's open web apps to load the board and panels again."""
+        self._send(team_id, StreamEvent(refresh=True))
+
     def _send(self, team_id: str, event: StreamEvent) -> None:
         for queue in self._listeners[team_id]:
             if not queue.full():  # A stuck browser loses events. It must not block the agents.

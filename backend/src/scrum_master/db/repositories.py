@@ -21,12 +21,16 @@ from scrum_master.contracts import (
     JiraWriteResult,
     MeetingRequest,
     ModelCallRecord,
+    OperatorAlert,
     PolicyResult,
     Retrospective,
     RetroStatus,
+    RunStatus,
+    ScheduledRun,
     SprintReport,
     Standup,
     TeamMember,
+    TeamSettings,
     TicketOutcome,
     Upload,
     new_id,
@@ -42,15 +46,19 @@ from scrum_master.db.models import (
     JiraWriteRow,
     MeetingRequestRow,
     ModelCallRow,
+    OperatorAlertRow,
     RetroFeedbackRow,
     RetroParticipantRow,
     RetrospectiveRow,
     RetroTokenRow,
+    ScheduledRunRow,
     SprintReportRow,
     StandupRow,
     TeamMemberRow,
+    TeamSettingsRow,
     TicketOutcomeRow,
     UploadRow,
+    WebhookEventRow,
 )
 
 
@@ -571,6 +579,139 @@ class SprintReportRepository:
         async with self._sessions() as session:
             row = await session.scalar(query)
             return SprintReport.model_validate(row.document) if row else None
+
+
+class ScheduledRunRepository:
+    """What the scheduler did. Claiming a run is the lock that stops it from running twice."""
+
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def claim(self, run: ScheduledRun) -> bool:
+        """Store a new run. False if a scheduled run with the same job, team, and date exists."""
+        claim = None
+        if run.scheduled:
+            claim = f"{run.job}:{run.team_id or '*'}:{run.run_date.isoformat()}"
+        try:
+            async with self._sessions.begin() as session:
+                session.add(
+                    ScheduledRunRow(
+                        run_id=run.run_id,
+                        claim=claim,
+                        job=run.job,
+                        team_id=run.team_id,
+                        started_at=run.started_at,
+                        document=run.model_dump(mode="json"),
+                    )
+                )
+        except IntegrityError:
+            return False
+        return True
+
+    async def finish(self, run: ScheduledRun, status: RunStatus, detail: str) -> ScheduledRun:
+        finished = run.model_copy(
+            update={"status": status, "detail": detail, "finished_at": utc_now()}
+        )
+        async with self._sessions.begin() as session:
+            await session.execute(
+                update(ScheduledRunRow)
+                .where(ScheduledRunRow.run_id == run.run_id)
+                .values(document=finished.model_dump(mode="json"))
+            )
+        return finished
+
+    async def latest(self, job: str, team_id: str | None) -> ScheduledRun | None:
+        query = select(ScheduledRunRow).where(ScheduledRunRow.job == job)
+        query = query.where(
+            ScheduledRunRow.team_id.is_(None)
+            if team_id is None
+            else ScheduledRunRow.team_id == team_id
+        )
+        query = query.order_by(ScheduledRunRow.started_at.desc()).limit(1)
+        async with self._sessions() as session:
+            row = await session.scalar(query)
+            return ScheduledRun.model_validate(row.document) if row else None
+
+    async def recent(self, limit: int = 50) -> list[ScheduledRun]:
+        query = select(ScheduledRunRow).order_by(ScheduledRunRow.started_at.desc()).limit(limit)
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [ScheduledRun.model_validate(row.document) for row in rows]
+
+
+class OperatorAlertRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def raise_(self, alert: OperatorAlert) -> None:
+        async with self._sessions.begin() as session:
+            session.add(
+                OperatorAlertRow(
+                    alert_id=alert.alert_id,
+                    team_id=alert.team_id,
+                    raised_at=alert.raised_at,
+                    cleared_at=None,
+                    document=alert.model_dump(mode="json"),
+                )
+            )
+
+    async def open(self, team_id: str) -> list[OperatorAlert]:
+        """Alerts for the team, or for work that covers every team, newest first."""
+        query = (
+            select(OperatorAlertRow)
+            .where(OperatorAlertRow.cleared_at.is_(None))
+            .where(or_(OperatorAlertRow.team_id == team_id, OperatorAlertRow.team_id.is_(None)))
+            .order_by(OperatorAlertRow.raised_at.desc())
+        )
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [OperatorAlert.model_validate(row.document) for row in rows]
+
+    async def get(self, alert_id: str) -> OperatorAlert | None:
+        async with self._sessions() as session:
+            row = await session.get(OperatorAlertRow, alert_id)
+            return OperatorAlert.model_validate(row.document) if row else None
+
+    async def clear(self, alert: OperatorAlert, member_id: str) -> OperatorAlert:
+        cleared = alert.model_copy(update={"cleared_at": utc_now(), "cleared_by": member_id})
+        async with self._sessions.begin() as session:
+            await session.execute(
+                update(OperatorAlertRow)
+                .where(OperatorAlertRow.alert_id == alert.alert_id)
+                .values(cleared_at=cleared.cleared_at, document=cleared.model_dump(mode="json"))
+            )
+        return cleared
+
+
+class TeamSettingsRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, team_id: str, settings: TeamSettings) -> None:
+        row = TeamSettingsRow(
+            team_id=team_id, updated_at=utc_now(), document=settings.model_dump(mode="json")
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def all(self) -> dict[str, TeamSettings]:
+        async with self._sessions() as session:
+            rows = await session.scalars(select(TeamSettingsRow))
+            return {row.team_id: TeamSettings.model_validate(row.document) for row in rows}
+
+
+class WebhookEventRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def first_time(self, event_id: str) -> bool:
+        """Record the delivery. False if it was handled before."""
+        try:
+            async with self._sessions.begin() as session:
+                session.add(WebhookEventRow(event_id=event_id, received_at=utc_now()))
+        except IntegrityError:
+            return False
+        return True
 
 
 class RetroRepository:

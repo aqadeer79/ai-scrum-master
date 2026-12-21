@@ -18,6 +18,8 @@ from scrum_master.channels.base import ConflictError, NotAllowedError, NotFoundE
 from scrum_master.contracts import (
     ActivityKind,
     ActivityStatus,
+    AuditOutcome,
+    AuditRecord,
     ChannelKind,
     ChannelMessage,
     JiraWriteResult,
@@ -29,6 +31,7 @@ from scrum_master.contracts import (
     SprintReport,
     Standup,
     TeamMember,
+    Ticket,
     TicketStatus,
     new_id,
 )
@@ -91,6 +94,8 @@ class ChannelService:
         if asked is None or asked.prompt is None or asked.team_id != member.team_id:
             raise NotFoundError("There is no such question.")
         if asked.prompt.for_member != member.member_id:
+            if asked.prompt.kind is PromptKind.PDM_APPROVAL:
+                await self._refuse_approval(member, asked.prompt, value)
             raise NotAllowedError("This question is for someone else.")
         message_id = f"{prompt_id}:answer"
         async with self._locks[message_id]:
@@ -322,6 +327,29 @@ class ChannelService:
         content = answer_content(prompt.prompt_id, value)
         return await self._converse(
             run, asked.team_id, asked.channel, asked.session_id, content, member.member_id
+        )
+
+    async def _refuse_approval(self, member: TeamMember, prompt: Prompt, value: str) -> None:
+        """Someone other than the PDM pressed the release card. Nothing changes, and the
+        attempt is audited as a policy denial."""
+        key = prompt.issue_key
+        try:
+            ticket = await self._deps.jira.read("get_issue", Ticket, issue_key=key)
+        except JiraToolError as error:
+            logger.warning("Could not read %s to audit a refused approval: %s", key, error)
+            return
+        policy = await self._deps.policy.check_pdm_approval(
+            member.member_id, ticket, confirmed=False
+        )
+        await self._deps.audit.record(
+            AuditRecord(
+                requested_by=member.member_id,
+                action="record_pdm_approval",
+                target=key,
+                inputs={"prompt_id": prompt.prompt_id, "value": value},
+                policy=policy,
+                outcome=AuditOutcome.DENIED,
+            )
         )
 
     async def _decide_release(

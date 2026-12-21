@@ -43,3 +43,5 @@ class StreamEvent(Contract):
 
     activity: ActivityEvent | None = None
     message: ChannelMessage | None = None
+    # Something changed outside a conversation, such as a ticket in Jira: load it again.
+    refresh: bool = False

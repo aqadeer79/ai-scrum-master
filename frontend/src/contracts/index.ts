@@ -279,6 +279,17 @@ export interface OpenRetroRequest {
   minutes: number;
 }
 
+export interface OperatorAlert {
+  alert_id: string;
+  team_id: string | null;
+  job: ScheduledJob;
+  run_id: string;
+  text: string;
+  raised_at: string;
+  cleared_at: string | null;
+  cleared_by: string | null;
+}
+
 export interface OverrideRequest {
   request_id: string;
   target_status: TicketStatus;
@@ -415,6 +426,33 @@ export interface RiskSignal {
 
 export type Role = "dev" | "qa" | "pdm" | "scrum_master";
 
+export type RunStatus = "started" | "succeeded" | "skipped" | "failed";
+
+export interface ScheduleEntry {
+  job: ScheduledJob;
+  team_id: string | null;
+  description: string;
+  enabled: boolean;
+  next_run_at: string | null;
+  note: string;
+  last_run: ScheduledRun | null;
+}
+
+export type ScheduledJob = "standup_open" | "retro_open" | "report_generate" | "kb_nightly_sync";
+
+export interface ScheduledRun {
+  run_id: string;
+  job: ScheduledJob;
+  team_id: string | null;
+  run_date: string;
+  scheduled: boolean;
+  requested_by: string;
+  status: RunStatus;
+  started_at: string;
+  finished_at: string | null;
+  detail: string;
+}
+
 export interface ScopeChange {
   issue_key: string;
   changed_at: string;
@@ -503,6 +541,7 @@ export interface Standup {
 export interface StreamEvent {
   activity: ActivityEvent | null;
   message: ChannelMessage | null;
+  refresh: boolean;
 }
 
 export interface TeamConfig {
@@ -515,6 +554,12 @@ export interface TeamConfig {
   workday_start: string;
   workday_end: string;
   report_history_sprints: number;
+  open_standups: boolean;
+  open_retros: boolean;
+  retro_time: string;
+  retro_window_minutes: number;
+  write_reports: boolean;
+  report_time: string;
   google_groups: Record<string, string>;
 }
 
@@ -525,6 +570,19 @@ export interface TeamMember {
   email: string;
   role: Role;
   jira_account_id: string | null;
+}
+
+export interface TeamSettings {
+  timezone: string;
+  standup_time: string;
+  standup_window_minutes: number;
+  working_days: Array<Weekday>;
+  open_standups: boolean;
+  open_retros: boolean;
+  retro_time: string;
+  retro_window_minutes: number;
+  write_reports: boolean;
+  report_time: string;
 }
 
 export interface Ticket {
@@ -640,6 +698,12 @@ export interface VelocityMetrics {
   history: Array<SprintVelocity>;
   average_points: number | null;
   in_progress: SprintVelocity | null;
+}
+
+export interface WebhookReceipt {
+  accepted: boolean;
+  duplicate: boolean;
+  issue_key: string | null;
 }
 
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";

@@ -36,12 +36,16 @@ from scrum_master.contracts import (
     KnowledgeSyncReport,
     MemberSummary,
     OpenRetroRequest,
+    OperatorAlert,
     OverrideRequest,
     PostMessageRequest,
     RequestId,
     Retrospective,
     RetroToken,
     Role,
+    ScheduledJob,
+    ScheduledRun,
+    ScheduleEntry,
     SignedIn,
     SignInRequest,
     Sprint,
@@ -49,11 +53,14 @@ from scrum_master.contracts import (
     SprintReportRequest,
     Standup,
     TeamMember,
+    TeamSettings,
     Ticket,
+    WebhookReceipt,
 )
 from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.llm.embeddings import EmbeddingError
 from scrum_master.rag.knowledge_base import KnowledgeError
+from scrum_master.scheduler.webhooks import DELIVERY_HEADER, SIGNATURE_HEADER, WebhookRefused
 from scrum_master.security.images import MAX_IMAGE_BYTES
 from scrum_master.security.signing import InvalidTokenError, TokenSigner
 
@@ -68,12 +75,16 @@ _STATUS_CODES = {NotFoundError: 404, NotAllowedError: 403, ConflictError: 409}
 def create_api(application: Application) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        await application.team_settings.load()
         tasks = [
             asyncio.create_task(_close_standups(application)),
             asyncio.create_task(_prepare_knowledge(application)),
             asyncio.create_task(_close_retros(application)),
         ]
+        if application.settings.scheduler.enabled:
+            tasks.append(asyncio.create_task(_start_scheduler(application)))
         yield
+        application.scheduler.stop()
         for task in tasks:
             task.cancel()
 
@@ -114,6 +125,14 @@ async def _close_retros(application: Application) -> None:
         except Exception:
             logger.exception("Could not close a retrospective, so trying again")
         await asyncio.sleep(CLOSE_CHECK_SECONDS)
+
+
+async def _start_scheduler(application: Application) -> None:
+    """Start firing jobs, after running any that a restart missed."""
+    try:
+        await application.scheduler.start()
+    except Exception:
+        logger.exception("The scheduler did not start")
 
 
 class _NoFeedbackRequests(logging.Filter):
@@ -377,6 +396,79 @@ async def get_sprint_report(app: App, member: Member, report_id: str) -> SprintR
 def _own_team(member: TeamMember, team_id: str) -> None:
     if team_id != member.team_id:
         raise HTTPException(404, "There is no such team.")
+
+
+# Team settings, the schedule, and operator alerts (U10)
+
+
+@router.get("/teams/{team_id}/settings")
+async def team_settings(app: App, member: Member, team_id: str) -> TeamSettings:
+    _own_team(member, team_id)
+    return app.team_settings.get(team_id)
+
+
+@router.put("/teams/{team_id}/settings")
+async def change_team_settings(
+    app: App, member: ScrumMaster, team_id: str, body: TeamSettings
+) -> TeamSettings:
+    """Takes effect at once: the schedule is rebuilt from the new settings."""
+    _own_team(member, team_id)
+    return await app.team_settings.update(team_id, body, member)
+
+
+@router.get("/teams/{team_id}/schedule")
+async def schedule(app: App, member: Member, team_id: str) -> list[ScheduleEntry]:
+    _own_team(member, team_id)
+    return await app.scheduler.entries(team_id)
+
+
+@router.post("/teams/{team_id}/schedule/{job}/run")
+async def run_job_now(
+    app: App, member: ScrumMaster, team_id: str, job: ScheduledJob
+) -> ScheduledRun:
+    """Run a job at once, as a demo or after a failure. It takes as long as the job does."""
+    _own_team(member, team_id)
+    scope = None if job is ScheduledJob.KNOWLEDGE_SYNC else team_id
+    return await app.scheduler.run_now(job, scope, member.member_id)
+
+
+@router.get("/teams/{team_id}/alerts")
+async def open_alerts(app: App, member: ScrumMaster, team_id: str) -> list[OperatorAlert]:
+    _own_team(member, team_id)
+    return await app.alerts.open(team_id)
+
+
+@router.post("/alerts/{alert_id}/clear")
+async def clear_alert(app: App, member: ScrumMaster, alert_id: str) -> OperatorAlert:
+    alert = await app.alerts.get(alert_id)
+    if alert is None or alert.team_id not in (None, member.team_id):
+        raise HTTPException(404, "There is no such alert.")
+    if alert.cleared_at is not None:
+        return alert
+    cleared = await app.alerts.clear(alert, member.member_id)
+    app.activity.changed(member.team_id)
+    return cleared
+
+
+# Jira's webhook. Jira signs it; no one signs in.
+
+
+@router.post("/webhooks/jira", status_code=202)
+async def jira_webhook(request: Request, app: App) -> WebhookReceipt:
+    if not app.webhooks.configured:
+        raise HTTPException(503, "The webhook is off. Set JIRA_WEBHOOK_SECRET to turn it on.")
+    body = await request.body()
+    try:
+        receipt = await app.webhooks.receive(
+            body,
+            request.headers.get(SIGNATURE_HEADER),
+            request.headers.get(DELIVERY_HEADER),
+        )
+    except WebhookRefused:
+        raise HTTPException(401, "The request is not signed by Jira.") from None
+    if not receipt.duplicate:
+        _in_background(request, app.knowledge_refresh.request())
+    return receipt
 
 
 # Retrospectives. Feedback is sent without signing in, so the server never knows who sent it.

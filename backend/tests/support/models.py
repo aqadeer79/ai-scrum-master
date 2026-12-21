@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from google.adk.models import LlmRequest, LlmResponse
 from google.genai import types
 
-from scrum_master.config.settings import Settings
+from scrum_master.config.settings import SchedulerSettings, Settings
 from scrum_master.contracts import ModelTask
 
 
@@ -34,7 +34,9 @@ class ScriptedProvider:
 
 
 def offline_settings(**values) -> Settings:
-    """Settings that ignore the developer's own `.env` file."""
+    """Settings that ignore the developer's own `.env` file. The scheduler stays off unless a
+    test turns it on, so that starting the API never opens a stand-up by itself."""
+    values.setdefault("scheduler", SchedulerSettings(enabled=False))
     return Settings(_env_file=None, **values)
 
 

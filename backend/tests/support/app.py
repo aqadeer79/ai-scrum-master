@@ -64,10 +64,17 @@ class AppHarness:
 
 
 def app_harness(
-    database: Database, jira: JiraHarness, session_url: str, clock: Clock, *, router=None, **parts
+    database: Database,
+    jira: JiraHarness,
+    session_url: str,
+    clock: Clock,
+    *,
+    router=None,
+    settings=None,
+    **parts,
 ) -> AppHarness:
     """Call it twice with the same arguments to simulate a restart."""
-    settings = offline_settings(actor_token_signing_key=SIGNING_KEY)
+    settings = settings or offline_settings(actor_token_signing_key=SIGNING_KEY)
     calendar = parts.pop("calendar", None) or FakeCalendar(settings.teams[0].tz)
     app = create_application(
         settings,

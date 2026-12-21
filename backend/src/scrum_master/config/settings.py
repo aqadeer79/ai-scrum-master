@@ -3,7 +3,7 @@
 Integrations are optional: an unset credential means "use the offline fake" (R32).
 """
 
-from datetime import date
+from datetime import date, time
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Self
@@ -84,6 +84,16 @@ class CacheSettings(BaseModel):
     lifetime_hours: Annotated[float, Field(gt=0)] = 24
 
 
+class SchedulerSettings(BaseModel):
+    """Scheduled stand-ups, retrospectives, reports, and knowledge-base syncs (U10)."""
+
+    enabled: bool = True
+    # A run missed while the server was down still happens on start, if it is at most this late.
+    misfire_grace_minutes: Annotated[int, Field(ge=1, le=1440)] = 60
+    # The nightly knowledge-base sync, in UTC.
+    knowledge_sync_time: time = time(2)
+
+
 class BudgetSettings(BaseModel):
     """Limits per agent run. Exceeding any of them trips the circuit breaker."""
 
@@ -134,6 +144,11 @@ class Settings(BaseSettings):
     # Web API. Keep it on this machine: the demo sign-in lets anyone be any team member.
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+
+    # Scheduler, and the secret that Jira signs its webhooks with. Without the secret, the
+    # webhook refuses every request.
+    scheduler: SchedulerSettings = SchedulerSettings()
+    jira_webhook_secret: Annotated[SecretStr, Field(min_length=16)] | None = None
 
     # Google Calendar
     google_calendar_client_id: str | None = None

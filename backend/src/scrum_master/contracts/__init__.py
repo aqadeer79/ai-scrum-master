@@ -102,8 +102,16 @@ from .retrospective import (
     RetroTheme,
     RetroToken,
 )
+from .schedule import (
+    OperatorAlert,
+    RunStatus,
+    ScheduledJob,
+    ScheduledRun,
+    ScheduleEntry,
+    WebhookReceipt,
+)
 from .standup import Absence, Attendance, Attendee, Standup, TicketOutcome
-from .team import Role, TeamConfig, TeamMember, Weekday
+from .team import Role, TeamConfig, TeamMember, TeamSettings, Weekday
 
 __all__ = [
     "Absence",
@@ -155,6 +163,7 @@ __all__ = [
     "ModelTier",
     "NonEmptyStr",
     "OpenRetroRequest",
+    "OperatorAlert",
     "OverrideRequest",
     "PolicyClause",
     "PolicyDecision",
@@ -179,6 +188,10 @@ __all__ = [
     "RiskKind",
     "RiskSignal",
     "Role",
+    "RunStatus",
+    "ScheduleEntry",
+    "ScheduledJob",
+    "ScheduledRun",
     "ScopeChange",
     "SenderKind",
     "SignInRequest",
@@ -194,6 +207,7 @@ __all__ = [
     "StreamEvent",
     "TeamConfig",
     "TeamMember",
+    "TeamSettings",
     "Ticket",
     "TicketAttachment",
     "TicketChange",
@@ -208,6 +222,7 @@ __all__ = [
     "TransitionPolicy",
     "Upload",
     "VelocityMetrics",
+    "WebhookReceipt",
     "Weekday",
     "WorkloadShare",
     "WrittenBy",
