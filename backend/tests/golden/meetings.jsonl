@@ -1,0 +1,6 @@
+{"id": "needs-description", "member": "sara", "message": "Schedule a 30 minute meeting with Ali on Wednesday about the release", "participants": ["ali", "sara"], "duration_minutes": 30, "day": "2026-12-23", "complete": false}
+{"id": "complete", "member": "hina", "message": "Set up a 45 minute call with Omar tomorrow afternoon about the demo. Agenda: walk through SCRUM-98 and SCRUM-99", "participants": ["hina", "omar"], "duration_minutes": 45, "day": "2026-12-18", "complete": true}
+{"id": "two-people", "member": "ali", "message": "Book 15 minutes with Zara and Sara next Monday to discuss the checkout tests: which cases to automate", "participants": ["ali", "sara", "zara"], "duration_minutes": 15, "day": "2026-12-21", "complete": true}
+{"id": "a-group", "member": "sara", "message": "Arrange a meeting with the developers about flaky tests", "participants": ["ali", "sara", "zara"], "duration_minutes": null, "day": null, "complete": false}
+{"id": "an-hour", "member": "omar", "message": "Let's meet with Hina for an hour on Friday regarding the release plan. Description: dates and risks", "participants": ["hina", "omar"], "duration_minutes": 60, "day": "2026-12-18", "complete": true}
+{"id": "only-a-name", "member": "zara", "message": "Can we have a sync with Ali?", "participants": ["ali", "zara"], "duration_minutes": null, "day": null, "complete": false}

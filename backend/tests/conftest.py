@@ -1,11 +1,9 @@
 import logging
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 import pytest
 
 from scrum_master.db.engine import Database
-from tests.support.app import Clock, app_harness
+from tests.support.app import app_harness, demo_clock
 from tests.support.jira import jira_harness
 
 
@@ -38,7 +36,7 @@ async def jira(database):
 
 @pytest.fixture
 def clock():
-    return Clock(datetime(2026, 12, 17, 9, 5, tzinfo=ZoneInfo("Asia/Karachi")))  # A Thursday.
+    return demo_clock()
 
 
 @pytest.fixture

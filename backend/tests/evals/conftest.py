@@ -1,3 +1,5 @@
+import os
+
 import httpx
 import pytest
 
@@ -25,8 +27,8 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture
 def ollama():
-    """The URL of a running Ollama."""
-    url = "http://localhost:11434"
+    """The URL of a running Ollama: `OLLAMA_URL`, as for the app."""
+    url = os.environ.get("OLLAMA_URL", "http://localhost:11434")
     try:
         httpx.get(f"{url}/api/version", timeout=2).raise_for_status()
     except httpx.HTTPError:
