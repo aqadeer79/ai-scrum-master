@@ -36,6 +36,7 @@ export function draftMessage(member: TeamMember, channel: ChannelKind, text: str
     text,
     attachment_ids: [],
     reply_to: null,
+    visible_to: null,
     run_id: null,
     answers: null,
     session_id: null,

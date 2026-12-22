@@ -61,7 +61,11 @@ def build_root_agent(deps: AgentDeps) -> Workflow:
         turn = node_input
         members = await deps.team_members(turn.team_id)
         recent = await deps.messages.recent(turn.team_id, turn.channel)
-        earlier = [message for message in recent if message.message_id != turn.message_id]
+        earlier = [
+            message
+            for message in recent
+            if message.message_id != turn.message_id and message.can_see(turn.actor_id)
+        ]
         answer = await ctx.run_node(router, node_input=routing_input(turn.text, earlier, members))
         specialist = RouteDecision.model_validate(answer).specialist
         here = turn.channel is ChannelKind.STANDUP

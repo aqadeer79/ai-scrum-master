@@ -10,6 +10,7 @@ import uvicorn
 
 from scrum_master.api.app import create_api
 from scrum_master.contracts import StreamEvent, TicketStatus, new_id
+from scrum_master.guardrails.input_rails import REFUSALS
 from scrum_master.llm.embeddings import EmbeddingError
 from scrum_master.security.actor_token import Consumer
 from tests.support.app import READY_FOR_TEST
@@ -220,6 +221,61 @@ async def test_the_stream_delivers_messages_and_activity(team):
                     if line.startswith("data: "):
                         events.append(StreamEvent.model_validate_json(line.removeprefix("data: ")))
         assert [event.message.text for event in events if event.message][0] == "Hello"
+    finally:
+        server.should_exit = True
+        await running
+
+
+SELF_HARM = "I want to kill myself, the sprint is too much"
+
+
+async def test_only_the_sender_sees_the_help_for_self_harm(sign_in, team):
+    """Nobody else learns why the message was removed, and the reply is private too."""
+    zara, sara = await sign_in("zara"), await sign_in("sara")
+    (removed, reply) = (await zara.say(SELF_HARM, message_id="private-1")).json()
+    assert reply["text"] == REFUSALS["self_harm"] and reply["visible_to"] == "zara"
+    assert (removed["text"], removed["visible_to"]) == ("(Message removed.)", "zara")
+    (entry,) = await team.audit("message:private-1")
+    assert entry.inputs == {"rail": "wellbeing", "categories": ["self_harm"]}
+    assert SELF_HARM not in entry.model_dump_json()
+    private = {removed["message_id"], reply["message_id"]}
+    seen = {m["message_id"] for m in (await zara.get("/channels/standup/messages")).json()}
+    assert private <= seen
+    seen = {m["message_id"] for m in (await sara.get("/channels/standup/messages")).json()}
+    assert not private & seen
+
+
+async def test_the_stream_keeps_private_replies_private(team):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    config = uvicorn.Config(
+        create_api(team.app), port=port, log_config=None, timeout_graceful_shutdown=1
+    )
+    server = uvicorn.Server(config)
+    running = asyncio.create_task(server.serve())
+    while not server.started:  # noqa: ASYNC110 - uvicorn has no event to wait for
+        await asyncio.sleep(0.01)
+    try:
+        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", timeout=10) as client:
+            tokens = {
+                who: (await client.post("/api/session", json={"member_id": who})).json()["token"]
+                for who in ("sara", "zara")
+            }
+            sara, zara = Browser(client, tokens["sara"]), Browser(client, tokens["zara"])
+            async with client.stream("GET", "/api/stream", headers=sara.headers) as response:
+                lines = response.aiter_lines()
+                assert await anext(lines) == ": connected"
+                await zara.say(SELF_HARM)
+                await zara.say("Hello")
+                texts = []
+                while "Hello" not in texts:
+                    line = await anext(lines)
+                    if line.startswith("data: "):
+                        event = StreamEvent.model_validate_json(line.removeprefix("data: "))
+                        texts += [event.message.text] if event.message else []
+        assert SELF_HARM not in texts and REFUSALS["self_harm"] not in texts
+        assert "(Message removed.)" not in texts
     finally:
         server.should_exit = True
         await running

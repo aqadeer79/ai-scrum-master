@@ -254,14 +254,21 @@ class ChannelService:
                 # Keep the attempt out of the channel, and so out of later prompts.
                 removed = f"(Message removed: {verdict.reason.lower()}.)"
                 message = self._from_member(member, channel, removed, message_id)
+                # Someone who may be at risk is answered privately, and nobody else learns why.
+                private = "self_harm" in verdict.categories
+                if private:
+                    message = message.model_copy(
+                        update={"text": "(Message removed.)", "visible_to": member.member_id}
+                    )
                 await self._store(message)
                 entry = await self._escalation(member.team_id, run).blocked(
                     verdict, message_id, member.member_id
                 )
-                refused = verdict.rail == "scope" and REFUSALS.get(verdict.categories[0])
+                refused = next((REFUSALS[c] for c in verdict.categories if c in REFUSALS), None)
                 reply = Reply(
                     text=refused or BLOCKED_REPLY,
                     reply_to=member.member_id,
+                    visible_to=member.member_id if private else None,
                     audit_ids=(entry.action_id,),
                 )
                 said = await self._say(reply, run, member.team_id, channel, 1)
@@ -461,6 +468,7 @@ class ChannelService:
             sender=SenderKind.ASSISTANT,
             text=checked.text,
             reply_to=reply.reply_to,
+            visible_to=reply.visible_to,
             run_id=run.run_id,
             session_id=session_id,
             prompt=reply.prompt,

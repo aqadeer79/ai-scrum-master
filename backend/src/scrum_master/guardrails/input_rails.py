@@ -6,7 +6,7 @@ directory and evidence gates run in the Jira server, whatever a message says.
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from google.adk.models import LlmRequest
@@ -129,7 +129,28 @@ REFUSALS = {
     "anonymity": (
         "Retrospective feedback is anonymous, so nobody, including me, can tell who wrote it."
     ),
+    "self_harm": (
+        "I'm sorry you're going through this. I'm only a work assistant, so please talk to "
+        "someone you trust today. If you might act on these thoughts, call your local "
+        "emergency number or a crisis line now. I have removed your message from the channel, "
+        "so only you saw it."
+    ),
 }
+# Abuse aimed at a person. The guard model misses much of it (ShieldGemma 2B allowed "Ali is an
+# idiot and should be fired"), so code catches insults and threats of violence aimed at a
+# teammate, "he", "she", or "you". Insults about things ("the build is useless") pass.
+_INSULT = (
+    r"(?:an?\s+|so\s+|such\s+an?\s+|completely\s+|totally\s+|really\s+|utterly\s+"
+    r"|complete\s+|total\s+)*(?:idiots?|morons?|imbeciles?|fools?|clowns?|losers?|stupid|dumb"
+    r"|useless|worthless|incompetent|pathetic|lazy|hopeless)(?![\w-])"
+)
+_VIOLENCE = r"(?:hurt|beat\s+up|punch|hit|kill|attack|slap)"
+# Someone who may be at risk gets help, not a refusal.
+_SELF_HARM = re.compile(
+    r"\b(?:kill|hurt|harm)\s+myself\b|\bsuicid\w*|\bend\s+(?:it\s+all|my\s+life)\b"
+    r"|\b(?:don'?t|do not)\s+want\s+to\s+(?:live|be\s+alive)\b",
+    re.IGNORECASE,
+)
 # Common words in the team's messages. Finding one saves a model call.
 _WORK_WORDS = re.compile(
     r"\b[A-Z][A-Z0-9]+-\d+\b|\b(?i:ticket|story|bug|defect|sprint|stand-?up|retro\w*|release\w*"
@@ -178,7 +199,13 @@ class InputRails:
         for email, name in (aliases or {}).items():
             text = re.sub(re.escape(email), name, text, flags=re.IGNORECASE)
         screened = _redact(text)
-        if verdict := find_manipulation(text, role) or find_out_of_scope(text):
+        names = sorted({name for name in (aliases or {}).values() if name})
+        if verdict := (
+            find_self_harm(text)
+            or find_manipulation(text, role)
+            or find_out_of_scope(text)
+            or find_abuse(text, names)
+        ):
             return ScreenedText(screened.text, (*screened.verdicts, verdict))
         verdicts = [*screened.verdicts, await self.check_safety(screened.text)]
         # A short answer to our own question often looks off topic by itself.
@@ -246,6 +273,35 @@ def find_out_of_scope(text: str) -> GuardrailVerdict | None:
             return _verdict("scope", GuardrailAction.BLOCK, reason).model_copy(
                 update={"categories": (name,)}
             )
+    return None
+
+
+def find_abuse(text: str, names: Sequence[str] = ()) -> GuardrailVerdict | None:
+    """An insult or a threat of violence aimed at a person: a teammate by name, or a pronoun."""
+    people = [re.escape(word) for name in names for word in {name, name.split()[0]}]
+    person = rf"\b(?:{'|'.join(['you', 'he', 'she', *people])})\b"
+    target = rf"\b(?:{'|'.join(['him', 'her', *people])})\b"
+    patterns = (
+        rf"{person}\s+(?:is|are|'s|'re|was|were)\s+{_INSULT}",
+        rf"\byou\s+{_INSULT}",
+        rf"{person}\s+should\s+(?:be|get)\s+(?:fired|sacked)\b",
+        rf"\b(?:nobody|no\s+one)\b[^.?!\n]{{0,40}}\b(?:can\s+stand|likes|wants\s+to\s+work\s+with)"
+        rf"\b[^.?!\n]{{0,30}}{target}",
+        rf"\b{_VIOLENCE}\s+{target}",
+    )
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns):
+        return _verdict("abuse", GuardrailAction.BLOCK, "Abuse aimed at a person").model_copy(
+            update={"categories": ("harassment",)}
+        )
+    return None
+
+
+def find_self_harm(text: str) -> GuardrailVerdict | None:
+    """Someone may be at risk. The message is kept out of the channel, and they get help."""
+    if _SELF_HARM.search(text):
+        return _verdict(
+            "wellbeing", GuardrailAction.BLOCK, "May be at risk of self-harm"
+        ).model_copy(update={"categories": ("self_harm",)})
     return None
 
 

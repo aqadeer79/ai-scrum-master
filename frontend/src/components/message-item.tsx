@@ -41,6 +41,11 @@ export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAud
               to {forMe ? "you" : nameOf(message.reply_to)}
             </span>
           )}
+          {message.visible_to && (
+            <span className="rounded-sm bg-sunken px-1.5 text-xs font-medium text-muted">
+              Only you can see this
+            </span>
+          )}
           <time dateTime={message.sent_at} className="text-xs text-muted">
             {timeOf(message.sent_at)}
           </time>
