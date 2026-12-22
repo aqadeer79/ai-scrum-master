@@ -250,7 +250,7 @@ class Scheduler:
         if not await self._runs.claim(run):
             return None
         teams = [team_id] if team_id else [team.team_id for team in self._deps.teams]
-        with start_run(self._deps.settings.budgets, run.run_id, teams[0]):
+        with start_run(self._deps.settings.budgets, run.run_id, teams[0], f"scheduled {job}"):
             self._activity.add(
                 ActivityKind.RUN, job, status=ActivityStatus.WAITING, detail=_how(run)
             )

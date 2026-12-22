@@ -67,7 +67,7 @@ class ScreenshotCaptioner:
         request = to_request(load_prompt("screenshot_caption", 1).render(filename=filename))
         request.contents[-1].parts.append(types.Part.from_bytes(data=content, mime_type=media_type))
         try:
-            with start_run(self._settings.budgets, team_id=team_id):
+            with start_run(self._settings.budgets, team_id=team_id, name="screenshot_caption"):
                 caption = await self._router.generate_structured(
                     ModelTask.SCREENSHOT_CAPTION, request, ScreenshotCaption
                 )

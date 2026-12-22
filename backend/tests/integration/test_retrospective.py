@@ -109,6 +109,7 @@ async def test_ae7_nothing_links_feedback_to_its_author(team, database, caplog):
     tokens = [(await give(team, retro, m, items))[1] for m, items in FEEDBACK.items()]
     await team.app.retros.close(retro.retro_id)
     await team.app.retros.analyse(retro.retro_id)
+    await team.settle()  # So that the analysis's trace is in the database too.
 
     written = [t for items in FEEDBACK.values() for _, t in items]
     for table, row in await every_row(database):

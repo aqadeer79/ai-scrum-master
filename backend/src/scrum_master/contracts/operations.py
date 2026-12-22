@@ -68,6 +68,9 @@ class ModelCallRecord(Contract):
 
     call_id: NonEmptyStr = Field(default_factory=new_id)
     run_id: NonEmptyStr
+    team_id: str = ""
+    # Set when the run handled a message during an open stand-up, so its cost can be counted.
+    standup_id: str = ""
     task: NonEmptyStr
     tier: ModelTier
     model: NonEmptyStr

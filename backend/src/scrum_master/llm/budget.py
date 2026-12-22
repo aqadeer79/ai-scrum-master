@@ -9,10 +9,13 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 from typing import Any, TypeVar
 
+from opentelemetry import trace
+
 from scrum_master.config.settings import BudgetSettings
 from scrum_master.contracts import new_id
 
 MAX_IDENTICAL_CALLS = 3
+tracer = trace.get_tracer(__name__)
 ErrorT = TypeVar("ErrorT", bound=BaseException)
 
 
@@ -53,9 +56,12 @@ class Run:
     budget: BudgetSettings = field(default_factory=BudgetSettings)
     run_id: str = field(default_factory=new_id)
     team_id: str = ""
+    standup_id: str = ""
     model_calls: int = 0
     steps: int = 0
     tokens: int = 0
+    input_tokens: int = 0  # Of `tokens`: what the models read, and what they wrote.
+    output_tokens: int = 0
     tool_calls: Counter[str] = field(default_factory=Counter)
 
     def raise_limits(self, budget: BudgetSettings) -> None:
@@ -81,8 +87,10 @@ class Run:
                 "step_limit", f"more than {self.budget.max_graph_steps} workflow steps"
             )
 
-    def count_tokens(self, tokens: int) -> None:
-        self.tokens += tokens
+    def count_tokens(self, input_tokens: int, output_tokens: int = 0) -> None:
+        self.input_tokens += input_tokens
+        self.output_tokens += output_tokens
+        self.tokens += input_tokens + output_tokens
         if self.tokens > self.budget.max_tokens:
             raise CircuitBreakerError("token_limit", f"more than {self.budget.max_tokens} tokens")
 
@@ -105,13 +113,30 @@ def current_run() -> Run:
     return _current.get() or Run()
 
 
+def active_run() -> Run | None:
+    return _current.get()
+
+
 @contextmanager
 def start_run(
-    budget: BudgetSettings, run_id: str | None = None, team_id: str = ""
+    budget: BudgetSettings, run_id: str | None = None, team_id: str = "", name: str = "run"
 ) -> Iterator[Run]:
+    """Everything inside counts against one budget and belongs to one trace, whose root span
+    is called `name`."""
     run = Run(budget=budget, run_id=run_id or new_id(), team_id=team_id)
     token = _current.set(run)
     try:
-        yield run
+        with tracer.start_as_current_span(name) as span:
+            try:
+                yield run
+            finally:
+                span.set_attributes(
+                    {
+                        "scrum.standup_id": run.standup_id,
+                        "scrum.model_calls": run.model_calls,
+                        "scrum.steps": run.steps,
+                        "scrum.tokens": run.tokens,
+                    }
+                )
     finally:
         _current.reset(token)

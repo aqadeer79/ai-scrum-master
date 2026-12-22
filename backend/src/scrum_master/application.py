@@ -21,10 +21,14 @@ from scrum_master.contracts import ModelCallRecord
 from scrum_master.db.engine import Database
 from scrum_master.db.repositories import (
     AbsenceRepository,
+    AnswerScoreRepository,
     AuditRepository,
     ChannelMessageRepository,
     ConfirmationRepository,
+    EvalRunRepository,
     EvidenceCaptionRepository,
+    FeedbackRepository,
+    GoldenCaseRepository,
     MeetingRequestRepository,
     MemberRepository,
     ModelCallRepository,
@@ -35,6 +39,7 @@ from scrum_master.db.repositories import (
     SprintReportRepository,
     StandupRepository,
     TeamSettingsRepository,
+    TraceRepository,
     UploadRepository,
     WebhookEventRepository,
 )
@@ -44,9 +49,12 @@ from scrum_master.llm.cache import SemanticCache
 from scrum_master.llm.embeddings import Embedder, create_embedders
 from scrum_master.llm.router import ModelRouter
 from scrum_master.observability.activity import ActivityHub
+from scrum_master.observability.tracing import TraceStore, install_tracing
 from scrum_master.policies import load_transition_policy
 from scrum_master.policies.engine import PolicyEngine
 from scrum_master.privacy.retrospectives import RetroService
+from scrum_master.quality.faithfulness import AnswerSampler
+from scrum_master.quality.service import QualityService
 from scrum_master.rag.documents import FolderSource
 from scrum_master.rag.expansion import create_expander
 from scrum_master.rag.knowledge_base import KnowledgeBase
@@ -75,6 +83,11 @@ class Application:
     webhooks: JiraWebhooks
     knowledge_refresh: KnowledgeRefresh
     captions: EvidenceCaptions
+    model_calls: ModelCallRepository
+    trace_log: TraceRepository
+    traces: TraceStore
+    sampler: AnswerSampler
+    quality: QualityService
 
 
 def create_application(
@@ -95,6 +108,9 @@ def create_application(
     tokens = ActorTokens(settings.actor_token_signing_key)
     activity = ActivityHub()
     model_calls = ModelCallRepository(database.sessions)
+    trace_log = TraceRepository(database.sessions)
+    traces = TraceStore(trace_log)
+    install_tracing(traces)
 
     async def record(call: ModelCallRecord) -> None:
         activity.model_call(call)
@@ -110,7 +126,10 @@ def create_application(
     audit = AuditService(audit_log)
     confirmations = ConfirmationRepository(database.sessions)
     router = router or ModelRouter.from_settings(settings, OFFLINE_HANDLERS, record)
+    router.record_with(record)  # A router that a test or an evaluation made, too.
     embedders = embedders or create_embedders(settings)
+    scores = AnswerScoreRepository(database.sessions)
+    sampler = AnswerSampler(router, scores, settings)
     parts = {
         "settings": settings,
         "router": router,
@@ -126,6 +145,7 @@ def create_application(
             [jira_toolset(server, tokens, Consumer.KNOWLEDGE)] if isinstance(server, str) else []
         ),
         "on_verdict": activity.guardrail,
+        "on_answer": sampler.submit,
         "on_agent": activity.agent,
         "policy": PolicyEngine(load_transition_policy(), members.get),
         "calendar": calendar or create_calendar(settings),
@@ -199,6 +219,20 @@ def create_application(
             EvidenceCaptionRepository(database.sessions),
             audit,
             activity.changed,
+        ),
+        model_calls=model_calls,
+        trace_log=trace_log,
+        traces=traces,
+        sampler=sampler,
+        quality=QualityService(
+            deps,
+            feedback=FeedbackRepository(database.sessions),
+            scores=scores,
+            golden=GoldenCaseRepository(database.sessions),
+            evaluations=EvalRunRepository(database.sessions),
+            model_calls=model_calls,
+            traces=trace_log,
+            audit_log=audit_log,
         ),
     )
 

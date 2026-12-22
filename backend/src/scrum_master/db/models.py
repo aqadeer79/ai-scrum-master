@@ -124,6 +124,49 @@ class ModelCallRow(Base):
     document: Mapped[dict[str, Any]]
 
 
+class TraceSpanRow(Base):
+    """One step of a run, without content (observability/tracing.py)."""
+
+    __tablename__ = "trace_spans"
+    __table_args__ = (Index("ix_trace_spans_team_time", "team_id", "started_at"),)
+
+    span_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    trace_id: Mapped[str] = mapped_column(String(32), index=True)
+    run_id: Mapped[str] = mapped_column(index=True)
+    team_id: Mapped[str] = mapped_column(String(64))
+    started_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class AnswerScoreRow(Base):
+    __tablename__ = "answer_scores"
+
+    question_id: Mapped[str] = mapped_column(primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(64), index=True)
+    judged_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class GoldenCaseRow(Base):
+    """A failure that the Scrum Master promoted, waiting to be exported to the golden set."""
+
+    __tablename__ = "golden_cases"
+
+    case_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    answer_id: Mapped[str] = mapped_column(unique=True)
+    promoted_at: Mapped[datetime]
+    exported_at: Mapped[datetime | None]
+    document: Mapped[dict[str, Any]]
+
+
+class EvalRunRow(Base):
+    __tablename__ = "eval_runs"
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    finished_at: Mapped[datetime] = mapped_column(index=True)
+    document: Mapped[dict[str, Any]]
+
+
 class CachedAnswerRow(Base):
     """The semantic cache. Never holds private, retrospective, or write results."""
 

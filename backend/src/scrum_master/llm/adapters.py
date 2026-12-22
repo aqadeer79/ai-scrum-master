@@ -30,13 +30,18 @@ class RoutedLlm(BaseLlm):
             and issubclass(schema, BaseModel)
             and not llm_request.tools_dict
         ):
-            before = current_run().tokens
+            run = current_run()
+            read, wrote = run.input_tokens, run.output_tokens
             answer = await self.router.generate_structured(self.task, llm_request, schema)
             part = types.Part(text=answer.model_dump_json())
+            # Every attempt counts, including those that did not match the schema.
+            read, wrote = run.input_tokens - read, run.output_tokens - wrote
             yield LlmResponse(
                 content=types.Content(role="model", parts=[part]),
                 usage_metadata=types.GenerateContentResponseUsageMetadata(
-                    total_token_count=current_run().tokens - before
+                    prompt_token_count=read,
+                    candidates_token_count=wrote,
+                    total_token_count=read + wrote,
                 ),
             )
             return

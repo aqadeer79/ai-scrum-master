@@ -51,5 +51,7 @@ def restart(database, jira, clock, tmp_path):
 
 
 @pytest.fixture
-def team(restart):
-    return restart()
+async def team(restart):
+    harness = restart()
+    yield harness
+    await harness.settle()

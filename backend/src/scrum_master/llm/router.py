@@ -53,6 +53,10 @@ class ModelRouter:
         self._offline = OfflineProvider(offline or {})
         self._record = record
 
+    def record_with(self, record: Recorder) -> None:
+        """Send call records to `record`, unless the router has a recorder already."""
+        self._record = self._record or record
+
     @classmethod
     def from_settings(
         cls,
@@ -141,8 +145,11 @@ class ModelRouter:
 
     async def record_cache_hit(self, task: ModelTask) -> None:
         """Count an answer that needed no model, so that the hit rate can be seen (R30)."""
+        run = current_run()
         record = ModelCallRecord(
-            run_id=current_run().run_id,
+            run_id=run.run_id,
+            team_id=run.team_id,
+            standup_id=run.standup_id,
             task=task,
             tier=self._settings.route(task).tier,
             model="semantic-cache",
@@ -178,6 +185,8 @@ class ModelRouter:
                 output_tokens += (usage and usage.thoughts_token_count) or 0
                 record = ModelCallRecord(
                     run_id=run.run_id,
+                    team_id=run.team_id,
+                    standup_id=run.standup_id,
                     task=task,
                     tier=route.tier,
                     model=provider.model,
@@ -192,7 +201,7 @@ class ModelRouter:
                     span.set_attribute(f"model.{name}", value)
                 await self._save(record)
                 if response:
-                    run.count_tokens(input_tokens + output_tokens)
+                    run.count_tokens(input_tokens, output_tokens)
 
     def _timeout(self, model: str, route: Route) -> float:
         if model.startswith("gemini-") or route.tier is ModelTier.GUARD:

@@ -14,12 +14,15 @@ from scrum_master.contracts import (
     Absence,
     AnonymousFeedback,
     AnswerFeedback,
+    AnswerScore,
     AuditRecord,
     ChannelKind,
     ChannelMessage,
     Confirmation,
     ConfirmationKind,
+    EvalRun,
     EvidenceCaption,
+    GoldenCase,
     JiraWriteResult,
     MeetingRequest,
     ModelCallRecord,
@@ -29,11 +32,13 @@ from scrum_master.contracts import (
     RetroStatus,
     RunStatus,
     ScheduledRun,
+    SpanRecord,
     SprintReport,
     Standup,
     TeamMember,
     TeamSettings,
     TicketOutcome,
+    TraceSummary,
     Upload,
     new_id,
     utc_now,
@@ -42,10 +47,13 @@ from scrum_master.db.engine import SessionFactory
 from scrum_master.db.models import (
     AbsenceRow,
     AnswerFeedbackRow,
+    AnswerScoreRow,
     AuditRow,
     ChannelMessageRow,
     ConfirmationRow,
+    EvalRunRow,
     EvidenceCaptionRow,
+    GoldenCaseRow,
     JiraWriteRow,
     MeetingRequestRow,
     ModelCallRow,
@@ -60,6 +68,7 @@ from scrum_master.db.models import (
     TeamMemberRow,
     TeamSettingsRow,
     TicketOutcomeRow,
+    TraceSpanRow,
     UploadRow,
     WebhookEventRow,
 )
@@ -145,6 +154,40 @@ class FeedbackRepository:
                 AnswerFeedback.model_validate(row.document) for row in await session.scalars(query)
             ]
 
+    async def rate(self, feedback: AnswerFeedback) -> None:
+        """Keep one rating per member and message: the latest."""
+        earlier = [
+            item.feedback_id
+            for item in await self.list_for_message(feedback.message_id)
+            if item.member_id == feedback.member_id
+        ]
+        async with self._sessions.begin() as session:
+            if earlier:
+                await session.execute(
+                    delete(AnswerFeedbackRow).where(AnswerFeedbackRow.feedback_id.in_(earlier))
+                )
+            session.add(
+                AnswerFeedbackRow(
+                    feedback_id=feedback.feedback_id,
+                    message_id=feedback.message_id,
+                    rating=feedback.rating,
+                    created_at=feedback.created_at,
+                    document=feedback.model_dump(mode="json"),
+                )
+            )
+
+    async def since(self, when: datetime, limit: int = 5000) -> list[AnswerFeedback]:
+        query = (
+            select(AnswerFeedbackRow)
+            .where(AnswerFeedbackRow.created_at >= when)
+            .order_by(AnswerFeedbackRow.created_at.desc())
+            .limit(limit)
+        )
+        async with self._sessions() as session:
+            return [
+                AnswerFeedback.model_validate(row.document) for row in await session.scalars(query)
+            ]
+
 
 class AuditRepository:
     """Append-only: there is no way to change or remove an entry.
@@ -167,6 +210,19 @@ class AuditRepository:
                     document=record.model_dump(mode="json"),
                 )
             )
+
+    async def since(self, when: datetime, limit: int = 5000) -> list[AuditRecord]:
+        """Entries from `when` on, newest first."""
+        query = (
+            select(AuditRow)
+            .where(AuditRow.occurred_at >= when)
+            .order_by(AuditRow.sequence.desc())
+            .limit(limit)
+        )
+        async with self._sessions() as session:
+            return [
+                AuditRecord.model_validate(row.document) for row in await session.scalars(query)
+            ]
 
     async def list(
         self, *, target: str | None = None, action_id: str | None = None, limit: int = 100
@@ -353,6 +409,18 @@ class ModelCallRepository:
                 )
             )
 
+    async def since(self, when: datetime, limit: int = 20_000) -> list[ModelCallRecord]:
+        query = (
+            select(ModelCallRow)
+            .where(ModelCallRow.called_at >= when)
+            .order_by(ModelCallRow.called_at.desc())
+            .limit(limit)
+        )
+        async with self._sessions() as session:
+            return [
+                ModelCallRecord.model_validate(row.document) for row in await session.scalars(query)
+            ]
+
     async def list(self, *, run_id: str | None = None, limit: int = 200) -> list[ModelCallRecord]:
         """Newest first."""
         query = select(ModelCallRow).order_by(ModelCallRow.called_at.desc()).limit(limit)
@@ -362,6 +430,168 @@ class ModelCallRepository:
             return [
                 ModelCallRecord.model_validate(row.document) for row in await session.scalars(query)
             ]
+
+
+class TraceRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def add_many(self, records: Sequence[SpanRecord]) -> None:
+        async with self._sessions.begin() as session:
+            session.add_all(
+                TraceSpanRow(
+                    span_id=record.span_id,
+                    trace_id=record.trace_id,
+                    run_id=record.run_id,
+                    team_id=record.team_id,
+                    started_at=record.started_at,
+                    document=record.model_dump(mode="json"),
+                )
+                for record in records
+            )
+
+    async def for_run(self, run_id: str) -> list[SpanRecord]:
+        """Every span of a run, in the order they started."""
+        query = select(TraceSpanRow).where(TraceSpanRow.run_id == run_id)
+        async with self._sessions() as session:
+            spans = [
+                SpanRecord.model_validate(row.document) for row in await session.scalars(query)
+            ]
+        return sorted(spans, key=lambda span: (span.started_at, span.parent_id is not None))
+
+    async def everything(self) -> list[SpanRecord]:
+        """For privacy tests."""
+        async with self._sessions() as session:
+            rows = await session.scalars(select(TraceSpanRow))
+            return [SpanRecord.model_validate(row.document) for row in rows]
+
+    async def runs(self, team_id: str, since: datetime, limit: int = 50) -> list[TraceSummary]:
+        """The team's latest runs, newest first."""
+        query = (
+            select(TraceSpanRow)
+            .where(TraceSpanRow.team_id == team_id, TraceSpanRow.started_at >= since)
+            .order_by(TraceSpanRow.started_at.desc())
+            .limit(20_000)
+        )
+        async with self._sessions() as session:
+            spans = [
+                SpanRecord.model_validate(row.document) for row in await session.scalars(query)
+            ]
+        runs: dict[str, list[SpanRecord]] = {}
+        for span in spans:
+            runs.setdefault(span.run_id, []).append(span)
+        summaries = [_summary(run_id, items) for run_id, items in runs.items()]
+        return sorted(summaries, key=lambda item: item.started_at, reverse=True)[:limit]
+
+
+def _summary(run_id: str, spans: list[SpanRecord]) -> TraceSummary:
+    ids = {span.span_id for span in spans}
+    roots = sorted(
+        (span for span in spans if span.parent_id not in ids), key=lambda span: span.started_at
+    )
+    started = min(span.started_at for span in spans)
+    ended = max(span.started_at + timedelta(milliseconds=span.duration_ms) for span in spans)
+    return TraceSummary(
+        run_id=run_id,
+        name=roots[0].name if roots else spans[0].name,
+        started_at=started,
+        duration_ms=round((ended - started).total_seconds() * 1000),
+        spans=len(spans),
+        model_calls=sum("model.call_id" in span.attributes for span in spans),
+        errors=sum(span.error for span in spans),
+    )
+
+
+class AnswerScoreRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, score: AnswerScore) -> None:
+        async with self._sessions.begin() as session:
+            await session.merge(
+                AnswerScoreRow(
+                    question_id=score.question_id,
+                    team_id=score.team_id,
+                    judged_at=score.judged_at,
+                    document=score.model_dump(mode="json"),
+                )
+            )
+
+    async def since(self, team_id: str, when: datetime) -> list[AnswerScore]:
+        query = select(AnswerScoreRow).where(
+            AnswerScoreRow.team_id == team_id, AnswerScoreRow.judged_at >= when
+        )
+        async with self._sessions() as session:
+            return [
+                AnswerScore.model_validate(row.document) for row in await session.scalars(query)
+            ]
+
+
+class GoldenCaseRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def add(self, case: GoldenCase) -> GoldenCase:
+        """Promoting the same answer twice keeps the first case."""
+        try:
+            async with self._sessions.begin() as session:
+                session.add(
+                    GoldenCaseRow(
+                        case_id=case.case_id,
+                        answer_id=case.answer_id,
+                        promoted_at=case.promoted_at,
+                        exported_at=None,
+                        document=case.model_dump(mode="json"),
+                    )
+                )
+            return case
+        except IntegrityError:
+            query = select(GoldenCaseRow).where(GoldenCaseRow.answer_id == case.answer_id)
+            async with self._sessions() as session:
+                return GoldenCase.model_validate((await session.scalars(query)).one().document)
+
+    async def promoted(self) -> set[str]:
+        """The IDs of every promoted answer."""
+        async with self._sessions() as session:
+            return set(await session.scalars(select(GoldenCaseRow.answer_id)))
+
+    async def unexported(self) -> list[GoldenCase]:
+        query = (
+            select(GoldenCaseRow)
+            .where(GoldenCaseRow.exported_at.is_(None))
+            .order_by(GoldenCaseRow.promoted_at)
+        )
+        async with self._sessions() as session:
+            return [GoldenCase.model_validate(row.document) for row in await session.scalars(query)]
+
+    async def mark_exported(self, case_ids: Sequence[str], when: datetime) -> None:
+        async with self._sessions.begin() as session:
+            for row in await session.scalars(
+                select(GoldenCaseRow).where(GoldenCaseRow.case_id.in_(case_ids))
+            ):
+                row.exported_at = when
+                row.document = {**row.document, "exported_at": when.isoformat()}
+
+
+class EvalRunRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def add(self, run: EvalRun) -> None:
+        async with self._sessions.begin() as session:
+            session.add(
+                EvalRunRow(
+                    run_id=run.run_id,
+                    finished_at=run.finished_at,
+                    document=run.model_dump(mode="json"),
+                )
+            )
+
+    async def latest(self) -> EvalRun | None:
+        query = select(EvalRunRow).order_by(EvalRunRow.finished_at.desc()).limit(1)
+        async with self._sessions() as session:
+            row = (await session.scalars(query)).first()
+            return EvalRun.model_validate(row.document) if row else None
 
 
 class ChannelMessageRepository:

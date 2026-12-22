@@ -127,7 +127,7 @@ class ChannelService:
             text=f"{member.display_name}: {text}",
             audit_ids=tuple(result.action_id for result in results if result.action_id),
         )
-        with start_run(self._deps.settings.budgets, request_id, member.team_id) as run:
+        with start_run(self._deps.settings.budgets, request_id, member.team_id, "announce") as run:
             return await self._say(reply, run, member.team_id, ChannelKind.STANDUP, 1)
 
     # Stand-ups
@@ -190,7 +190,7 @@ class ChannelService:
                 sprint_id=sprint_id,
             )
             channel = ChannelKind.SPRINT_INTELLIGENCE
-            with start_run(self._deps.settings.budgets, report_id, team_id) as run:
+            with start_run(self._deps.settings.budgets, report_id, team_id, "sprint_report") as run:
                 session_id = f"{channel}-report-{report_id}"
                 await self._converse(
                     run, team_id, channel, session_id, turn.to_content(), requested_by
@@ -224,7 +224,10 @@ class ChannelService:
             message_id=f"{standup_id}-{trigger}",
             standup_id=standup_id,
         )
-        with start_run(self._deps.settings.budgets, turn.message_id, team_id) as run:
+        with start_run(
+            self._deps.settings.budgets, turn.message_id, team_id, f"trigger {turn.trigger}"
+        ) as run:
+            run.standup_id = standup_id
             session_id = f"{ChannelKind.STANDUP}-{standup_id}"
             await self._converse(
                 run, team_id, ChannelKind.STANDUP, session_id, turn.to_content(), requested_by
@@ -244,7 +247,10 @@ class ChannelService:
         asked = asked or await self._question_for(member, channel, text)
         members = await self._deps.team_members(member.team_id)
         emails = {item.email: item.display_name for item in members.values()}
-        with start_run(self._deps.settings.budgets, message_id, member.team_id) as run:
+        with start_run(
+            self._deps.settings.budgets, message_id, member.team_id, "screen_message"
+        ) as run:
+            run.standup_id = await self._standup_of(member.team_id, channel)
             screened = await self._rails.screen_message(
                 text, member.role, emails, is_reply=asked is not None
             )
@@ -281,7 +287,10 @@ class ChannelService:
     async def _handle(self, member: TeamMember, message: ChannelMessage) -> list[ChannelMessage]:
         """Run the agents, unless this message has been handled before."""
         if message.run_id is None:
-            with start_run(self._deps.settings.budgets, message.message_id, message.team_id) as run:
+            with start_run(
+                self._deps.settings.budgets, message.message_id, message.team_id, "handle_message"
+            ) as run:
+                run.standup_id = await self._standup_of(message.team_id, message.channel)
                 if message.answers:
                     finished = await self._handle_answer(run, member, message)
                 else:
@@ -290,6 +299,13 @@ class ChannelService:
                 await self._messages.mark_handled(message.message_id)
         replies = await self._messages.of_run(message.message_id)
         return [message, *(item for item in replies if item.message_id != message.message_id)]
+
+    async def _standup_of(self, team_id: str, channel: ChannelKind) -> str:
+        """The open stand-up that a message in `channel` counts towards, for its cost."""
+        if channel is not ChannelKind.STANDUP:
+            return ""
+        latest = await self._deps.standups.latest(team_id)
+        return latest.standup_id if latest and latest.is_open else ""
 
     async def _handle_turn(
         self, run: Run, member: TeamMember, message: ChannelMessage, text: str
@@ -441,7 +457,7 @@ class ChannelService:
         """Post as the assistant, for work that does not start with a message. Posting again
         with the same `key` changes nothing."""
         reply = Reply(text=text, reply_to=reply_to, audit_ids=audit_ids)
-        with start_run(self._deps.settings.budgets, key, team_id) as run:
+        with start_run(self._deps.settings.budgets, key, team_id, "say") as run:
             return await self._say(reply, run, team_id, channel, 1)
 
     async def _say_to(self, run: Run, message: ChannelMessage, text: str, *audit_ids: str) -> None:

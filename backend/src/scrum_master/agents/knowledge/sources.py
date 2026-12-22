@@ -57,6 +57,13 @@ class Sources:
             citation = Citation(source_id=key, title=f"Jira ticket {key}")
             self._items.setdefault(key, Source(citation=citation, text=""))
 
+    def can_judge(self, citations: Iterable[Citation]) -> bool:
+        """Whether every cited source has text, so that a judge can check the answer against it.
+        A ticket that only a tool returned has none here."""
+        return all(
+            self._items[c.source_id].text.strip() for c in citations if c.source_id in self._items
+        )
+
     def render(self) -> str:
         return "\n\n".join(
             f"[{item.citation.source_id}] {item.citation.title}\n{item.text}"

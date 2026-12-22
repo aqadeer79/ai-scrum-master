@@ -64,6 +64,12 @@ class AppHarness:
     async def audit(self, target: str | None = None) -> list[AuditRecord]:
         return await self.app.audit_log.list(target=target)
 
+    async def settle(self) -> None:
+        """Finish the background work: judging sampled answers, and writing spans, which end
+        soon after their runs. Call it before reading either, and before the database closes."""
+        await self.app.sampler.drain()
+        await self.app.traces.flush()
+
     def tools_used(self) -> list[str]:
         return [e.name for e in self.app.activity.recent("phoenix") if e.kind == "tool"]
 
@@ -113,6 +119,8 @@ async def fresh_team(
     try:
         jira = await jira_harness(database)
         url = f"sqlite+aiosqlite:///{folder}/sessions.db"
-        yield app_harness(database, jira, url, clock or demo_clock(), **parts)
+        harness = app_harness(database, jira, url, clock or demo_clock(), **parts)
+        yield harness
+        await harness.settle()
     finally:
         await database.dispose()
