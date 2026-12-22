@@ -89,9 +89,14 @@ class OfflineProvider:
         return LlmResponse(content=answer, usage_metadata=used)
 
 
+def runs_in_ollama(model: str) -> bool:
+    """`gemini-*` models use the Gemini API, and every other model runs in Ollama."""
+    return not model.startswith("gemini-")
+
+
 def create_provider(model: str, settings: Settings) -> Provider | None:
     """None if the model needs a credential that is not set."""
-    if not model.startswith("gemini-"):
+    if runs_in_ollama(model):
         # Without hidden reasoning a laptop answers in seconds, which these small tasks need.
         return AdkProvider(
             model,

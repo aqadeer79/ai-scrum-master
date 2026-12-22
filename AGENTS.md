@@ -25,6 +25,7 @@ Run these from `backend/`. Python 3.12 and `uv` are required.
 | Regenerate synthetic documents | `uv run python -m scrum_master.synthetic.generator` |
 | Regenerate the Jira tool list | `uv run python -m scrum_master.jira_mcp.docs` |
 | Regenerate the workflow diagrams | `uv run python -m scrum_master.agents.diagrams` |
+| Pull and load the local models that the settings name | `uv run python -m scrum_master.llm.local_models` (add `--warm` to load them) |
 | Run the Jira server | `uv run python -m scrum_master.jira_mcp.server` |
 | Run the web API | `uv run python -m scrum_master.api.server` |
 
@@ -59,10 +60,10 @@ The frontend needs Node 22 or later and pnpm 12. Run these from `frontend/`.
 
 Set `ACTOR_TOKEN_SIGNING_KEY` in `.env` first. Create a key with `openssl rand -hex 32`.
 
-- **With Docker:** run `docker compose up --build` from the repo root.
+- **With Docker:** run `docker compose up --build` from the repo root. It uses Ollama on this machine. To run Ollama in a container too, add `-f docker-compose.yml -f docker-compose.ollama.yml` after `docker compose`.
 - **Without Docker:** set `DATABASE_URL=sqlite+aiosqlite:///scrum.db` and `RETRO_DATABASE_URL=sqlite+aiosqlite:///scrum_retro.db` in `.env`. Then run the Jira server, the web API, and `pnpm dev`, each in its own terminal.
 
-Open http://localhost:3000 and sign in as Hina to open a stand-up. Messages are read by Gemini if `GEMINI_API_KEY` is set, then by Ollama if it is running, and otherwise by fixed rules.
+Open http://localhost:3000 and sign in as Hina to open a stand-up. `docs/demo-script.md` walks through every feature, and `tests/integration/test_demo.py` runs the same steps offline. Change both together. Messages are read by Gemini if `GEMINI_API_KEY` is set, then by Ollama if it is running, and otherwise by fixed rules.
 
 To try a retrospective, open the Retrospective channel as Hina and open one. Switch to other people to send feedback, then close it as Hina. Themes are found only by the local model (`MODELS__LOCAL`), or by fixed rules without Ollama, never by Gemini.
 

@@ -110,8 +110,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - name: Check the compose file
+      - name: Check the compose files
         # A placeholder, only so that the required variable is set. It signs nothing.
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.ollama.yml config --quiet
         env:
           ACTOR_TOKEN_SIGNING_KEY: placeholder-for-config-check-only

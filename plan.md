@@ -1211,6 +1211,14 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - ADK records token usage on recording spans, and warned on every fixed-rule and structured call once tracing was on. The fixed rules now report zero tokens, and structured calls report input and output tokens separately.
   - Limits: traces and scores have no retention limit yet. Calls are timed by the real clock, so in tests a sprint's spend can include the day's other calls.
 
+- `2026-12-22` [U13](#u13) packaging and demo built (issue 18). Choices and limits:
+  - `README.md` for people new to the repo; `docs/demo-script.md`, the driver's click-by-click script for §7; `docs/pitch-one-pager.md`; and `docs/decision-log.md`, a summary of the main decisions and of every departure from the plan, which points here for the detail.
+  - `tests/integration/test_demo.py` runs the demo's ten scenes in order, offline, through the web API, with the script's exact messages. It runs in CI with the other integration tests. Writing it showed two things the script now allows for. A cached answer stops being used when the knowledge base changes, and confirming a retrospective action adds it to the knowledge base, so Scene 9 asks its cached question twice after the retrospective rather than reusing Scene 6. With Ollama quit, nothing can be cached, the safety model's check is skipped, and documents are searched by words only, so the outage step comes after the cache step and asks another question.
+  - **Deviation:** Ollama is not in the main Compose file, which uses Ollama on the host as before, because on a Mac Ollama in a container cannot use the GPU. `docker-compose.ollama.yml` adds it: Ollama 0.40.19 (the version tested on the host), a one-off service that pulls and loads the models, and the API pointed at it. CI checks both files.
+  - `python -m scrum_master.llm.local_models` pulls the local models that the settings name, only those missing, and `--warm` loads each one for an hour, for the demo's checklist. `runs_in_ollama` in `llm/providers.py` is now the one rule for which models run in Ollama.
+  - **Deviation:** the Postman collection is kept, although §3.14 removed Postman. It tests the running app end to end, the Jira server included, and CI does not depend on it.
+  - Limits: the Docker images were not rebuilt with this unit's changes, because Docker Desktop could not reach the image registries from this network; `docker compose config` passes for both files. Podman is not tested. Sprint 14 runs from 14 to 27 December 2026 in the synthetic data, so a later demo shows a sprint past its end. The demo was not run in a browser.
+
 ---
 
 ## Appendix A. GitHub Issue Impact (issues created from the 2026-12-08 plan)

@@ -1,0 +1,40 @@
+# Runs Ollama in a container as well, for a machine without the Ollama app:
+#   docker compose -f docker-compose.yml -f docker-compose.ollama.yml up --build
+# The first start downloads the models the settings name, about 10 GB with the defaults.
+# On a Mac, Ollama in a container cannot use the GPU, so the Ollama app is much faster there.
+services:
+  ollama:
+    image: ollama/ollama:0.40.19
+    environment:
+      # Keep the models loaded through a demo and its questions.
+      OLLAMA_KEEP_ALIVE: 1h
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Pulls the models that the settings (and .env) name, loads them, and exits.
+  ollama-models:
+    build: ./backend
+    command: ["python", "-m", "scrum_master.llm.local_models", "--warm"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  api:
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+volumes:
+  ollama-models:
