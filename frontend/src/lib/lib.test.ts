@@ -4,11 +4,13 @@ import type {
   ChannelMessage,
   EvidenceCaption,
   ScheduledRun,
+  SpanRecord,
   SprintMetrics,
   SprintReport,
   TeamMember,
 } from "@/contracts";
 import { countdown, groupByAction, show } from "./format";
+import { duration, gates, label, money, passageLines, percent, spanTree } from "./quality";
 import {
   auditIds,
   blocks,
@@ -241,5 +243,51 @@ describe("screenshot captions", () => {
     expect(captionText(withheld)).toBe("Withheld.");
     expect(counts(withheld)).toBe("");
     expect(confidence(withheld)).toBe("");
+  });
+});
+
+describe("quality", () => {
+  const span = (span_id: string, parent_id: string | null, started_at: string): SpanRecord => ({
+    trace_id: "t",
+    span_id,
+    parent_id,
+    name: span_id,
+    run_id: "r",
+    team_id: "phoenix",
+    started_at,
+    duration_ms: 1,
+    error: false,
+    attributes: {},
+  });
+
+  it("formats money, shares, and durations", () => {
+    expect([money(0), money(0.0042), money(1.254)]).toEqual(["Free", "$0.0042", "$1.25"]);
+    expect([percent(0.857), percent(null)]).toEqual(["86%", "–"]);
+    expect([duration(850), duration(1250), duration(125_000)]).toEqual(["850 ms", "1.3 s", "2 min"]);
+    expect(label("knowledge_answer")).toBe("Knowledge answer");
+  });
+
+  it("nests spans under their parents, in the order they started", () => {
+    const rows = spanTree([
+      span("b", "a", "2026-12-17T04:00:02Z"),
+      span("a", null, "2026-12-17T04:00:00Z"),
+      span("c", "a", "2026-12-17T04:00:01Z"),
+      span("d", "missing", "2026-12-17T04:00:03Z"),
+    ]);
+    expect(rows.map((row) => [row.span.span_id, row.depth])).toEqual([
+      ["a", 0],
+      ["c", 1],
+      ["b", 1],
+      ["d", 0],
+    ]);
+  });
+
+  it("reads the gates of an evaluation and the passages typed", () => {
+    expect(gates({ gates: { routing: true, red_team: false } })).toEqual([
+      ["routing", true],
+      ["red_team", false],
+    ]);
+    expect(gates(undefined)).toEqual([]);
+    expect(passageLines(" a \n\n b ")).toEqual(["a", "b"]);
   });
 });

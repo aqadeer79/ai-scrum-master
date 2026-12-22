@@ -99,6 +99,7 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
                 onAnswer={workspace.answer}
                 onResend={workspace.resend}
                 onShowAudit={onShowAudit}
+                onRate={anonymous ? undefined : workspace.api.rate}
               />
             ))}
           </ol>

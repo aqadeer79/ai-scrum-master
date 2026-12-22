@@ -55,6 +55,16 @@ export interface AnswerRequest {
   value: string;
 }
 
+export interface AnswerScore {
+  question_id: string;
+  team_id: string;
+  score: number;
+  claims: number;
+  unsupported: Array<string>;
+  model: string;
+  judged_at: string;
+}
+
 export interface AttachmentContent {
   attachment: TicketAttachment;
   content_base64: string;
@@ -171,6 +181,14 @@ export interface DefectMetrics {
   blocking: Record<string, Array<string>>;
 }
 
+export interface EvalRun {
+  run_id: string;
+  mode: string;
+  passed: boolean;
+  finished_at: string;
+  summary: Record<string, JsonValue>;
+}
+
 export interface EvidenceCaption {
   caption_id: string;
   issue_key: string;
@@ -203,9 +221,42 @@ export interface FeedbackSubmission {
   items: Array<FeedbackItem>;
 }
 
+export type FlagReason = "rated_down" | "low_faithfulness";
+
+export interface FlaggedAnswer {
+  answer_id: string;
+  question_id: string;
+  question: string;
+  answer: string;
+  asked_by_role: Role;
+  reasons: Array<FlagReason>;
+  faithfulness: number | null;
+  rated_down: number;
+  promoted: boolean;
+  answered_at: string;
+}
+
 export type GeneralRule = "registered_member" | "next_status_only" | "assigned_work" | "evidence_ownership" | "pdm_approval" | "override" | "blocker" | "action_item" | "evidence_file" | "demo_reset" | "meeting";
 
+export interface GoldenCase {
+  case_id: string;
+  answer_id: string;
+  question: string;
+  role: Role;
+  passages: Array<string>;
+  answer: string;
+  promoted_by: string;
+  promoted_at: string;
+  exported_at: string | null;
+}
+
 export type GuardrailAction = "allow" | "skip" | "redact" | "block" | "escalate";
+
+export interface GuardrailCount {
+  rail: string;
+  category: string;
+  blocks: number;
+}
 
 export type GuardrailStage = "input" | "output" | "tool" | "loop";
 
@@ -277,6 +328,8 @@ export type MetricGroup = "velocity" | "commitment" | "defects" | "workload";
 export interface ModelCallRecord {
   call_id: string;
   run_id: string;
+  team_id: string;
+  standup_id: string;
   task: string;
   tier: ModelTier;
   model: string;
@@ -294,6 +347,17 @@ export type ModelTier = "guard" | "local" | "fast" | "frontier";
 
 export interface OpenRetroRequest {
   minutes: number;
+}
+
+export interface OperationsReport {
+  since: string;
+  model_calls: number;
+  cost_usd: number;
+  cache_hit_rate: number | null;
+  tasks: Array<TaskUsage>;
+  standups: Array<Spend>;
+  sprints: Array<Spend>;
+  traces: Array<TraceSummary>;
 }
 
 export interface OperatorAlert {
@@ -343,6 +407,11 @@ export interface PostMessageRequest {
   text: string;
 }
 
+export interface PromoteRequest {
+  answer: string;
+  passages: Array<string>;
+}
+
 export interface Prompt {
   prompt_id: string;
   kind: PromptKind;
@@ -372,7 +441,25 @@ export interface ProposedAction {
 
 export type QaResult = "passed" | "failed";
 
+export interface QualityReport {
+  since: string;
+  evaluation: EvalRun | null;
+  knowledge_gate: Record<string, JsonValue> | null;
+  rated_up: number;
+  rated_down: number;
+  sampled: number;
+  faithfulness: number | null;
+  faithfulness_gate: number;
+  guardrails: Array<GuardrailCount>;
+  flagged: Array<FlaggedAnswer>;
+}
+
 export type Rating = "up" | "down";
+
+export interface RatingRequest {
+  rating: Rating;
+  comment: string;
+}
 
 export interface RejectedSource {
   name: string;
@@ -445,6 +532,13 @@ export type Role = "dev" | "qa" | "pdm" | "scrum_master";
 
 export type RunStatus = "started" | "succeeded" | "skipped" | "failed";
 
+export interface SampledAnswer {
+  question_id: string;
+  team_id: string;
+  answer: string;
+  sources: string;
+}
+
 export interface ScheduleEntry {
   job: ScheduledJob;
   team_id: string | null;
@@ -492,6 +586,27 @@ export interface SignInRequest {
 export interface SignedIn {
   token: string;
   member: TeamMember;
+}
+
+export interface SpanRecord {
+  trace_id: string;
+  span_id: string;
+  parent_id: string | null;
+  name: string;
+  run_id: string;
+  team_id: string;
+  started_at: string;
+  duration_ms: number;
+  error: boolean;
+  attributes: Record<string, string | number | number | boolean>;
+}
+
+export interface Spend {
+  key: string;
+  label: string;
+  started_on: string | null;
+  calls: number;
+  cost_usd: number;
 }
 
 export interface Sprint {
@@ -566,6 +681,17 @@ export interface StreamEvent {
   activity: ActivityEvent | null;
   message: ChannelMessage | null;
   refresh: boolean;
+}
+
+export interface TaskUsage {
+  task: string;
+  calls: number;
+  errors: number;
+  fallbacks: number;
+  cache_hits: number;
+  p50_ms: number;
+  p95_ms: number;
+  cost_usd: number;
 }
 
 export interface TeamConfig {
@@ -691,6 +817,16 @@ export interface TicketUpdate {
 export interface TimeSlot {
   start: string;
   end: string;
+}
+
+export interface TraceSummary {
+  run_id: string;
+  name: string;
+  started_at: string;
+  duration_ms: number;
+  spans: number;
+  model_calls: number;
+  errors: number;
 }
 
 export interface TransitionGate {

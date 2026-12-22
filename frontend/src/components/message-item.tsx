@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ChannelMessage, JiraWriteResult, Prompt, TeamMember } from "@/contracts";
+import type { ChannelMessage, JiraWriteResult, Prompt, Rating, TeamMember } from "@/contracts";
 import { timeOf } from "@/lib/format";
 import { type LocalMessage, auditIds, blocks, boldParts, citedText } from "@/lib/messages";
 import { Button, Problem, Tag, type Tone } from "./ui";
@@ -14,9 +14,19 @@ interface Props {
   onAnswer: (message: ChannelMessage, value: string) => Promise<void>;
   onResend: (message: LocalMessage) => Promise<void>;
   onShowAudit: (filter: AuditFilter) => void;
+  /** Missing where ratings are not kept, as in the retrospective. */
+  onRate?: (messageId: string, rating: Rating) => Promise<unknown>;
 }
 
-export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAudit }: Props) {
+export function MessageItem({
+  message,
+  me,
+  nameOf,
+  onAnswer,
+  onResend,
+  onShowAudit,
+  onRate,
+}: Props) {
   const fromMember = message.sender === "member";
   const author = fromMember ? nameOf(message.member_id) : "AI Scrum Master";
   const forMe = message.reply_to === me.member_id;
@@ -99,6 +109,9 @@ export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAud
             onAnswer={(value) => onAnswer(message, value)}
           />
         )}
+        {onRate && !fromMember && !message.prompt && (
+          <RateAnswer onRate={(rating) => onRate(message.message_id, rating)} />
+        )}
         {message.delivery === "sending" && <p className="text-xs text-muted">Sending…</p>}
         {message.delivery === "failed" && (
           <div className="mt-2 flex max-w-prose flex-wrap items-center gap-2">
@@ -108,6 +121,41 @@ export function MessageItem({ message, me, nameOf, onAnswer, onResend, onShowAud
         )}
       </div>
     </li>
+  );
+}
+
+/** Thumbs up or down. The Scrum Master sees the counts and the answers rated down. */
+function RateAnswer({ onRate }: { onRate: (rating: Rating) => Promise<unknown> }) {
+  const [rating, setRating] = useState<Rating | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function rate(next: Rating) {
+    setProblem(null);
+    try {
+      await onRate(next);
+      setRating(next);
+    } catch (error) {
+      setProblem((error as Error).message);
+    }
+  }
+
+  return (
+    <div className="mt-1 flex items-center gap-1 text-xs text-muted">
+      <span>{rating ? "Thanks for rating this." : "Was this helpful?"}</span>
+      {(["up", "down"] as const).map((choice) => (
+        <button
+          key={choice}
+          type="button"
+          aria-pressed={rating === choice}
+          aria-label={choice === "up" ? "Helpful" : "Not helpful"}
+          onClick={() => void rate(choice)}
+          className="rounded px-1.5 py-0.5 hover:bg-sunken aria-pressed:bg-brand-soft aria-pressed:text-brand"
+        >
+          {choice === "up" ? "👍" : "👎"}
+        </button>
+      ))}
+      {problem && <span className="text-bad">{problem}</span>}
+    </div>
   );
 }
 

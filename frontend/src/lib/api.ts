@@ -1,5 +1,6 @@
 import type {
   ActivityEvent,
+  AnswerFeedback,
   AuditRecord,
   BoardView,
   ChannelKind,
@@ -8,16 +9,22 @@ import type {
   EvidenceCaption,
   FeedbackReceipt,
   FeedbackSubmission,
+  GoldenCase,
   JiraWriteResult,
   MemberSummary,
+  OperationsReport,
   OperatorAlert,
   OverrideRequest,
+  PromoteRequest,
+  QualityReport,
+  Rating,
   RetroToken,
   Retrospective,
   ScheduleEntry,
   ScheduledJob,
   ScheduledRun,
   SignedIn,
+  SpanRecord,
   Sprint,
   SprintReport,
   Standup,
@@ -152,6 +159,14 @@ export function createApi(token: string) {
     audit: (filter: { target?: string; action_id?: string } = {}) =>
       get<AuditRecord[]>(`/audit?${new URLSearchParams(filter)}`),
     activity: () => get<ActivityEvent[]>("/activity"),
+
+    rate: (messageId: string, rating: Rating) =>
+      post<AnswerFeedback>(`/messages/${at(messageId)}/rating`, { rating }),
+    operations: (days: number) => get<OperationsReport>(`/quality/operations?days=${days}`),
+    quality: (days: number) => get<QualityReport>(`/quality/report?days=${days}`),
+    runSpans: (runId: string) => get<SpanRecord[]>(`/quality/runs/${at(runId)}/spans`),
+    promote: (answerId: string, body: PromoteRequest) =>
+      post<GoldenCase>(`/quality/answers/${at(answerId)}/promote`, body),
 
     /** Calls `onOpen` once connected, then `onEvent` for each event until the stream ends. */
     async listen(onOpen: () => void, onEvent: (event: StreamEvent) => void, signal: AbortSignal) {
