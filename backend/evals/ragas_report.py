@@ -309,6 +309,8 @@ def main() -> None:
     for name, value in sorted(report.scores.items()):
         print(f"{name}: {value:.2f}")
     print("Passed the gate." if report.passed else "Failed: " + "; ".join(report.problems))
+    # So that CI fails when the gate does.
+    raise SystemExit(0 if report.passed else 1)
 
 
 if __name__ == "__main__":
