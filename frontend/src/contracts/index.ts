@@ -113,6 +113,7 @@ export interface ChannelMessage {
   text: string;
   attachment_ids: Array<string>;
   reply_to: string | null;
+  visible_to: string | null;
   run_id: string | null;
   answers: string | null;
   session_id: string | null;

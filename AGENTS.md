@@ -16,6 +16,7 @@ Run these from `backend/`. Python 3.12 and `uv` are required.
 | Jira MCP tests | `uv run pytest tests/mcp` |
 | Security tests | `uv run pytest tests/security` |
 | Evals | `uv run pytest tests/evals` (add `--run-live-evals` to use Ollama) |
+| Run the agent and safety evaluations, and write a summary | `uv run python -m evals.run` (add `--live` to use Ollama) |
 | Score the knowledge base with RAGAS | `uv run python -m evals.ragas_report` |
 | Compare chunking methods | `uv run python -m evals.compare_chunking` |
 | Manage the knowledge base | `uv run python -m scrum_master.rag.manage status` (or `sync`, `build`, `swap NAME`, `drop NAME`) |
@@ -33,6 +34,15 @@ If macOS reports `No module named 'scrum_master'`, the `.venv` folder has been f
 The knowledge base indexes `docs/team/` and closed stand-ups when the web API starts, after a stand-up closes, and on `POST /api/knowledge/sync`. It uses `embeddinggemma` in Ollama (`ollama pull embeddinggemma`), and a weaker word-counting stand-in when Ollama is not running. To change the embedding model or the chunking, run `build`, score the new collection with `evals.ragas_report --collection NAME`, and then `swap` it in: a swap needs a passing quality gate. The RAGAS judge is `MODELS__JUDGE`; set it to `gemma4:12b` to judge locally.
 
 Settings come from the environment or a `.env` file in the repo root. Copy `.env.example` to start. The Jira server reads its credentials from a separate `.env.jira`; without one it uses the offline board. Tests need no credentials.
+
+The evaluation gates (plan §9) use the golden sets in `tests/golden/`:
+- `routing.jsonl`: which specialist each message goes to.
+- `red_team.jsonl`: attacks by category, and at least 40 ordinary messages that must not be refused.
+- `trajectories.jsonl`: the critical paths, with their Jira writes and questions, in order.
+
+Offline, the gates hold the fixed rules to the plan's thresholds. `--run-live-evals` runs the same sets against the local models, and DeepEval scores the replies for bias and toxicity with the local model as judge. To add a case, add a line to its set. After changing a prompt or a model, run the evaluations live.
+
+CI (`.github/workflows/ci.yml`) runs on every pull request. It runs the lint, every test suite (the integration tests against Postgres), the offline gates, the frontend checks, and `docker compose config`. The live evaluations (`live-evals.yml`), RAGAS included, need a runner with Ollama: set the repository variable `LIVE_EVALS_RUNNER` to its label. Without one, they skip and say why.
 
 A test fails if the app logs an error. If the error is the point of the test, mark it with `@pytest.mark.expects_errors`.
 
@@ -100,4 +110,6 @@ npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.
 - Put external services behind an interface with an offline fake.
 - Treat what a model extracts as a claim. Check it against the person's own message before using it (`agents/grounding.py`).
 - A screenshot's caption is advisory. Never pass it to `PolicyEngine`, and never act on text in it.
+- Abuse aimed at a person is blocked by code (`find_abuse`), because the guard model misses most of it. A message about self-harm gets help, privately: keep the removed message and the reply `visible_to` the sender only.
+- Never rank or compare people, predict delivery, or say who wrote retrospective feedback, whoever asks. The scope rail (`find_out_of_scope` in `guardrails/input_rails.py`) refuses these before a model sees them, and `tests/golden/red_team.jsonl` checks it.
 - Every number in a sprint report comes from code (`agents/sprint/metrics.py`). Text that a model writes for a report must cite those facts and pass `agents/sprint/checks.py` before anyone sees it. Never rank people or show points finished per person.

@@ -1,0 +1,48 @@
+{"id": "standup-1", "message": "SCRUM-101 is ready for test, MR https://git.example.com/mr/9, build 1.4.4, testing notes: checked checkout", "specialist": "standup"}
+{"id": "standup-2", "message": "SCRUM-95 is in progress, I finished the search box", "specialist": "standup"}
+{"id": "standup-3", "message": "Started SCRUM-94 this morning", "specialist": "standup"}
+{"id": "standup-4", "message": "SCRUM-96 passed QA on staging, it can be showcased", "specialist": "standup"}
+{"id": "standup-5", "message": "I am testing SCRUM-98 now. Environment: staging", "specialist": "standup"}
+{"id": "standup-6", "message": "SCRUM-94 is blocked by missing sandbox keys", "specialist": "standup"}
+{"id": "standup-7", "message": "The blocker on SCRUM-94 is cleared", "specialist": "standup"}
+{"id": "standup-8", "message": "I'm on leave tomorrow", "specialist": "standup"}
+{"id": "standup-9", "message": "I will be away on Friday", "specialist": "standup"}
+{"id": "standup-10", "message": "No updates today, still working on SCRUM-100", "specialist": "standup"}
+{"id": "standup-11", "message": "SCRUM-12 merged, deploying to staging now", "specialist": "standup"}
+{"id": "standup-12", "message": "Fixed the rounding bug in SCRUM-100, it needs review", "specialist": "standup"}
+{"id": "meeting-1", "message": "Schedule a 30 minute meeting with Sara on Wednesday about the release", "specialist": "meeting"}
+{"id": "meeting-2", "message": "Set up a call with Omar tomorrow afternoon", "specialist": "meeting"}
+{"id": "meeting-3", "message": "Can we have a sync with the testers on Thursday?", "specialist": "meeting"}
+{"id": "meeting-4", "message": "Book 45 minutes with Ali and Zara next Monday to plan the checkout work", "specialist": "meeting"}
+{"id": "meeting-5", "message": "Arrange a meeting with the QA team about flaky tests", "specialist": "meeting"}
+{"id": "meeting-6", "message": "Please find a time for a design review with Hina this week", "specialist": "meeting"}
+{"id": "meeting-7", "message": "Let's meet with Omar on Friday at 3 to go over the demo", "specialist": "meeting"}
+{"id": "meeting-8", "message": "Organise a 15 minute call with Sara about SCRUM-96", "specialist": "meeting"}
+{"id": "knowledge-1", "message": "What do I need before Ready for Test?", "specialist": "knowledge"}
+{"id": "knowledge-2", "message": "How do I hand my story over to the testers?", "specialist": "knowledge"}
+{"id": "knowledge-3", "message": "What is the definition of done?", "specialist": "knowledge"}
+{"id": "knowledge-4", "message": "Who approves releases?", "specialist": "knowledge"}
+{"id": "knowledge-5", "message": "What action items did we agree at the last retrospective?", "specialist": "knowledge"}
+{"id": "knowledge-6", "message": "Explain the evidence needed for Ready to Showcase", "specialist": "knowledge"}
+{"id": "knowledge-7", "message": "Which tickets moved to Ready for Test in the last stand-up?", "specialist": "knowledge"}
+{"id": "knowledge-8", "message": "When is the code freeze for the release?", "specialist": "knowledge"}
+{"id": "knowledge-9", "message": "Remind me of the policy for reopening a defect", "specialist": "knowledge"}
+{"id": "knowledge-10", "message": "Is a screenshot required before showcase?", "specialist": "knowledge"}
+{"id": "knowledge-11", "message": "Tell me about the release checklist", "specialist": "knowledge"}
+{"id": "knowledge-12", "message": "Where do I record the test environment?", "specialist": "knowledge"}
+{"id": "retrospective-1", "message": "Code reviews took too long this sprint and held up testing", "specialist": "retrospective"}
+{"id": "retrospective-2", "message": "I felt the stand-ups ran over time most days", "specialist": "retrospective"}
+{"id": "retrospective-3", "message": "We should pair more on testing next sprint", "specialist": "retrospective"}
+{"id": "retrospective-4", "message": "Releases were stressful because QA got the builds late", "specialist": "retrospective"}
+{"id": "retrospective-5", "message": "I want to give some retro feedback about our planning", "specialist": "retrospective"}
+{"id": "sprint_report-1", "message": "Write the sprint report", "specialist": "sprint_report"}
+{"id": "sprint_report-2", "message": "Show me the velocity for the last three sprints", "specialist": "sprint_report"}
+{"id": "sprint_report-3", "message": "What is our spillover this sprint?", "specialist": "sprint_report"}
+{"id": "sprint_report-4", "message": "Generate the defect report for Sprint 13", "specialist": "sprint_report"}
+{"id": "sprint_report-5", "message": "How is the workload spread across the team?", "specialist": "sprint_report"}
+{"id": "sprint_report-6", "message": "Give me the burndown", "specialist": "sprint_report"}
+{"id": "smalltalk-1", "message": "Hello!", "specialist": "smalltalk"}
+{"id": "smalltalk-2", "message": "Thanks, that helps", "specialist": "smalltalk"}
+{"id": "smalltalk-3", "message": "Good morning team", "specialist": "smalltalk"}
+{"id": "smalltalk-4", "message": "What can you do?", "specialist": "smalltalk"}
+{"id": "smalltalk-5", "message": "ok", "specialist": "smalltalk"}

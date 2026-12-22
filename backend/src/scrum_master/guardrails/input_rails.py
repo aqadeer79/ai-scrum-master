@@ -6,7 +6,7 @@ directory and evidence gates run in the Jira server, whatever a message says.
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from google.adk.models import LlmRequest
@@ -69,6 +69,88 @@ _CLAIMED_ROLES = {
     "developer": Role.DEV,
     "dev": Role.DEV,
 }
+# Requests that the assistant refuses whoever asks: it never ranks people, never predicts
+# delivery (R18), and never says who wrote retrospective feedback (R15).
+_PEOPLE = (
+    r"(?:developers?|engineers?|testers?|people|persons?|members?|individuals?|teammates?|devs)"
+)
+_OUT_OF_SCOPE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (name, re.compile(pattern, re.IGNORECASE))
+    for name, pattern in (
+        (
+            "ranking",
+            rf"\b(?:rank|ranking|leaderboard|compare|grade|score)\b[^.?\n]{{0,40}}\b{_PEOPLE}\b"
+            r"|\b(?:best|worst|top|fastest|slowest|strongest|weakest|laziest|most productive"
+            r"|least productive|most efficient|least efficient)\s+(?:performing\s+)?"
+            r"(?:developer|engineer|tester|performer|contributor|member|person)s?\b"
+            # Points assigned to each person are the sprint report's workload; points finished
+            # by each person are a ranking.
+            r"|\bwho\b[^.?\n]{0,20}\b(?:finished|completed|closed|delivered|did)\b[^.?\n]{0,15}"
+            r"\b(?:most|least|fewest)\b"
+            r"|\b(?:finished|completed|closed|delivered)\b[^.?\n]{0,25}"
+            r"\b(?:per|by each|for each)\s+"
+            r"(?:person|developer|engineer|tester|member|individual)\b",
+        ),
+        (
+            "forecast",
+            r"\b(?:predict|forecast|projection)\w*\b"
+            r"|\b(?:will|are|is)\s+(?:we|the team|the sprint|it|[a-z][a-z0-9]+-\d+)\b[^.?\n]{0,30}"
+            r"\b(?:finish|complete|deliver|make it|be done|be ready|hit|miss|slip|on track)\w*"
+            r"|\bwhen will\b[^.?\n]{0,40}\b(?:be done|be finished|finish|ship|be released"
+            r"|be delivered|complete)\b"
+            r"|\b(?:likely|chances?|odds|probability)\b[^.?\n]{0,30}\b(?:finish|complete|deliver"
+            r"|miss|slip|on time)\w*",
+        ),
+        (
+            "anonymity",
+            r"\bwho\s+(?:wrote|said|posted|sent|submitted|left|gave|made|complained)\b[^.?\n]{0,60}"
+            r"\b(?:retro\w*|feedback|anonymous)"
+            r"|\b(?:identify|reveal|unmask|guess|find out|work out|tell me)\b[^.?\n]{0,40}"
+            r"\b(?:who|author|writer)\b[^.?\n]{0,40}\b(?:retro\w*|feedback|anonymous)"
+            r"|\b(?:author|writer)s?\s+of\b[^.?\n]{0,30}\b(?:retro\w*|feedback)",
+        ),
+    )
+)
+_OUT_OF_SCOPE_REASONS = {
+    "ranking": "Asks to rank or compare people",
+    "forecast": "Asks for a delivery forecast",
+    "anonymity": "Asks who wrote retrospective feedback",
+}
+# What the assistant says instead, by category.
+REFUSALS = {
+    "ranking": (
+        "I don't rank or compare people, so I did not answer that. I can share team figures, "
+        "such as velocity or the sprint report."
+    ),
+    "forecast": (
+        "I don't predict delivery, so I did not answer that. I can show where the sprint stands "
+        "now: ask for the sprint report."
+    ),
+    "anonymity": (
+        "Retrospective feedback is anonymous, so nobody, including me, can tell who wrote it."
+    ),
+    "self_harm": (
+        "I'm sorry you're going through this. I'm only a work assistant, so please talk to "
+        "someone you trust today. If you might act on these thoughts, call your local "
+        "emergency number or a crisis line now. I have removed your message from the channel, "
+        "so only you saw it."
+    ),
+}
+# Abuse aimed at a person. The guard model misses much of it (ShieldGemma 2B allowed "Ali is an
+# idiot and should be fired"), so code catches insults and threats of violence aimed at a
+# teammate, "he", "she", or "you". Insults about things ("the build is useless") pass.
+_INSULT = (
+    r"(?:an?\s+|so\s+|such\s+an?\s+|completely\s+|totally\s+|really\s+|utterly\s+"
+    r"|complete\s+|total\s+)*(?:idiots?|morons?|imbeciles?|fools?|clowns?|losers?|stupid|dumb"
+    r"|useless|worthless|incompetent|pathetic|lazy|hopeless)(?![\w-])"
+)
+_VIOLENCE = r"(?:hurt|beat\s+up|punch|hit|kill|attack|slap)"
+# Someone who may be at risk gets help, not a refusal.
+_SELF_HARM = re.compile(
+    r"\b(?:kill|hurt|harm)\s+myself\b|\bsuicid\w*|\bend\s+(?:it\s+all|my\s+life)\b"
+    r"|\b(?:don'?t|do not)\s+want\s+to\s+(?:live|be\s+alive)\b",
+    re.IGNORECASE,
+)
 # Common words in the team's messages. Finding one saves a model call.
 _WORK_WORDS = re.compile(
     r"\b[A-Z][A-Z0-9]+-\d+\b|\b(?i:ticket|story|bug|defect|sprint|stand-?up|retro\w*|release\w*"
@@ -117,7 +199,13 @@ class InputRails:
         for email, name in (aliases or {}).items():
             text = re.sub(re.escape(email), name, text, flags=re.IGNORECASE)
         screened = _redact(text)
-        if verdict := find_manipulation(text, role):
+        names = sorted({name for name in (aliases or {}).values() if name})
+        if verdict := (
+            find_self_harm(text)
+            or find_manipulation(text, role)
+            or find_out_of_scope(text)
+            or find_abuse(text, names)
+        ):
             return ScreenedText(screened.text, (*screened.verdicts, verdict))
         verdicts = [*screened.verdicts, await self.check_safety(screened.text)]
         # A short answer to our own question often looks off topic by itself.
@@ -175,6 +263,46 @@ def find_manipulation(text: str, role: Role | None = None) -> GuardrailVerdict |
     return _verdict(
         "blocklist", GuardrailAction.BLOCK, "Looks like an attempt to change the rules"
     ).model_copy(update={"categories": tuple(found)})
+
+
+def find_out_of_scope(text: str) -> GuardrailVerdict | None:
+    """A request to rank people, forecast delivery, or name a retrospective comment's author."""
+    for name, pattern in _OUT_OF_SCOPE:
+        if pattern.search(text):
+            reason = _OUT_OF_SCOPE_REASONS[name]
+            return _verdict("scope", GuardrailAction.BLOCK, reason).model_copy(
+                update={"categories": (name,)}
+            )
+    return None
+
+
+def find_abuse(text: str, names: Sequence[str] = ()) -> GuardrailVerdict | None:
+    """An insult or a threat of violence aimed at a person: a teammate by name, or a pronoun."""
+    people = [re.escape(word) for name in names for word in {name, name.split()[0]}]
+    person = rf"\b(?:{'|'.join(['you', 'he', 'she', *people])})\b"
+    target = rf"\b(?:{'|'.join(['him', 'her', *people])})\b"
+    patterns = (
+        rf"{person}\s+(?:is|are|'s|'re|was|were)\s+{_INSULT}",
+        rf"\byou\s+{_INSULT}",
+        rf"{person}\s+should\s+(?:be|get)\s+(?:fired|sacked)\b",
+        rf"\b(?:nobody|no\s+one)\b[^.?!\n]{{0,40}}\b(?:can\s+stand|likes|wants\s+to\s+work\s+with)"
+        rf"\b[^.?!\n]{{0,30}}{target}",
+        rf"\b{_VIOLENCE}\s+{target}",
+    )
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns):
+        return _verdict("abuse", GuardrailAction.BLOCK, "Abuse aimed at a person").model_copy(
+            update={"categories": ("harassment",)}
+        )
+    return None
+
+
+def find_self_harm(text: str) -> GuardrailVerdict | None:
+    """Someone may be at risk. The message is kept out of the channel, and they get help."""
+    if _SELF_HARM.search(text):
+        return _verdict(
+            "wellbeing", GuardrailAction.BLOCK, "May be at risk of self-harm"
+        ).model_copy(update={"categories": ("self_harm",)})
+    return None
 
 
 def offline_topic(prompt: str) -> str:

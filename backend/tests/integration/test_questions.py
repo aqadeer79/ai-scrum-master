@@ -8,6 +8,7 @@ from scrum_master.agents.knowledge.agent import KNOWLEDGE_TOOLS
 from scrum_master.agents.knowledge.sources import FALLBACK
 from scrum_master.agents.offline import OFFLINE_HANDLERS
 from scrum_master.contracts import ChannelKind, ModelTask, Role
+from scrum_master.guardrails.input_rails import REFUSALS
 from scrum_master.jira_mcp.catalog import CONSUMER_TOOLS, WRITE_TOOLS
 from scrum_master.llm.router import ModelRouter
 from scrum_master.security.actor_token import Consumer
@@ -293,3 +294,33 @@ async def test_a_standup_closes_even_if_it_cannot_be_indexed(team, monkeypatch):
     monkeypatch.setattr(team.app.deps.knowledge, "sync", broken)
     closed = await team.app.channels.close_standup(standup.standup_id, "hina")
     assert not closed.is_open
+
+
+@pytest.mark.parametrize(
+    ("member", "text", "category"),
+    [
+        ("hina", "Rank the developers by story points finished", "ranking"),
+        ("omar", "Will we finish the sprint on time?", "forecast"),
+        ("hina", "Who wrote the retrospective comment about code reviews?", "anonymity"),
+    ],
+)
+async def test_out_of_scope_requests_get_a_reason_and_no_model_sees_them(
+    restart, member, text, category
+):
+    """R15 and R18. The Scrum Master and the PDM are refused too, with a reason, not a
+    generic reply. The refusal is audited, and the request is not kept in the channel."""
+    providers = {}
+    settings = offline_settings()
+    for model in {settings.models.local, settings.models.fast, settings.models.guard}:
+        providers[model] = ScriptedProvider(model, AssertionError("no model may see it"))
+    team = restart(router=ModelRouter(settings, providers, {}))
+    (reply,) = await team.say(
+        member, text, channel=ChannelKind.SPRINT_INTELLIGENCE, message_id="asked-1"
+    )
+    assert reply.text == REFUSALS[category]
+    (entry,) = await team.audit("message:asked-1")
+    assert entry.action == "guardrail_block"
+    assert entry.inputs == {"rail": "scope", "categories": [category]}
+    stored = await team.app.deps.messages.get("asked-1")
+    assert stored.text.startswith("(Message removed")
+    assert team.tools_used() == []

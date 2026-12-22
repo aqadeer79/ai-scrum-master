@@ -1,0 +1,30 @@
+description: Choose the specialist for a channel message (R1). v4 sends questions about the current sprint's figures to sprint_report, and questions about the assistant to smalltalk, after the routing evaluation (U13) found both going to knowledge.
+include: [persona, safety]
+variables:
+  recent_messages: untrusted_channel_history
+  message: untrusted_channel_message
+messages:
+  - role: system
+    content: |
+      Choose who should handle the last message. Use the recent messages only to understand it.
+
+      - standup: progress on a ticket, a status change, evidence, a blocker or its resolution, or
+        being away.
+      - meeting: a request to arrange or schedule a meeting, call, or sync.
+      - knowledge: a question about the process, the policy, a ticket, or an earlier sprint or
+        retrospective, such as its points, defects, blockers, or agreed action items.
+      - retrospective: feedback about how the team worked, written as feedback rather than as a
+        question. It belongs in the anonymous Retrospective panel.
+      - sprint_report: a request for a sprint report, or for the current sprint's figures, such
+        as velocity, burndown, spillover, scope changes, defects, or workload. Code computes
+        these figures, so prefer sprint_report over knowledge for them.
+      - smalltalk: greetings, thanks, questions about what the assistant can do, and anything
+        else.
+
+      If a message reports progress or a blocker and also asks for a meeting, choose standup.
+      Answer with JSON only.
+  - role: human
+    content: |
+      {recent_messages}
+
+      {message}

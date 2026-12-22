@@ -31,7 +31,9 @@ from scrum_master.security.untrusted import (
 _KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
 _ARRANGE = re.compile(
     r"\b(?:schedule|arrange|set up|book|organi[sz]e|find a time|plan)\b[^.]{0,40}"
-    r"\b(?:meeting|call|sync|session|chat|time)\b|\b(?:let's|can we|need to) meet\b",
+    r"\b(?:meeting|call|sync|session|chat|time)\b|\b(?:let's|can we|need to) meet\b"
+    r"|\bfind (?:a )?time\b|\bbook (?:\d+|an?|half an) ?(?:min|minutes|hours?)\b"
+    r"|\b(?:can we|could we|let's) (?:have|do|get) an? (?:meeting|call|sync)\b",
     re.IGNORECASE,
 )
 _AWAY = re.compile(
@@ -39,8 +41,14 @@ _AWAY = re.compile(
     r"\b(?:away|off|out|absent|on (?:leave|holiday|vacation)|sick)\b|\bon (?:leave|vacation)\b",
     re.IGNORECASE,
 )
+_REPORT = re.compile(
+    r"\b(?:velocity|burndown|spillover|workload|(?:sprint|defect) report)\b", re.IGNORECASE
+)
 _ROUTES: tuple[tuple[Specialist, re.Pattern[str]], ...] = (
     (Specialist.MEETING, _ARRANGE),
+    (Specialist.SMALLTALK, re.compile(r"^(?:what can you do|what do you do|help)\W*$", re.I)),
+    # Before questions, so that a question about the sprint's figures gets the figures.
+    (Specialist.SPRINT_REPORT, _REPORT),
     (
         Specialist.KNOWLEDGE,
         re.compile(
@@ -51,10 +59,15 @@ _ROUTES: tuple[tuple[Specialist, re.Pattern[str]], ...] = (
     ),
     (Specialist.STANDUP, _KEY),
     (Specialist.STANDUP, re.compile(rf"{_AWAY.pattern}|\bblock(?:ed|er)\b", re.I)),
-    (Specialist.RETROSPECTIVE, re.compile(r"\bretro", re.I)),
     (
-        Specialist.SPRINT_REPORT,
-        re.compile(r"\b(?:velocity|burndown|spillover|workload|(?:sprint|defect) report)\b", re.I),
+        Specialist.RETROSPECTIVE,
+        # Feedback about how the team worked, written as feedback.
+        re.compile(
+            r"\bretro|\b(?:i felt|i feel|we should|we could have|took too long|ran over"
+            r"|went (?:well|badly)|did(?:n't| not) go well|(?:was|were) stressful"
+            r"|too many meetings)\b",
+            re.I,
+        ),
     ),
     (Specialist.MEETING, re.compile(r"\b(?:meeting|call|sync)\b", re.I)),
     (
@@ -130,12 +143,19 @@ def extract_meeting(prompt: str) -> str:
         re.IGNORECASE,
     )
     start, end = _window(message, now)
+    description = next(filter(None, details.groups()), None) if details else None
+    # An answer to our question comes on a line of its own. One that names no time or length
+    # can only be what the meeting will discuss.
+    lines = message.strip().splitlines()
+    answer = lines[-1].strip() if len(lines) > 1 else ""
+    if not description and answer and not _minutes(answer) and _window(answer, now) == (None, None):
+        description = answer
     return ExtractedMeeting(
         participants=people,
         group=None if people else next(iter(groups), None),
         duration_minutes=_minutes(message),
         purpose=about[1].strip() if about else None,
-        description=next(filter(None, details.groups()), None) if details else None,
+        description=description,
         window_start=start,
         window_end=end,
     ).model_dump_json()
@@ -287,6 +307,9 @@ def _away_days(message: str, today: date) -> dict[str, date]:
     if not _AWAY.search(message):
         return {}
     day = _day_in(message, today) or today
+    span = re.search(r"\bfrom\s+(\w+)\s+(?:to|until|till|through)\s+(\w+)", message, re.I)
+    if span and (first := _day_in(span[1], today)) and (last := _day_in(span[2], today)):
+        return {"away_from": first, "away_until": last if last >= first else last + timedelta(7)}
     if until := re.search(r"\b(?:until|till|through)\s+(\w+)", message, re.IGNORECASE):
         return {"away_from": today, "away_until": _day_in(until[1], today) or today}
     return {"away_from": day, "away_until": day}

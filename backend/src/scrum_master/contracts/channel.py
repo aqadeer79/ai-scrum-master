@@ -58,6 +58,9 @@ class ChannelMessage(Contract):
     attachment_ids: tuple[NonEmptyStr, ...] = ()
     # Who the assistant is talking to. Missing when it is talking to everyone.
     reply_to: NonEmptyStr | None = None
+    # The only member who may see it, as for a reply to someone who may be at risk. Missing when
+    # everyone in the channel may.
+    visible_to: NonEmptyStr | None = None
     # The run that produced this. A member's message gets one when it has been dealt with.
     run_id: NonEmptyStr | None = None
     # The prompt that a member's message answers.
@@ -79,3 +82,6 @@ class ChannelMessage(Contract):
         elif self.sender is SenderKind.MEMBER and self.member_id is None:
             raise ValueError("a member message needs a member_id")
         return self
+
+    def can_see(self, member_id: str) -> bool:
+        return self.visible_to is None or self.visible_to == member_id

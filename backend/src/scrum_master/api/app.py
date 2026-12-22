@@ -247,7 +247,8 @@ async def sign_in(request: Request, app: App, body: SignInRequest) -> SignedIn:
 
 @router.get("/channels/{channel}/messages")
 async def list_messages(app: App, member: Member, channel: ChannelKind) -> list[ChannelMessage]:
-    return await app.deps.messages.recent(member.team_id, channel, limit=200)
+    messages = await app.deps.messages.recent(member.team_id, channel, limit=200)
+    return [message for message in messages if message.can_see(member.member_id)]
 
 
 @router.post("/channels/{channel}/messages")
@@ -578,6 +579,8 @@ async def stream(app: App, member: Member) -> StreamingResponse:
                 except TimeoutError:
                     yield ": still here\n\n"  # Keeps proxies from closing an idle connection.
                 else:
+                    if event.message and not event.message.can_see(member.member_id):
+                        continue
                     yield f"data: {event.model_dump_json()}\n\n"
 
     headers = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}

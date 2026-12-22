@@ -1,0 +1,77 @@
+# The evaluation gates with real models (plan.md §9): RAGAS on the knowledge base, routing, the
+# red team, the trajectories of the critical paths, and DeepEval's bias and toxicity metrics,
+# all judged by the local model.
+#
+# It needs a runner with Ollama and the models from AGENTS.md. Set the repository variable
+# LIVE_EVALS_RUNNER to that runner's label. Without it, or when Ollama cannot be reached, the run
+# says so in its summary and skips the evaluations.
+name: Live evaluations
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"  # Mondays, 03:00 UTC.
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Evaluations with the local models
+    runs-on: ${{ vars.LIVE_EVALS_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      OLLAMA_URL: ${{ vars.OLLAMA_URL || 'http://localhost:11434' }}
+      RAGAS_DO_NOT_TRACK: "true"
+      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+    steps:
+      - name: Look for Ollama
+        id: ollama
+        run: |
+          if curl --silent --fail --max-time 5 "$OLLAMA_URL/api/version" > /dev/null; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Live evaluations skipped"
+              echo "Ollama is not reachable at \`$OLLAMA_URL\` on this runner."
+              echo "Set the repository variable \`LIVE_EVALS_RUNNER\` to a runner with Ollama and the models."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+        working-directory: .
+      - uses: actions/checkout@v5
+        if: steps.ollama.outputs.ready == 'true'
+      - uses: astral-sh/setup-uv@v6
+        if: steps.ollama.outputs.ready == 'true'
+        with:
+          python-version: "3.12"
+      - name: Install
+        if: steps.ollama.outputs.ready == 'true'
+        run: uv sync --frozen
+      - name: Evaluation gates with the local models (L3 and L4)
+        if: steps.ollama.outputs.ready == 'true'
+        run: uv run pytest tests/evals --run-live-evals
+      - name: Score the knowledge base with RAGAS (L2)
+        if: always() && steps.ollama.outputs.ready == 'true'
+        env:
+          # A throwaway database on the runner, with the knowledge base built from docs/team.
+          DATABASE_URL: sqlite+aiosqlite:///live-evals.db
+          RETRO_DATABASE_URL: sqlite+aiosqlite:///live-evals-retro.db
+          MODELS__JUDGE: gemma4:12b
+        run: |
+          uv run python -m scrum_master.rag.manage sync
+          uv run python -m evals.ragas_report
+      - name: Evaluation summary
+        if: always() && steps.ollama.outputs.ready == 'true'
+        run: uv run python -m evals.run --live
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.ollama.outputs.ready == 'true'
+        with:
+          name: live-evaluation-summary
+          path: |
+            backend/evals/reports/agents-*.json
+            backend/evals/reports/ragas-*.csv
+          if-no-files-found: ignore

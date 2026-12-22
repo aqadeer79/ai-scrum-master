@@ -54,6 +54,8 @@ class Reply(Contract):
 
     text: NonEmptyStr
     reply_to: NonEmptyStr | None = None
+    # Only this member sees it.
+    visible_to: NonEmptyStr | None = None
     prompt: Prompt | None = None
     outcomes: tuple[TicketOutcome, ...] = ()
     citations: tuple[Citation, ...] = ()

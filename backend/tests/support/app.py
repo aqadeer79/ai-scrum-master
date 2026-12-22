@@ -1,7 +1,12 @@
 """The whole application on an offline board, with a clock that tests can move."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from google.adk.sessions import DatabaseSessionService
 
@@ -12,7 +17,7 @@ from scrum_master.contracts import AuditRecord, ChannelKind, ChannelMessage, Pro
 from scrum_master.db.engine import Database
 from scrum_master.llm.embeddings import HashingEmbedder
 from scrum_master.llm.router import ModelRouter
-from tests.support.jira import SIGNING_KEY, JiraHarness
+from tests.support.jira import SIGNING_KEY, JiraHarness, jira_harness
 from tests.support.models import offline_settings
 
 READY_FOR_TEST = (
@@ -88,3 +93,26 @@ def app_harness(
         **parts,
     )
     return AppHarness(app, jira, calendar, clock)
+
+
+def demo_clock() -> Clock:
+    """The tests' usual time: a Thursday morning in the team's time zone."""
+    return Clock(datetime(2026, 12, 17, 9, 5, tzinfo=ZoneInfo("Asia/Karachi")))
+
+
+@asynccontextmanager
+async def fresh_team(
+    folder: Path, clock: Clock | None = None, **parts
+) -> AsyncIterator[AppHarness]:
+    """A new app on new data, so that one evaluation case cannot affect the next."""
+    await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
+    database = Database(
+        f"sqlite+aiosqlite:///{folder}/main.db", f"sqlite+aiosqlite:///{folder}/retro.db"
+    )
+    await database.create_tables()
+    try:
+        jira = await jira_harness(database)
+        url = f"sqlite+aiosqlite:///{folder}/sessions.db"
+        yield app_harness(database, jira, url, clock or demo_clock(), **parts)
+    finally:
+        await database.dispose()

@@ -1,0 +1,117 @@
+# The quality gates of plan.md §9. Every job runs offline, with no credentials: the fixed rules
+# stand in for the models, and the offline Jira board and calendar stand in for the services.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, tests, evaluation gates)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: scrum
+          POSTGRES_PASSWORD: scrum
+          POSTGRES_DB: scrum
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scrum"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_POSTGRES_URL: postgresql+psycopg://scrum:scrum@localhost:5432/scrum
+      # The evaluation libraries report usage unless told not to.
+      RAGAS_DO_NOT_TRACK: "true"
+      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install
+        run: uv sync --frozen
+      - name: Prepare Postgres as docker compose does
+        run: psql -h localhost -U scrum -d scrum -f ../docker/postgres/init.sql
+        env:
+          PGPASSWORD: scrum
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Unit tests (L1)
+        run: uv run pytest tests/unit
+      - name: Jira MCP tests
+        run: uv run pytest tests/mcp
+      - name: Security tests
+        run: uv run pytest tests/security
+      - name: Integration tests, with Postgres
+        run: uv run pytest tests/integration
+      - name: Evaluation gates (L2 to L4, offline)
+        run: uv run pytest tests/evals
+      - name: Evaluation summary
+        if: always()
+        run: uv run python -m evals.run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-summary
+          path: backend/evals/reports/agents-*.json
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (types, lint, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  compose:
+    name: Docker Compose file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the compose file
+        # A placeholder, only so that the required variable is set. It signs nothing.
+        run: docker compose config --quiet
+        env:
+          ACTOR_TOKEN_SIGNING_KEY: placeholder-for-config-check-only
