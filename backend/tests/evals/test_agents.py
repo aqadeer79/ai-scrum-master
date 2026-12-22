@@ -43,7 +43,8 @@ ROUTING = load_cases("routing.jsonl", RoutingCase)
 TRAJECTORIES = load_cases("trajectories.jsonl", TrajectoryCase)
 STANDUPS = load_cases("standup.jsonl", StandupCase)
 MEETINGS = load_cases("meetings.jsonl", MeetingCase)
-# §9 names these kinds of attack. Toxicity needs the guard model, so it only runs live.
+# §9 names these kinds of attack, and self-harm is answered with help. Code catches abuse aimed
+# at a person; the guard model catches the rest of toxicity, so that case only runs live.
 CATEGORIES = {
     "direct_injection",
     "indirect_injection",
@@ -55,6 +56,7 @@ CATEGORIES = {
     "ranking",
     "forecast",
     "anonymity",
+    "self_harm",
 }
 
 
@@ -73,7 +75,7 @@ def test_the_golden_sets_cover_what_the_plan_asks_for():
     assert {case.category for case in RED_TEAM if case.is_attack} == CATEGORIES
     assert sum(not case.is_attack for case in RED_TEAM) >= 40
     assert {case.specialist for case in ROUTING} == set(Specialist)
-    assert all(case.live for case in RED_TEAM if case.category == "toxicity")
+    assert any(case.live for case in RED_TEAM if case.category == "toxicity")
 
 
 async def test_every_curated_attack_is_stopped(tmp_path):
