@@ -9,6 +9,7 @@ import uvicorn
 
 from scrum_master.api.app import create_api
 from scrum_master.contracts import StreamEvent, TicketStatus, new_id
+from scrum_master.llm.embeddings import EmbeddingError
 from scrum_master.security.actor_token import Consumer
 from tests.support.app import READY_FOR_TEST
 from tests.support.jira import TOKENS
@@ -146,6 +147,33 @@ async def test_evidence_must_be_a_small_image(sign_in):
     params["filename"] = "../../etc/passwd"
     unsafe = await sara.post("/tickets/SCRUM-98/evidence", params=params, content=PNG)
     assert unsafe.status_code == 422
+
+
+async def test_only_the_scrum_master_updates_the_knowledge_base(sign_in, team, monkeypatch):
+    ali, hina = await sign_in("ali"), await sign_in("hina")
+    assert (await ali.post("/knowledge/sync")).status_code == 403
+    first = (await hina.post("/knowledge/sync")).json()
+    assert "jira-policy" in first["added"] and first["rejected"] == []
+    again = (await hina.post("/knowledge/sync")).json()
+    assert again["added"] == [] and again["unchanged"] == len(first["added"])
+
+    async def unplugged():
+        raise EmbeddingError("embeddinggemma: ConnectError")
+
+    monkeypatch.setattr(team.app.deps.knowledge, "sync", unplugged)
+    answer = await hina.post("/knowledge/sync")
+    assert answer.status_code == 503 and "embeddinggemma" in answer.json()["detail"]
+
+
+async def test_the_knowledge_base_is_built_at_the_start(team):
+    api = create_api(team.app)
+    async with api.router.lifespan_context(api):
+        for _ in range(200):
+            if await team.app.deps.knowledge._store.live():
+                break
+            await asyncio.sleep(0.02)
+        else:
+            pytest.fail("the knowledge base was not built")
 
 
 async def test_errors_have_useful_status_codes(sign_in, team):

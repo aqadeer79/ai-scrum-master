@@ -76,6 +76,7 @@ _WORK_WORDS = re.compile(
     r"|slots?|calendar|progress|done|finish\w*|complet\w*|start\w*|work\w*|fix\w*|implement\w*"
     r"|develop\w*|feature|api|page|database|leave|vacation|holiday|absent|away|sick|off|"
     r"approv\w*|evidence|policy|process|jira|velocity|report|backlog|points|status|update\w*"
+    r"|client|customer|team|target|deadline|priorit\w*|definition|action items?"
     r"|thanks?|thank you|hello|hi|hey|yes|no|ok(?:ay)?|morning|evening)\b"
 )
 

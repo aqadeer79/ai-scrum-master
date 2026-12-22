@@ -58,6 +58,10 @@ services:
       RETRO_DATABASE_URL: postgresql+psycopg://scrum:scrum@postgres:5432/scrum_retro
       JIRA_MCP_URL: http://jira-mcp:8765/mcp
       OLLAMA_URL: http://host.docker.internal:11434
+      KNOWLEDGE_FOLDER: /app/docs/team
+    volumes:
+      # The team's documents, for "Ask the Scrum Master". Edit them on this machine and sync.
+      - ./docs/team:/app/docs/team:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

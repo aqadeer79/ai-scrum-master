@@ -1,5 +1,7 @@
-from scrum_master.contracts import Role, SprintState, TicketStatus
-from scrum_master.synthetic.generator import DOCS_DIR, generate
+from scrum_master.contracts import DocType, Role, SprintState, TicketStatus
+from scrum_master.rag.documents import FolderSource
+from scrum_master.synthetic.documents import DOCS_DIR, team_documents
+from scrum_master.synthetic.generator import generate
 
 
 def test_output_is_repeatable():
@@ -57,7 +59,15 @@ def test_history_supports_the_sprint_report():
 
 
 def test_committed_documents_are_up_to_date():
-    for name, text in generate().documents.items():
-        assert (DOCS_DIR / name).read_text(encoding="utf-8") == text, (
-            "Run: uv run python -m scrum_master.synthetic.generator"
-        )
+    written = {path.name: path.read_text(encoding="utf-8") for path in DOCS_DIR.glob("*.md")}
+    assert written == team_documents(generate()), (
+        "Run: uv run python -m scrum_master.synthetic.generator"
+    )
+
+
+async def test_every_document_can_be_indexed():
+    loaded = await FolderSource(DOCS_DIR).load()
+    assert loaded.rejected == []
+    assert {document.doc_type for document in loaded.documents} == set(DocType)
+    restricted = [d.document_id for d in loaded.documents if d.audience == (Role.PDM,)]
+    assert restricted == ["release-priorities"]

@@ -114,8 +114,14 @@ export interface ChannelMessage {
   session_id: string | null;
   prompt: Prompt | null;
   outcomes: Array<TicketOutcome>;
+  citations: Array<Citation>;
   audit_ids: Array<string>;
   sent_at: string;
+}
+
+export interface Citation {
+  source_id: string;
+  title: string;
 }
 
 export interface CommitmentMetrics {
@@ -171,6 +177,17 @@ export interface JiraWriteResult {
   policy: PolicyResult | null;
   error: string | null;
   can_retry: boolean;
+}
+
+export interface KnowledgeSyncReport {
+  collection: string;
+  embedding_model: string;
+  added: Array<string>;
+  updated: Array<string>;
+  removed: Array<string>;
+  unchanged: number;
+  rejected: Array<RejectedSource>;
+  unavailable: Array<string>;
 }
 
 export interface MeetingRequest {
@@ -284,6 +301,11 @@ export type QaResult = "passed" | "failed";
 
 export type Rating = "up" | "down";
 
+export interface RejectedSource {
+  name: string;
+  reason: string;
+}
+
 export interface RetroActionItem {
   summary: string;
   owner_id: string | null;
@@ -367,6 +389,7 @@ export interface Standup {
   opened_at: string;
   closes_at: string;
   closed_at: string | null;
+  sprint_name: string;
   tickets: Array<Ticket>;
   attendees: Array<Attendee>;
   summary: string;
@@ -472,6 +495,7 @@ export interface TicketUpdate {
   intended_status: TicketStatus | null;
   evidence: TicketEvidence;
   blocker: Blocker | null;
+  blocker_resolution: string | null;
   notes: string;
   submitted_at: string;
 }

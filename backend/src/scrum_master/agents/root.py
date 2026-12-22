@@ -11,6 +11,7 @@ from google.adk.agents.context import Context
 from google.adk.events import Event
 
 from scrum_master.agents.deps import AgentDeps
+from scrum_master.agents.knowledge.workflow import build_knowledge_workflow
 from scrum_master.agents.meeting.workflow import build_meeting_workflow
 from scrum_master.agents.nodes import node
 from scrum_master.agents.routing import (
@@ -32,17 +33,16 @@ STANDUP_CHANNEL = frozenset({Specialist.STANDUP, Specialist.MEETING})
 
 # Later units replace these with real specialists.
 _NOT_YET = {
-    Specialist.KNOWLEDGE: "I cannot answer questions about the team's process yet. The team's "
-    "knowledge base is not connected.",
     Specialist.RETROSPECTIVE: "I cannot run retrospectives yet. Please do not post feedback here, "
     "because it would not be anonymous.",
     Specialist.SPRINT_REPORT: "I cannot write sprint reports yet.",
 }
 _THANKS = re.compile(r"\b(?:thanks?|thx|cheers)\b", re.IGNORECASE)
 _HELP = (
-    "Hello! I can record your ticket updates during the stand-up, flag and clear blockers, and "
-    "arrange meetings. For example: “SCRUM-97 is ready for test. MR: <link>, build 1.4.2, testing "
-    "notes: …” or “Schedule a 30 minute meeting with Sara tomorrow about the release”."
+    "Hello! I can record your ticket updates during the stand-up, flag and clear blockers, arrange "
+    "meetings, and answer questions about how the team works. For example: “SCRUM-97 is ready for "
+    "test. MR: <link>, build 1.4.2, testing notes: …”, “Schedule a 30 minute meeting with Sara "
+    "tomorrow about the release”, or “What do I need before Ready for Test?”."
 )
 
 
@@ -62,7 +62,8 @@ def build_root_agent(deps: AgentDeps) -> Workflow:
         earlier = [message for message in recent if message.message_id != turn.message_id]
         answer = await ctx.run_node(router, node_input=routing_input(turn.text, earlier, members))
         specialist = RouteDecision.model_validate(answer).specialist
-        if specialist in STANDUP_CHANNEL and turn.channel is ChannelKind.STANDUP:
+        here = turn.channel is ChannelKind.STANDUP
+        if specialist is Specialist.KNOWLEDGE or (specialist in STANDUP_CHANNEL and here):
             yield Event(output=turn, route=specialist.value)
             return
         if specialist in STANDUP_CHANNEL:
@@ -92,6 +93,7 @@ def build_root_agent(deps: AgentDeps) -> Workflow:
                 {
                     Specialist.STANDUP.value: build_update_workflow(deps),
                     Specialist.MEETING.value: build_meeting_workflow(deps),
+                    Specialist.KNOWLEDGE.value: build_knowledge_workflow(deps),
                 },
             ),
         ],

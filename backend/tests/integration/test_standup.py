@@ -192,13 +192,38 @@ async def test_a_blocker_needs_all_four_details(team, standup):
     assert not (await team.jira.ticket("SCRUM-101")).is_flagged
 
 
-async def test_similar_blockers_are_mentioned_when_a_source_exists(restart):
-    async def similar(_blocker):
-        return ["Something like this happened before: SCRUM-42."]
+async def test_ae11_a_similar_past_blocker_is_recalled_with_its_solution(team, standup):
+    (reply, *_) = await team.say(
+        "ali",
+        "SCRUM-101 is blocked by the integration env Redis timeouts. Impact: checkout tests fail. "
+        "Dependency: the Redis cluster. Owner: Omar",
+    )
+    assert "SCRUM-101 is flagged as blocked" in reply.text
+    assert "SCRUM-42 in Sprint 11" in reply.text
+    assert "Raised the Redis connection pool from 10 to 50" in reply.text
+    assert [item.source_id for item in reply.citations] == ["blocker-scrum-42#1"]
+    assert f"[{reply.citations[0].source_id}]" in reply.text
 
-    team = restart(similar_blockers=similar)
-    await team.app.channels.open_standup("phoenix", "hina")
-    assert "SCRUM-42" in (await team.say("ali", BLOCKED))[0].text
+
+async def test_a_new_kind_of_blocker_recalls_nothing(team, standup):
+    (reply, *_) = await team.say(
+        "ali",
+        "SCRUM-101 is blocked by unclear designs. Impact: work stopped. Dependency: the designer. "
+        "Owner: Omar",
+    )
+    assert "flagged as blocked" in reply.text and "This looks like" not in reply.text
+    assert reply.citations == ()
+
+
+@pytest.mark.expects_errors
+async def test_a_broken_knowledge_base_does_not_spoil_a_blocker(team, standup, monkeypatch):
+    async def broken(*_):
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(team.app.deps.knowledge, "similar_blockers", broken)
+    (reply, *_) = await team.say("ali", BLOCKED)
+    assert "SCRUM-101 is flagged as blocked" in reply.text
+    assert (await team.jira.ticket("SCRUM-101")).is_flagged
 
 
 @pytest.mark.parametrize(("choice", "cleared"), [("yes", True), ("no", False)])
@@ -291,7 +316,7 @@ async def test_the_run_uses_only_the_standup_tools(team, standup):
     await team.say("ali", BLOCKED)
     await team.say("ali", f"SCRUM-101 {READY_FOR_TEST}")
     used = team.tools_used()
-    assert set(used) <= CONSUMER_TOOLS[Consumer.STANDUP]
+    assert set(used) <= CONSUMER_TOOLS[Consumer.STANDUP] | {"search_kb"}
     assert used[:2] == ["get_active_sprint", "get_sprint_issues"]
     assert "flag_blocker" in used and "request_transition" in used
 

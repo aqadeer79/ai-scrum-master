@@ -1,52 +1,27 @@
 """Reuse an earlier answer to a question that means the same (§3.4).
 
 Entries are separate for each role and knowledge-base version, so nobody sees an answer built
-from documents they may not read, and new documents make old answers unreachable.
+from documents they may not read, and new documents make old answers unreachable. They are also
+separate for questions that differ in a number, a ticket, or a word such as "not".
 """
 
-import math
 import re
 from datetime import timedelta
-from hashlib import sha256
-from typing import Any, Protocol
+from typing import Any
 
-import httpx
 from sqlalchemy import delete, select
 
 from scrum_master.config.settings import Settings
 from scrum_master.contracts import ModelTask, Role, new_id, utc_now
 from scrum_master.db.engine import SessionFactory
 from scrum_master.db.models import CachedAnswerRow
+from scrum_master.llm.embeddings import Embedder, Purpose, cosine
 
-
-class Embedder(Protocol):
-    model: str
-
-    async def embed(self, text: str) -> list[float]: ...
-
-
-class OllamaEmbedder:
-    def __init__(self, url: str, model: str) -> None:
-        self.model = model
-        self._url = url
-
-    async def embed(self, text: str) -> list[float]:
-        async with httpx.AsyncClient(base_url=self._url, timeout=30) as client:
-            response = await client.post("/api/embed", json={"model": self.model, "input": text})
-            response.raise_for_status()
-            return response.json()["embeddings"][0]
-
-
-class HashingEmbedder:
-    """Offline stand-in that compares words, not meaning."""
-
-    model = "offline-hashing"
-
-    async def embed(self, text: str) -> list[float]:
-        vector = [0.0] * 256
-        for word in re.findall(r"\w+", text.casefold()):
-            vector[int.from_bytes(sha256(word.encode()).digest()[:4]) % len(vector)] += 1
-        return vector
+# Words that change the meaning of a question but barely change its vector. With EmbeddingGemma,
+# long questions that differ only in the ticket key score 0.98, and "before" and "after" 0.97.
+_SPECIFICS = re.compile(
+    r"\b(?:[a-z][a-z0-9]*-\d+|\d[\d.-]*|not|no|never|without|except|cannot|\w+n't|before|after)\b"
+)
 
 
 class SemanticCache:
@@ -59,8 +34,8 @@ class SemanticCache:
     async def get(
         self, task: ModelTask, role: Role, kb_version: str, question: str
     ) -> dict[str, Any] | None:
-        scope = self._scope(task, role, kb_version)
-        vector = await self._embedder.embed(question)
+        scope = self._scope(task, role, kb_version, question)
+        (vector,) = await self._embedder.embed([question], Purpose.SIMILARITY)
         fresh = (
             select(CachedAnswerRow)
             .where(CachedAnswerRow.scope == scope)
@@ -72,17 +47,17 @@ class SemanticCache:
                 row = await session.scalar(fresh.order_by(distance).limit(1))
             else:
                 rows = list(await session.scalars(fresh))
-                row = max(rows, key=lambda item: _cosine(item.embedding, vector), default=None)
+                row = max(rows, key=lambda item: cosine(item.embedding, vector), default=None)
         if row is None:
             return None
-        similar = _cosine(row.embedding, vector) >= self._settings.semantic_cache.min_similarity
+        similar = cosine(row.embedding, vector) >= self._settings.semantic_cache.min_similarity
         return row.answer if similar else None
 
     async def put(
         self, task: ModelTask, role: Role, kb_version: str, question: str, answer: dict[str, Any]
     ) -> None:
-        scope = self._scope(task, role, kb_version)
-        vector = await self._embedder.embed(question)
+        scope = self._scope(task, role, kb_version, question)
+        (vector,) = await self._embedder.embed([question], Purpose.SIMILARITY)
         async with self._sessions.begin() as session:
             await session.execute(
                 delete(CachedAnswerRow).where(
@@ -99,15 +74,9 @@ class SemanticCache:
                 )
             )
 
-    def _scope(self, task: ModelTask, role: Role, kb_version: str) -> str:
+    def _scope(self, task: ModelTask, role: Role, kb_version: str, question: str) -> str:
         route = self._settings.route(task)
         if route.private or not route.cacheable:
             raise ValueError(f"{task} answers must not be cached")
-        return f"{task}|{role}|{kb_version}|{self._embedder.model}"
-
-
-def _cosine(a, b) -> float:
-    if len(a) != len(b):
-        return 0.0
-    lengths = math.hypot(*a) * math.hypot(*b)
-    return sum(x * y for x, y in zip(a, b, strict=True)) / lengths if lengths else 0.0
+        specifics = ",".join(sorted(set(_SPECIFICS.findall(question.casefold()))))
+        return f"{task}|{role}|{kb_version}|{self._embedder.model}|{specifics}"

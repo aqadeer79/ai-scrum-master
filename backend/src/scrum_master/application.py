@@ -1,5 +1,6 @@
 """Connects the parts of the application. The API uses this, and so do the tests."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from google.adk.sessions import BaseSessionService, DatabaseSessionService
@@ -8,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from scrum_master.agents.deps import AgentDeps
 from scrum_master.agents.offline import OFFLINE_HANDLERS
 from scrum_master.agents.runtime import AgentRuntime
+from scrum_master.agents.toolsets import jira_toolset
 from scrum_master.audit.service import AuditService
 from scrum_master.calendar import CalendarClient, create_calendar
 from scrum_master.channels.actions import TicketActions
@@ -27,10 +29,17 @@ from scrum_master.db.repositories import (
     UploadRepository,
 )
 from scrum_master.jira_mcp.client import JiraTools
+from scrum_master.llm.cache import SemanticCache
+from scrum_master.llm.embeddings import Embedder, create_embedders
 from scrum_master.llm.router import ModelRouter
 from scrum_master.observability.activity import ActivityHub
 from scrum_master.policies import load_transition_policy
 from scrum_master.policies.engine import PolicyEngine
+from scrum_master.rag.documents import FolderSource
+from scrum_master.rag.expansion import create_expander
+from scrum_master.rag.knowledge_base import KnowledgeBase
+from scrum_master.rag.standups import StandupSource
+from scrum_master.rag.store import KnowledgeStore
 from scrum_master.security.actor_token import ActorTokens, Consumer
 
 
@@ -51,6 +60,7 @@ def create_application(
     *,
     jira_server: str | MCPServer | None = None,
     router: ModelRouter | None = None,
+    embedders: Sequence[Embedder] | None = None,
     calendar: CalendarClient | None = None,
     sessions: BaseSessionService | None = None,
     **replaced,
@@ -67,18 +77,31 @@ def create_application(
         activity.model_call(call)
         await model_calls.add(call)
 
+    server = jira_server or settings.jira_mcp_url
+
     def jira(consumer: Consumer) -> JiraTools:
-        server = jira_server or settings.jira_mcp_url
         return JiraTools(server, tokens, consumer, observe=activity.tool_call)
 
     members = MemberRepository(database.sessions)
     audit_log = AuditRepository(database.sessions)
     audit = AuditService(audit_log)
     confirmations = ConfirmationRepository(database.sessions)
+    router = router or ModelRouter.from_settings(settings, OFFLINE_HANDLERS, record)
+    embedders = embedders or create_embedders(settings)
     parts = {
         "settings": settings,
-        "router": router or ModelRouter.from_settings(settings, OFFLINE_HANDLERS, record),
+        "router": router,
         "jira": jira(Consumer.STANDUP),
+        "knowledge_jira": jira(Consumer.KNOWLEDGE),
+        "knowledge": create_knowledge_base(
+            settings, database, embedders, router=router, observe=activity.tool_call
+        ),
+        "answers": SemanticCache(database.sessions, embedders[0], settings),
+        # ADK reaches the Jira server only over HTTP, so tests with their own server go without.
+        "knowledge_toolsets": (
+            [jira_toolset(server, tokens, Consumer.KNOWLEDGE)] if isinstance(server, str) else []
+        ),
+        "on_verdict": activity.guardrail,
         "policy": PolicyEngine(load_transition_policy(), members.get),
         "calendar": calendar or create_calendar(settings),
         "audit": audit,
@@ -108,4 +131,31 @@ def create_application(
         actions=actions,
         activity=activity,
         audit_log=audit_log,
+    )
+
+
+def create_knowledge_base(
+    settings: Settings,
+    database: Database,
+    embedders: Sequence[Embedder],
+    *,
+    router: ModelRouter | None = None,
+    **options,
+) -> KnowledgeBase:
+    """The knowledge base with all of its sources. Without a router, questions are only searched
+    as they were asked."""
+    sources = [
+        FolderSource(settings.knowledge_folder),
+        StandupSource(
+            StandupRepository(database.sessions),
+            MemberRepository(database.sessions),
+            settings.teams,
+        ),
+    ]
+    return KnowledgeBase(
+        KnowledgeStore(database.sessions),
+        sources,
+        embedders,
+        expand=create_expander(router) if router else None,
+        **options,
     )

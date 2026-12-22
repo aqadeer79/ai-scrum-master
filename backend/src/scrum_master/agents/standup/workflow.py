@@ -3,6 +3,7 @@
 Agents only read the message. Every change goes through the Jira server, which checks policy.
 """
 
+import logging
 from datetime import timedelta
 
 from google.adk import Workflow
@@ -22,6 +23,7 @@ from scrum_master.contracts import (
     AuditOutcome,
     Blocker,
     ChannelKind,
+    Citation,
     Confirmation,
     ConfirmationKind,
     EvidenceItem,
@@ -39,6 +41,9 @@ from scrum_master.contracts import (
 )
 from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.policies.engine import VerifiedFacts, merge_evidence
+from scrum_master.rag.knowledge_base import SimilarBlocker
+
+logger = logging.getLogger(__name__)
 
 # Evidence that someone can supply by answering a question. The rest comes from Jira.
 ASKABLE = {
@@ -61,6 +66,7 @@ class StandupWork(BaseModel):
     drafts: Drafts = Field(default_factory=Drafts)
     outcomes: list[TicketOutcome] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+    citations: list[Citation] = Field(default_factory=list)
     follow_ups: list[Reply] = Field(default_factory=list)
 
 
@@ -78,6 +84,7 @@ def build_open_node(deps: AgentDeps):
             team_id=turn.team_id,
             opened_at=now,
             closes_at=now + timedelta(minutes=team.standup_window_minutes),
+            sprint_name=sprint.name,
             tickets=tuple(tickets),
         )
         await deps.standups.save(standup)
@@ -192,7 +199,9 @@ def build_update_workflow(deps: AgentDeps) -> Workflow:
             )
             await deps.standups.save_outcome(work.outcomes[position])
             if result.outcome is AuditOutcome.SUCCEEDED:
-                work.notes += await deps.similar_blockers(blocker)
+                similar = await _similar(deps, blocker, members[turn.actor_id].role)
+                work.notes += [wording.similar_blocker(item) for item in similar]
+                work.citations += [item.citation for item in similar]
                 work.follow_ups += _tell_owner(blocker, key, turn, members)
         yield Event(output=work)
 
@@ -238,6 +247,7 @@ def build_update_workflow(deps: AgentDeps) -> Workflow:
                 text=text or "I could not match that to a ticket, so I changed nothing.",
                 reply_to=turn.actor_id,
                 outcomes=tuple(work.outcomes),
+                citations=tuple(dict.fromkeys(work.citations)),
             )
         )
         members = await deps.team_members(turn.team_id)
@@ -369,6 +379,15 @@ async def apply_update(deps: AgentDeps, draft: TicketDraft, standup: Standup) ->
     return TicketOutcome(update=update, results=tuple(results), problem=problem)
 
 
+async def _similar(deps: AgentDeps, blocker: Blocker, role: Role) -> list[SimilarBlocker]:
+    """Advice only, so a problem here must not spoil the update (R26)."""
+    try:
+        return await deps.knowledge.similar_blockers(blocker, role)
+    except Exception:
+        logger.exception("Could not look for similar blockers")
+        return []
+
+
 async def clear_blocker(
     deps: AgentDeps, draft: TicketDraft, outcome: TicketOutcome
 ) -> TicketOutcome:
@@ -391,7 +410,9 @@ async def clear_blocker(
         )
     except JiraToolError as error:
         return outcome.model_copy(update={"problem": str(error)})
-    return outcome.model_copy(update={"results": (*outcome.results, result)})
+    if result.outcome is AuditOutcome.SUCCEEDED:
+        update = update.model_copy(update={"blocker_resolution": draft.resolution})
+    return outcome.model_copy(update={"update": update, "results": (*outcome.results, result)})
 
 
 async def attendance(deps: AgentDeps, standup: Standup) -> tuple[Attendee, ...]:

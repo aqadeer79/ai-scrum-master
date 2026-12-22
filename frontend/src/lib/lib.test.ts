@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { AuditRecord, ChannelMessage, TeamMember } from "@/contracts";
 import { countdown, groupByAction, show } from "./format";
-import { auditIds, draftMessage, mergeMessages, reloadMessages } from "./messages";
+import {
+  auditIds,
+  blocks,
+  boldParts,
+  citedText,
+  draftMessage,
+  mergeMessages,
+  reloadMessages,
+} from "./messages";
 import { parseEvents } from "./stream";
 
 const ali = { member_id: "ali", team_id: "phoenix" } as TeamMember;
@@ -31,6 +39,54 @@ describe("messages", () => {
     const results = [{ action_id: "1" }, { action_id: null }, { action_id: "2" }];
     const reply = { ...message("a"), audit_ids: ["2"], outcomes: [{ results }] };
     expect(auditIds(reply as unknown as ChannelMessage)).toEqual(["2", "1"]);
+  });
+});
+
+describe("citations", () => {
+  const citations = [
+    { source_id: "jira-policy#8", title: "Jira transition policy | Transitions" },
+    { source_id: "SCRUM-97", title: "SCRUM-97: Show order history" },
+  ];
+
+  it("numbers each source in the order it is listed", () => {
+    const parts = citedText("Add the link [jira-policy#8]. It is done [SCRUM-97][jira-policy#8].", citations);
+    expect(parts).toEqual([
+      { text: "Add the link" },
+      { source: 1 },
+      { text: ". It is done" },
+      { source: 2 },
+      { source: 1 },
+      { text: "." },
+    ]);
+  });
+
+  it("leaves other brackets and plain answers alone", () => {
+    expect(citedText("A [draft] note [x#1]", citations)).toEqual([{ text: "A [draft] note [x#1]" }]);
+    expect(citedText("No sources [jira-policy#8]", [])).toEqual([{ text: "No sources [jira-policy#8]" }]);
+  });
+});
+
+describe("formatted answers", () => {
+  it("turns bullets and numbered lines into lists", () => {
+    const text = "These moved:\n\n*   SCRUM-95 [a#1]\n- SCRUM-101\n\n1. First\n2) Second\nDone.";
+    expect(blocks(text)).toEqual([
+      { kind: "text", text: "These moved:" },
+      { kind: "list", items: ["SCRUM-95 [a#1]", "SCRUM-101"] },
+      { kind: "list", items: ["First", "Second"] },
+      { kind: "text", text: "Done." },
+    ]);
+  });
+
+  it("keeps plain text and line breaks", () => {
+    expect(blocks("One\nTwo\n\nThree")).toEqual([
+      { kind: "text", text: "One\nTwo" },
+      { kind: "text", text: "Three" },
+    ]);
+  });
+
+  it("finds bold words", () => {
+    expect(boldParts("Needs a **build version** now")).toEqual(["Needs a ", "build version", " now"]);
+    expect(boldParts("5 * 3 = 15")).toEqual(["5 * 3 = 15"]);
   });
 });
 

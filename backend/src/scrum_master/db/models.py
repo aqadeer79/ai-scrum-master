@@ -136,6 +136,50 @@ class CachedAnswerRow(Base):
     answer: Mapped[dict[str, Any]]
 
 
+class KbCollectionRow(Base):
+    """One complete copy of the knowledge base. Only the one behind the alias is searched."""
+
+    __tablename__ = "kb_collections"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    embedding_model: Mapped[str]
+    content_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+    # The latest quality check, and the content that it checked.
+    gate: Mapped[dict[str, Any] | None]
+
+
+class KbAliasRow(Base):
+    __tablename__ = "kb_aliases"
+
+    alias: Mapped[str] = mapped_column(String(32), primary_key=True)
+    collection: Mapped[str] = mapped_column(String(32))
+
+
+class KbDocumentRow(Base):
+    __tablename__ = "kb_documents"
+
+    collection: Mapped[str] = mapped_column(String(32), primary_key=True)
+    document_id: Mapped[str] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(32))
+    source_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+
+
+class KbChunkRow(Base):
+    __tablename__ = "kb_chunks"
+    __table_args__ = (Index("ix_kb_chunks_document", "collection", "document_id"),)
+
+    collection: Mapped[str] = mapped_column(String(32), primary_key=True)
+    chunk_id: Mapped[str] = mapped_column(primary_key=True)
+    document_id: Mapped[str]
+    position: Mapped[int]
+    doc_type: Mapped[str] = mapped_column(String(32))
+    audience: Mapped[str]  # Like "|dev|qa|".
+    embedding: Mapped[list[float]] = mapped_column(Vector().with_variant(JSON(), "sqlite"))
+    document: Mapped[dict[str, Any]]
+
+
 class ChannelMessageRow(Base):
     """Never holds retrospective feedback."""
 
