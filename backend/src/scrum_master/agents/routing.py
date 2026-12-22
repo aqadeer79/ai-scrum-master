@@ -3,6 +3,7 @@
 from enum import StrEnum
 
 from google.adk.agents import LlmAgent
+from google.adk.models import LlmRequest
 from pydantic import BaseModel
 
 from scrum_master.contracts import ChannelMessage, ModelTask, SenderKind, TeamMember
@@ -43,6 +44,11 @@ def routing_input(text: str, recent: list[ChannelMessage], members: dict[str, Te
     return _render(text, trim_history(recent, members))[1]
 
 
+def routing_request(text: str, recent: str = "(none)") -> LlmRequest:
+    """The request that the router agent sends for a message, for evaluations."""
+    return to_request(load_prompt("routing", 4).render(message=text, recent_messages=recent))
+
+
 def trim_history(messages: list[ChannelMessage], members: dict[str, TeamMember]) -> str:
     """The last few messages, shortened, so that the prompt does not grow with the channel."""
     lines = []
@@ -60,6 +66,5 @@ def trim_history(messages: list[ChannelMessage], members: dict[str, TeamMember])
 
 
 def _render(message: str, recent: str) -> tuple[str, str]:
-    prompt = load_prompt("routing", 3).render(message=message, recent_messages=recent)
-    request = to_request(prompt)
+    request = routing_request(message, recent)
     return request.config.system_instruction, request.contents[0].parts[0].text
