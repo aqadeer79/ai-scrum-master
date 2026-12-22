@@ -242,6 +242,17 @@ class OperatorAlertRow(Base):
     document: Mapped[dict[str, Any]]
 
 
+class EvidenceCaptionRow(Base):
+    """Advisory captions of screenshot evidence, one per attachment (U11)."""
+
+    __tablename__ = "evidence_captions"
+
+    attachment_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    issue_key: Mapped[str] = mapped_column(String(32), index=True)
+    created_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
 class TeamSettingsRow(Base):
     """Changes that the Scrum Master made to a team's schedule."""
 

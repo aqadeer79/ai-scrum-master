@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -18,6 +19,7 @@ from scrum_master.contracts import (
     ChannelMessage,
     Confirmation,
     ConfirmationKind,
+    EvidenceCaption,
     JiraWriteResult,
     MeetingRequest,
     ModelCallRecord,
@@ -43,6 +45,7 @@ from scrum_master.db.models import (
     AuditRow,
     ChannelMessageRow,
     ConfirmationRow,
+    EvidenceCaptionRow,
     JiraWriteRow,
     MeetingRequestRow,
     ModelCallRow,
@@ -681,6 +684,48 @@ class OperatorAlertRepository:
                 .values(cleared_at=cleared.cleared_at, document=cleared.model_dump(mode="json"))
             )
         return cleared
+
+
+class EvidenceCaptionRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, caption: EvidenceCaption) -> None:
+        """Keep the newest caption of each attachment."""
+        async with self._sessions.begin() as session:
+            await session.merge(
+                EvidenceCaptionRow(
+                    attachment_id=caption.attachment_id,
+                    issue_key=caption.issue_key,
+                    created_at=caption.created_at,
+                    document=caption.model_dump(mode="json"),
+                )
+            )
+
+    async def for_issue(self, issue_key: str) -> list[EvidenceCaption]:
+        """Oldest first, as the screenshots were attached."""
+        query = (
+            select(EvidenceCaptionRow)
+            .where(EvidenceCaptionRow.issue_key == issue_key)
+            .order_by(EvidenceCaptionRow.created_at)
+        )
+        async with self._sessions() as session:
+            return [
+                EvidenceCaption.model_validate(row.document) for row in await session.scalars(query)
+            ]
+
+    async def for_attachments(self, attachment_ids: Sequence[str]) -> list[EvidenceCaption]:
+        if not attachment_ids:
+            return []
+        query = (
+            select(EvidenceCaptionRow)
+            .where(EvidenceCaptionRow.attachment_id.in_(attachment_ids))
+            .order_by(EvidenceCaptionRow.created_at)
+        )
+        async with self._sessions() as session:
+            return [
+                EvidenceCaption.model_validate(row.document) for row in await session.scalars(query)
+            ]
 
 
 class TeamSettingsRepository:

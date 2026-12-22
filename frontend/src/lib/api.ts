@@ -5,6 +5,7 @@ import type {
   ChannelKind,
   ChannelMessage,
   ConfirmActionRequest,
+  EvidenceCaption,
   FeedbackReceipt,
   FeedbackSubmission,
   JiraWriteResult,
@@ -145,6 +146,8 @@ export function createApi(token: string) {
         body: file,
       });
     },
+
+    captions: (issueKey: string) => get<EvidenceCaption[]>(`/tickets/${at(issueKey)}/captions`),
 
     audit: (filter: { target?: string; action_id?: string } = {}) =>
       get<AuditRecord[]>(`/audit?${new URLSearchParams(filter)}`),

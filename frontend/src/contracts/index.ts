@@ -98,6 +98,8 @@ export interface BoardView {
   tickets: Array<Ticket>;
 }
 
+export type CaptionStatus = "written" | "withheld" | "unavailable";
+
 export type ChangeField = "status" | "sprint" | "story_points" | "assignee" | "flagged";
 
 export type ChannelKind = "standup" | "retrospective" | "sprint_intelligence";
@@ -166,6 +168,20 @@ export interface DefectMetrics {
   reopened: Array<string>;
   open: Array<string>;
   blocking: Record<string, Array<string>>;
+}
+
+export interface EvidenceCaption {
+  caption_id: string;
+  issue_key: string;
+  attachment_id: string;
+  filename: string;
+  requested_by: string;
+  status: CaptionStatus;
+  caption: ScreenshotCaption | null;
+  model: string | null;
+  note: string;
+  advisory: boolean;
+  created_at: string;
 }
 
 export type EvidenceItem = "assignee" | "work_start_note" | "merge_request_url" | "build_version" | "testing_notes" | "qa_owner" | "test_environment" | "qa_passed" | "evidence_attached" | "no_open_blocking_defect" | "pdm_approval" | "deployed_version" | "release_confirmation";
@@ -457,6 +473,13 @@ export interface ScopeChange {
   issue_key: string;
   changed_at: string;
   story_points: number | null;
+}
+
+export interface ScreenshotCaption {
+  summary: string;
+  detected_pass_count: number | null;
+  detected_fail_count: number | null;
+  confidence: number;
 }
 
 export type SenderKind = "member" | "assistant" | "system";

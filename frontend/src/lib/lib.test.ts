@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   AuditRecord,
   ChannelMessage,
+  EvidenceCaption,
   ScheduledRun,
   SprintMetrics,
   SprintReport,
@@ -18,6 +19,7 @@ import {
   reloadMessages,
 } from "./messages";
 import { howWritten, points, reportHeadline } from "./report";
+import { captionText, confidence, counts } from "./evidence";
 import { dateAfter, feedbackState } from "./retro";
 import { describeRun, fromInput, toInput, toggleDay } from "./schedule";
 import { parseEvents } from "./stream";
@@ -212,5 +214,32 @@ describe("schedule", () => {
     expect(describeRun(run as ScheduledRun)).toBe("Skipped by hand: A stand-up was already open.");
     const quiet = { ...run, status: "succeeded", scheduled: true, detail: "" } as ScheduledRun;
     expect(describeRun(quiet)).toBe("Succeeded.");
+  });
+});
+
+describe("screenshot captions", () => {
+  const written = {
+    status: "written",
+    note: "",
+    caption: {
+      summary: "A test run.",
+      detected_pass_count: 42,
+      detected_fail_count: 0,
+      confidence: 0.86,
+    },
+  } as EvidenceCaption;
+
+  it("shows the counts the model found, and its confidence", () => {
+    expect(counts(written)).toBe("42 passed, 0 failed");
+    expect(confidence(written)).toBe("Confidence 86%");
+    const noTotals = { ...written.caption!, detected_pass_count: null, detected_fail_count: null };
+    expect(counts({ ...written, caption: noTotals })).toBe("");
+  });
+
+  it("says why there is no caption", () => {
+    const withheld = { status: "withheld", note: "Withheld.", caption: null } as EvidenceCaption;
+    expect(captionText(withheld)).toBe("Withheld.");
+    expect(counts(withheld)).toBe("");
+    expect(confidence(withheld)).toBe("");
   });
 });
