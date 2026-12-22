@@ -36,7 +36,7 @@ from scrum_master.contracts import (
     new_id,
 )
 from scrum_master.guardrails.escalation import Escalation
-from scrum_master.guardrails.input_rails import InputRails
+from scrum_master.guardrails.input_rails import REFUSALS, InputRails
 from scrum_master.guardrails.output_rails import check_answer
 from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.llm.budget import CircuitBreakerError, Run, find_cause, start_run
@@ -47,6 +47,10 @@ from scrum_master.observability.activity import ActivityHub
 logger = logging.getLogger(__name__)
 
 SYSTEM = "system"
+BLOCKED_REPLY = (
+    "I did not act on that message, and no ticket was changed. I can help with ticket updates, "
+    "blockers, meetings, and questions about the team's work."
+)
 APPROVE, NO = "approve", "no"
 CANCELLED = "cancelled"
 _KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
@@ -254,9 +258,9 @@ class ChannelService:
                 entry = await self._escalation(member.team_id, run).blocked(
                     verdict, message_id, member.member_id
                 )
+                refused = verdict.rail == "scope" and REFUSALS.get(verdict.categories[0])
                 reply = Reply(
-                    text="I did not act on that message, and no ticket was changed. I can help "
-                    "with ticket updates, blockers, meetings, and questions about the team's work.",
+                    text=refused or BLOCKED_REPLY,
                     reply_to=member.member_id,
                     audit_ids=(entry.action_id,),
                 )
