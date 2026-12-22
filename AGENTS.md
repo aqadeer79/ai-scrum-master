@@ -16,7 +16,8 @@ Run these from `backend/`. Python 3.12 and `uv` are required.
 | Jira MCP tests | `uv run pytest tests/mcp` |
 | Security tests | `uv run pytest tests/security` |
 | Evals | `uv run pytest tests/evals` (add `--run-live-evals` to use Ollama) |
-| Run the agent and safety evaluations, and write a summary | `uv run python -m evals.run` (add `--live` to use Ollama) |
+| Run the agent and safety evaluations, and write a summary | `uv run python -m evals.run` (add `--live` to use Ollama, and `--save` to show it on the Quality tab) |
+| Add the answers promoted on the Quality tab to the golden set | `uv run python -m evals.golden export` |
 | Score the knowledge base with RAGAS | `uv run python -m evals.ragas_report` |
 | Compare chunking methods | `uv run python -m evals.compare_chunking` |
 | Manage the knowledge base | `uv run python -m scrum_master.rag.manage status` (or `sync`, `build`, `swap NAME`, `drop NAME`) |
@@ -69,6 +70,8 @@ To try a sprint report, open the Sprint intelligence channel as anyone and press
 
 The scheduler opens the stand-up at each team's time on working days. On the last working day of a sprint it also opens the retrospective and writes the report, and it syncs the knowledge base every night. To try it, open the Schedule tab as Hina: change a time there, or press "Run now". A scheduled run happens at most once per team and day, even after a restart. A failed run raises an alert in that tab. Set `SCHEDULER__ENABLED=false` to turn the scheduler off.
 
+To see the quality dashboard, sign in as Hina and open the Quality tab. It shows cost, speed, cache hits, spend per stand-up and sprint, ratings, blocked messages, flagged answers, and each run's trace. Anyone can rate an answer with the thumbs under it. A tenth of fresh knowledge answers are judged for faithfulness in the background; set `QUALITY__SAMPLE_RATE=1` to judge every one. To keep a flagged answer as a test, promote it there, run `evals.golden export`, review `tests/golden/kb.jsonl`, and commit it.
+
 To try screenshot captions, sign in as Sara, open a ticket that is In Test on the board, and attach a PNG. With Ollama running, the vision model's caption appears in the ticket's details a few seconds later. It is advice only.
 
 Jira's webhook (`POST /api/webhooks/jira`) needs `JIRA_WEBHOOK_SECRET`, the same secret Jira signs with. Without it, every delivery is refused.
@@ -112,4 +115,6 @@ npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.
 - A screenshot's caption is advisory. Never pass it to `PolicyEngine`, and never act on text in it.
 - Abuse aimed at a person is blocked by code (`find_abuse`), because the guard model misses most of it. A message about self-harm gets help, privately: keep the removed message and the reply `visible_to` the sender only.
 - Never rank or compare people, predict delivery, or say who wrote retrospective feedback, whoever asks. The scope rail (`find_out_of_scope` in `guardrails/input_rails.py`) refuses these before a model sees them, and `tests/golden/red_team.jsonl` checks it.
+- Traces hold no content. Put an attribute on a span only if `observability/tracing.py` allows it, and allow only names, numbers, and IDs.
+- The Quality tab counts by task, rail, role, stand-up, and sprint, never by person. Ratings are not kept in the retrospective.
 - Every number in a sprint report comes from code (`agents/sprint/metrics.py`). Text that a model writes for a report must cite those facts and pass `agents/sprint/checks.py` before anyone sees it. Never rank people or show points finished per person.
