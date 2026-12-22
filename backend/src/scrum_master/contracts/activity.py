@@ -12,6 +12,7 @@ from .channel import ChannelMessage
 class ActivityKind(StrEnum):
     RUN = "run"
     STEP = "step"
+    AGENT = "agent"
     TOOL = "tool"
     MODEL = "model"
     GUARDRAIL = "guardrail"
@@ -42,3 +43,5 @@ class StreamEvent(Contract):
 
     activity: ActivityEvent | None = None
     message: ChannelMessage | None = None
+    # Something changed outside a conversation, such as a ticket in Jira: load it again.
+    refresh: bool = False

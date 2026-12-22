@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import type { AuditRecord, ChannelMessage, TeamMember } from "@/contracts";
+import { describe, expect, it, vi } from "vitest";
+import type {
+  AuditRecord,
+  ChannelMessage,
+  EvidenceCaption,
+  ScheduledRun,
+  SprintMetrics,
+  SprintReport,
+  TeamMember,
+} from "@/contracts";
 import { countdown, groupByAction, show } from "./format";
 import {
   auditIds,
@@ -10,6 +18,10 @@ import {
   mergeMessages,
   reloadMessages,
 } from "./messages";
+import { howWritten, points, reportHeadline } from "./report";
+import { captionText, confidence, counts } from "./evidence";
+import { dateAfter, feedbackState } from "./retro";
+import { describeRun, fromInput, toInput, toggleDay } from "./schedule";
 import { parseEvents } from "./stream";
 
 const ali = { member_id: "ali", team_id: "phoenix" } as TeamMember;
@@ -124,5 +136,110 @@ describe("formatting", () => {
 
   it("shows nested values as text", () => {
     expect(show({ build_version: "1.4.2", files: [] })).toBe("Build version: 1.4.2; Files: –");
+  });
+});
+
+describe("retrospective", () => {
+  it("gives dates in the browser's time zone", () => {
+    expect(dateAfter(new Date(2026, 11, 28, 23, 30), 7)).toBe("2027-01-04");
+    expect(dateAfter(new Date(2026, 1, 3), 0)).toBe("2026-02-03");
+  });
+
+  it("forgets the token once feedback is sent", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("window", {
+      sessionStorage: {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => kept.set(key, value),
+        removeItem: (key: string) => kept.delete(key),
+      },
+    });
+    feedbackState.keepToken("r1", "ali", "secret-token");
+    expect(feedbackState.token("r1", "ali")).toBe("secret-token");
+    expect(feedbackState.token("r1", "sara")).toBeNull();
+    feedbackState.markSent("r1", "ali");
+    expect(feedbackState.token("r1", "ali")).toBeNull();
+    expect(feedbackState.sent("r1", "ali")).toBe(true);
+    expect(feedbackState.sent("r1", "sara")).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("sprint report", () => {
+  const sprint = { sprint_id: "sprint-13", name: "Sprint 13", end_date: "2026-12-13" };
+
+  it("says how far a sprint is", () => {
+    const running = { sprint: { ...sprint, name: "Sprint 14" }, day: 4, length_days: 14 };
+    expect(reportHeadline(running as SprintMetrics)).toBe("Sprint 14, day 4 of 14");
+    const closed = { sprint, day: null, length_days: 14 } as unknown as SprintMetrics;
+    expect(reportHeadline(closed)).toMatch(/^Sprint 13, closed on (13 Dec|Dec 13)$/);
+  });
+
+  it("never shows a missing total as zero", () => {
+    expect(points(null)).toBe("unavailable");
+    expect(points(0)).toBe("0 points");
+    expect(points(1)).toBe("1 point");
+  });
+
+  it("explains which text repeats the figures", () => {
+    const report = {
+      summary_by: "template",
+      drafts: 3,
+      sections: [
+        { group: "velocity", written_by: "model" },
+        { group: "workload", written_by: "template" },
+      ],
+    } as unknown as SprintReport;
+    expect(howWritten(report)).toBe(
+      "Every figure was computed from Jira by code, and code checked every sentence. No summary " +
+        "passed the checks in 3 drafts, so it repeats the figures. The workload at sprint start " +
+        "text repeats the figures, because the explanation did not pass.",
+    );
+  });
+});
+
+describe("schedule", () => {
+  it("keeps working days in the order of the week", () => {
+    expect(toggleDay(["wed", "mon"], "tue")).toEqual(["mon", "tue", "wed"]);
+    expect(toggleDay(["mon", "tue"], "mon")).toEqual(["tue"]);
+  });
+
+  it("converts times for time inputs", () => {
+    expect(toInput("19:30:00")).toBe("19:30");
+    expect(fromInput("08:05")).toBe("08:05:00");
+  });
+
+  it("says how the last run went", () => {
+    const run = { status: "skipped", scheduled: false, detail: "A stand-up was already open." };
+    expect(describeRun(run as ScheduledRun)).toBe("Skipped by hand: A stand-up was already open.");
+    const quiet = { ...run, status: "succeeded", scheduled: true, detail: "" } as ScheduledRun;
+    expect(describeRun(quiet)).toBe("Succeeded.");
+  });
+});
+
+describe("screenshot captions", () => {
+  const written = {
+    status: "written",
+    note: "",
+    caption: {
+      summary: "A test run.",
+      detected_pass_count: 42,
+      detected_fail_count: 0,
+      confidence: 0.86,
+    },
+  } as EvidenceCaption;
+
+  it("shows the counts the model found, and its confidence", () => {
+    expect(counts(written)).toBe("42 passed, 0 failed");
+    expect(confidence(written)).toBe("Confidence 86%");
+    const noTotals = { ...written.caption!, detected_pass_count: null, detected_fail_count: null };
+    expect(counts({ ...written, caption: noTotals })).toBe("");
+  });
+
+  it("says why there is no caption", () => {
+    const withheld = { status: "withheld", note: "Withheld.", caption: null } as EvidenceCaption;
+    expect(captionText(withheld)).toBe("Withheld.");
+    expect(counts(withheld)).toBe("");
+    expect(confidence(withheld)).toBe("");
   });
 });

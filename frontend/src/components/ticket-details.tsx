@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { JiraWriteResult, TeamMember, Ticket, TicketStatus } from "@/contracts";
+import type {
+  EvidenceCaption,
+  JiraWriteResult,
+  TeamMember,
+  Ticket,
+  TicketStatus,
+} from "@/contracts";
+import { ADVISORY_NOTE, captionText, confidence, counts } from "@/lib/evidence";
 import {
   type AuditedAction,
   STATUSES,
@@ -52,6 +59,7 @@ export function TicketDetails({ ticket, me, workspace, nameOf, onBack, onShowAud
         <Facts title="Blocker" items={Object.entries(ticket.blocker!)} nameOf={nameOf} />
       )}
       <Facts title="Evidence" items={facts} nameOf={nameOf} empty="None recorded yet." />
+      <Captions issueKey={key} workspace={workspace} />
 
       {me.role === "qa" && <ScreenshotForm issueKey={key} workspace={workspace} />}
       {me.role === "scrum_master" && <CorrectionForm ticket={ticket} workspace={workspace} />}
@@ -81,6 +89,46 @@ function Facts({ title, items, nameOf, empty }: FactsProps) {
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+
+/** What the vision model said about each screenshot. It informs people and decides nothing. */
+function Captions({ issueKey, workspace }: { issueKey: string; workspace: WorkspaceState }) {
+  const { api, version } = workspace;
+  const [captions, setCaptions] = useState<EvidenceCaption[]>([]);
+
+  useEffect(() => {
+    let current = true;
+    api.captions(issueKey).then(
+      (found) => current && setCaptions(found),
+      () => current && setCaptions([]),
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, issueKey, version]);
+
+  if (captions.length === 0) return null;
+  return (
+    <section aria-label="Screenshot captions" className="space-y-2">
+      <h3 className="flex items-center gap-2 font-medium">
+        Screenshot captions <Tag>Advisory</Tag>
+      </h3>
+      <ul className="space-y-2">
+        {captions.map((caption) => (
+          <li key={caption.attachment_id} className="rounded-md border border-line p-2">
+            <p className="text-xs text-muted">{caption.filename}</p>
+            <p className={caption.caption ? "" : "text-muted"}>{captionText(caption)}</p>
+            {caption.caption && (
+              <p className="text-xs text-muted">
+                {[counts(caption), confidence(caption)].filter(Boolean).join(" · ")}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted">{ADVISORY_NOTE}</p>
     </section>
   );
 }

@@ -59,12 +59,22 @@ class ActivityHub:
         self._events[run.team_id].append(event)
         self._send(run.team_id, StreamEvent(activity=event))
 
+    def changed(self, team_id: str) -> None:
+        """Tell the team's open web apps to load the board and panels again."""
+        self._send(team_id, StreamEvent(refresh=True))
+
     def _send(self, team_id: str, event: StreamEvent) -> None:
         for queue in self._listeners[team_id]:
             if not queue.full():  # A stuck browser loses events. It must not block the agents.
                 queue.put_nowait(event)
 
     # What other parts of the application report
+
+    def agent(self, name: str, duration_ms: int | None) -> None:
+        """An agent started (no duration) or finished."""
+        status = ActivityStatus.WAITING if duration_ms is None else ActivityStatus.OK
+        detail = "started" if duration_ms is None else "finished"
+        self.add(ActivityKind.AGENT, name, status=status, detail=detail, duration_ms=duration_ms)
 
     def tool_call(
         self, tool: str, started: float, result: JiraWriteResult | None, error: str

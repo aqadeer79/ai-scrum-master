@@ -43,6 +43,13 @@ class Sources:
         self._items |= {item.citation.source_id: item for item in found}
         return found
 
+    def add_source(self, source: Source) -> None:
+        """Let the answer cite live data, such as a sprint's figures. It is never reused."""
+        self.uses_jira = True
+        self._items[source.citation.source_id] = source.model_copy(
+            update={"text": _plain(source.text)}
+        )
+
     def add_tickets(self, data: Any) -> None:
         """Let the answer cite every ticket in what a Jira tool was asked or returned."""
         self.uses_jira = True

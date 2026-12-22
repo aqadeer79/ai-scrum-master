@@ -70,7 +70,7 @@ def build_knowledge_workflow(deps: AgentDeps) -> Workflow:
         material, turn = node_input, node_input.turn
         sources = Sources([*material.tickets, *material.sources])
         sources.uses_jira = bool(material.tickets)
-        checked = await answer(ctx, deps, material.role, turn.text, sources)
+        checked = await answer(ctx, deps, material.role, turn.text, sources, turn.team_id)
         if checked.citations and not sources.uses_jira:
             await _remember(deps, material, checked)
         yield say(_reply(checked, turn))
@@ -98,10 +98,10 @@ async def find(
 
 
 async def answer(
-    ctx: Context, deps: AgentDeps, role: Role, question: str, sources: Sources
+    ctx: Context, deps: AgentDeps, role: Role, question: str, sources: Sources, team_id: str
 ) -> Answer:
     """Let the agent answer from `sources`, and keep the answer only if its citations are real."""
-    agent, prompt = build_knowledge_agent(deps, role, sources, question)
+    agent, prompt = build_knowledge_agent(deps, role, sources, question, team_id)
     text = await ctx.run_node(agent, node_input=prompt)
     checked, verdicts = sources.check(str(text or ""))
     for verdict in verdicts:

@@ -163,7 +163,7 @@ async def test_a_google_group_can_be_invited_by_name(restart):
     config = TeamConfig(
         team_id="phoenix", name="Team Phoenix", timezone="Asia/Karachi", google_groups=leads
     )
-    team.app.settings.teams = (config,)
+    team.app.deps.teams.replace(config)
     offer = await ask_for_slots(team, REQUEST.replace("Sara", "the leads"))
     assert "Availability unknown for leads" in offer.text
     await team.answer("ali", offer.prompt, "1")

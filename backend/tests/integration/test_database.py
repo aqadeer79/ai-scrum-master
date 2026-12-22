@@ -4,8 +4,9 @@ import pytest
 from google.adk.sessions import DatabaseSessionService
 
 from scrum_master.audit.service import AuditService
+from scrum_master.contracts import AnonymousFeedback, new_id
 from scrum_master.db.engine import Database
-from scrum_master.db.repositories import AuditRepository, RetroTokenStore
+from scrum_master.db.repositories import AuditRepository, RetroRepository, RetroTokenStore
 
 
 async def _check_storage(database: Database, url: str) -> None:
@@ -28,6 +29,19 @@ async def _check_storage(database: Database, url: str) -> None:
     tokens = RetroTokenStore(database.retro_sessions)
     (token,) = await tokens.issue("retro-test", 1)
     assert await tokens.redeem("retro-test", token)
+    assert not await tokens.redeem("retro-test", token)
+
+    retros = RetroRepository(database.sessions)
+    retro_id = new_id()
+    assert await retros.join(retro_id, "ali")
+    assert not await retros.join(retro_id, "ali")  # One token each.
+    texts = {"Reviews were slow", "Demos went well"}
+    await retros.add_feedback(
+        [AnonymousFeedback(retro_id=retro_id, category="idea", text=text) for text in texts]
+    )
+    await retros.reshuffle(retro_id)
+    assert {item.text for item in await retros.feedback(retro_id)} == texts
+    assert await retros.participants(retro_id) == 1
 
 
 async def test_sqlite(database, tmp_path):

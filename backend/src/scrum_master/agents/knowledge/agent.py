@@ -7,20 +7,24 @@ from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 
 from scrum_master.agents.deps import AgentDeps
-from scrum_master.agents.knowledge.sources import Sources
-from scrum_master.contracts import ModelTask, Role
+from scrum_master.agents.knowledge.sources import Source, Sources
+from scrum_master.agents.sprint.data import SprintNotFoundError, load_sprint_data
+from scrum_master.agents.sprint.metrics import compute
+from scrum_master.contracts import Citation, ModelTask, Role
 from scrum_master.jira_mcp.catalog import CONSUMER_TOOLS
+from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.llm.adapters import RoutedLlm, to_request
 from scrum_master.prompts.library import load_prompt
 from scrum_master.security.actor_token import Consumer
-from scrum_master.security.untrusted import DOCUMENT_TAG, wrap_untrusted
+from scrum_master.security.untrusted import DOCUMENT_TAG, TICKET_TAG, wrap_untrusted
 
 SEARCH_TOOL = "search_kb"
-KNOWLEDGE_TOOLS = CONSUMER_TOOLS[Consumer.KNOWLEDGE] | {SEARCH_TOOL}
+REPORT_TOOL = "get_sprint_report"
+KNOWLEDGE_TOOLS = CONSUMER_TOOLS[Consumer.KNOWLEDGE] | {SEARCH_TOOL, REPORT_TOOL}
 
 
 def build_knowledge_agent(
-    deps: AgentDeps, role: Role, sources: Sources, question: str
+    deps: AgentDeps, role: Role, sources: Sources, question: str, team_id: str
 ) -> tuple[LlmAgent, str]:
     """An agent for one question, and its input.
 
@@ -47,10 +51,39 @@ def build_knowledge_agent(
             ]
         }
 
+    async def get_sprint_report(sprint: str = "") -> dict[str, Any]:
+        """Get a sprint's figures, computed from Jira now: velocity, committed and finished work,
+        spillover, defects, and the story points each person was assigned at the start.
+
+        Args:
+            sprint: The sprint's name, such as "Sprint 13", or "last sprint". Leave it empty for
+                the sprint that is running.
+        """
+        members = await deps.team_members(team_id)
+        team = deps.team(team_id)
+        try:
+            data = await load_sprint_data(
+                deps.sprint_jira,
+                team_id,
+                members,
+                sprint_id=None,
+                wanted=sprint,
+                history_sprints=team.report_history_sprints,
+                today=deps.now().astimezone(team.tz).date(),
+            )
+        except (SprintNotFoundError, JiraToolError) as error:
+            return {"error": str(error)}
+        metrics, _ = compute(data)
+        source_id = f"report-{metrics.sprint.sprint_id}"
+        text = "\n".join(fact.text for fact in metrics.facts)
+        title = f"{metrics.sprint.name} figures, computed from Jira"
+        sources.add_source(Source(citation=Citation(source_id=source_id, title=title), text=text))
+        return {"source_id": source_id, "title": title, "text": wrap_untrusted(text, TICKET_TAG)}
+
     async def remember_tickets(
         tool: BaseTool, args: dict[str, Any], tool_context: ToolContext, tool_response: Any
     ) -> None:
-        if tool.name == SEARCH_TOOL:
+        if tool.name in (SEARCH_TOOL, REPORT_TOOL):
             return
         failed = isinstance(tool_response, dict) and (
             tool_response.get("isError") or tool_response.get("error")
@@ -67,7 +100,7 @@ def build_knowledge_agent(
         name="knowledge",
         model=RoutedLlm(router=deps.router, task=ModelTask.KNOWLEDGE_ANSWER),
         instruction=lambda _: request.config.system_instruction,
-        tools=[search_kb, *deps.knowledge_toolsets],
+        tools=[search_kb, get_sprint_report, *deps.knowledge_toolsets],
         after_tool_callback=remember_tickets,
         include_contents="none",
     )

@@ -18,6 +18,8 @@ export interface Absence {
 
 export type ActionKind = "update_evidence" | "transition" | "override_transition" | "flag_blocker" | "clear_blocker" | "add_comment";
 
+export type ActionStatus = "proposed" | "created" | "dropped" | "failed";
+
 export interface ActivityEvent {
   event_id: string;
   run_id: string;
@@ -29,7 +31,7 @@ export interface ActivityEvent {
   occurred_at: string;
 }
 
-export type ActivityKind = "run" | "step" | "tool" | "model" | "guardrail";
+export type ActivityKind = "run" | "step" | "agent" | "tool" | "model" | "guardrail";
 
 export type ActivityStatus = "ok" | "waiting" | "denied" | "failed";
 
@@ -96,6 +98,8 @@ export interface BoardView {
   tickets: Array<Ticket>;
 }
 
+export type CaptionStatus = "written" | "withheld" | "unavailable";
+
 export type ChangeField = "status" | "sprint" | "story_points" | "assignee" | "flagged";
 
 export type ChannelKind = "standup" | "retrospective" | "sprint_intelligence";
@@ -125,10 +129,25 @@ export interface Citation {
 }
 
 export interface CommitmentMetrics {
-  committed_points: number;
-  added_points: number;
-  completed_points: number;
-  spillover_issue_keys: Array<string>;
+  committed: Array<string>;
+  committed_points: number | null;
+  completed_committed: Array<string>;
+  completed_committed_points: number | null;
+  completion_percent: number | null;
+  added: Array<string>;
+  added_points: number | null;
+  removed: Array<string>;
+  unfinished: Array<string>;
+  unfinished_points: number | null;
+  not_started: Array<string>;
+  open_blockers: Array<string>;
+  unestimated: Array<string>;
+}
+
+export interface ConfirmActionRequest {
+  owner_id: string;
+  target_date: string;
+  summary: string | null;
 }
 
 export interface Confirmation {
@@ -143,15 +162,45 @@ export interface Confirmation {
 export type ConfirmationKind = "pdm_approval" | "blocker_resolved" | "action_item";
 
 export interface DefectMetrics {
-  created: number;
-  resolved: number;
-  reopened: number;
-  open_blocking: number;
+  in_sprint: Array<string>;
+  raised_during_sprint: Array<string>;
+  resolved: Array<string>;
+  reopened: Array<string>;
+  open: Array<string>;
+  blocking: Record<string, Array<string>>;
+}
+
+export interface EvidenceCaption {
+  caption_id: string;
+  issue_key: string;
+  attachment_id: string;
+  filename: string;
+  requested_by: string;
+  status: CaptionStatus;
+  caption: ScreenshotCaption | null;
+  model: string | null;
+  note: string;
+  advisory: boolean;
+  created_at: string;
 }
 
 export type EvidenceItem = "assignee" | "work_start_note" | "merge_request_url" | "build_version" | "testing_notes" | "qa_owner" | "test_environment" | "qa_passed" | "evidence_attached" | "no_open_blocking_defect" | "pdm_approval" | "deployed_version" | "release_confirmation";
 
 export type FeedbackCategory = "went_well" | "to_improve" | "idea";
+
+export interface FeedbackItem {
+  category: FeedbackCategory;
+  text: string;
+}
+
+export interface FeedbackReceipt {
+  accepted: number;
+}
+
+export interface FeedbackSubmission {
+  token: string;
+  items: Array<FeedbackItem>;
+}
 
 export type GeneralRule = "registered_member" | "next_status_only" | "assigned_work" | "evidence_ownership" | "pdm_approval" | "override" | "blocker" | "action_item" | "evidence_file" | "demo_reset" | "meeting";
 
@@ -216,6 +265,14 @@ export interface MemberSummary {
   role: Role;
 }
 
+export interface MetricFact {
+  fact_id: string;
+  group: MetricGroup;
+  text: string;
+}
+
+export type MetricGroup = "velocity" | "commitment" | "defects" | "workload";
+
 export interface ModelCallRecord {
   call_id: string;
   run_id: string;
@@ -233,6 +290,21 @@ export interface ModelCallRecord {
 }
 
 export type ModelTier = "guard" | "local" | "fast" | "frontier";
+
+export interface OpenRetroRequest {
+  minutes: number;
+}
+
+export interface OperatorAlert {
+  alert_id: string;
+  team_id: string | null;
+  job: ScheduledJob;
+  run_id: string;
+  text: string;
+  raised_at: string;
+  cleared_at: string | null;
+  cleared_by: string | null;
+}
 
 export interface OverrideRequest {
   request_id: string;
@@ -306,33 +378,108 @@ export interface RejectedSource {
   reason: string;
 }
 
+export interface ReportRisk {
+  text: string;
+  fact_ids: Array<string>;
+}
+
+export interface ReportSection {
+  group: MetricGroup;
+  text: string;
+  fact_ids: Array<string>;
+  written_by: WrittenBy;
+}
+
 export interface RetroActionItem {
+  action_id: string;
+  theme: string;
   summary: string;
+  status: ActionStatus;
   owner_id: string | null;
   target_date: string | null;
-  confirmed: boolean;
+  issue_key: string | null;
+  audit_ids: Array<string>;
+  problem: string;
 }
+
+export type RetroStatus = "collecting" | "analysing" | "reviewing" | "done";
 
 export interface RetroTheme {
   title: string;
   summary: string;
   category: FeedbackCategory;
+  comment_count: number;
+}
+
+export interface RetroToken {
+  token: string;
 }
 
 export interface Retrospective {
   retro_id: string;
   team_id: string;
   sprint_id: string;
+  sprint_name: string;
+  status: RetroStatus;
+  opened_at: string;
+  closes_at: string;
+  closed_at: string | null;
+  participants: number;
+  comment_count: number;
+  unthemed_count: number;
   themes: Array<RetroTheme>;
+  template_themes: boolean;
   action_items: Array<RetroActionItem>;
 }
 
+export type RiskKind = "blocking_defect" | "open_blocker" | "scope_added" | "spillover" | "not_started" | "reopened" | "unestimated";
+
+export interface RiskSignal {
+  kind: RiskKind;
+  text: string;
+  fact_ids: Array<string>;
+}
+
 export type Role = "dev" | "qa" | "pdm" | "scrum_master";
+
+export type RunStatus = "started" | "succeeded" | "skipped" | "failed";
+
+export interface ScheduleEntry {
+  job: ScheduledJob;
+  team_id: string | null;
+  description: string;
+  enabled: boolean;
+  next_run_at: string | null;
+  note: string;
+  last_run: ScheduledRun | null;
+}
+
+export type ScheduledJob = "standup_open" | "retro_open" | "report_generate" | "kb_nightly_sync";
+
+export interface ScheduledRun {
+  run_id: string;
+  job: ScheduledJob;
+  team_id: string | null;
+  run_date: string;
+  scheduled: boolean;
+  requested_by: string;
+  status: RunStatus;
+  started_at: string;
+  finished_at: string | null;
+  detail: string;
+}
 
 export interface ScopeChange {
   issue_key: string;
   changed_at: string;
   story_points: number | null;
+}
+
+export interface ScreenshotCaption {
+  summary: string;
+  detected_pass_count: number | null;
+  detected_fail_count: number | null;
+  confidence: number;
 }
 
 export type SenderKind = "member" | "assistant" | "system";
@@ -356,17 +503,34 @@ export interface Sprint {
   goal: string;
 }
 
-export interface SprintReport {
-  report_id: string;
+export interface SprintMetrics {
   team_id: string;
-  sprint_id: string;
-  velocity: Array<SprintVelocity>;
+  sprint: Sprint;
+  as_of: string;
+  day: number | null;
+  length_days: number;
+  velocity: VelocityMetrics;
   commitment: CommitmentMetrics;
   defects: DefectMetrics;
   workload: Array<WorkloadShare>;
-  narrative: string;
-  risks: Array<string>;
+  facts: Array<MetricFact>;
+}
+
+export interface SprintReport {
+  report_id: string;
+  team_id: string;
+  requested_by: string;
+  metrics: SprintMetrics;
+  summary: string;
+  summary_by: WrittenBy;
+  sections: Array<ReportSection>;
+  risks: Array<ReportRisk>;
+  drafts: number;
   generated_at: string;
+}
+
+export interface SprintReportRequest {
+  sprint_id: string | null;
 }
 
 export interface SprintScope {
@@ -380,7 +544,9 @@ export type SprintState = "future" | "active" | "closed";
 
 export interface SprintVelocity {
   sprint_id: string;
-  completed_points: number;
+  name: string;
+  completed_points: number | null;
+  unestimated: Array<string>;
 }
 
 export interface Standup {
@@ -398,6 +564,7 @@ export interface Standup {
 export interface StreamEvent {
   activity: ActivityEvent | null;
   message: ChannelMessage | null;
+  refresh: boolean;
 }
 
 export interface TeamConfig {
@@ -409,6 +576,13 @@ export interface TeamConfig {
   working_days: Array<Weekday>;
   workday_start: string;
   workday_end: string;
+  report_history_sprints: number;
+  open_standups: boolean;
+  open_retros: boolean;
+  retro_time: string;
+  retro_window_minutes: number;
+  write_reports: boolean;
+  report_time: string;
   google_groups: Record<string, string>;
 }
 
@@ -419,6 +593,19 @@ export interface TeamMember {
   email: string;
   role: Role;
   jira_account_id: string | null;
+}
+
+export interface TeamSettings {
+  timezone: string;
+  standup_time: string;
+  standup_window_minutes: number;
+  working_days: Array<Weekday>;
+  open_standups: boolean;
+  open_retros: boolean;
+  retro_time: string;
+  retro_window_minutes: number;
+  write_reports: boolean;
+  report_time: string;
 }
 
 export interface Ticket {
@@ -530,9 +717,26 @@ export interface Upload {
   created_at: string;
 }
 
+export interface VelocityMetrics {
+  history: Array<SprintVelocity>;
+  average_points: number | null;
+  in_progress: SprintVelocity | null;
+}
+
+export interface WebhookReceipt {
+  accepted: boolean;
+  duplicate: boolean;
+  issue_key: string | null;
+}
+
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
 export interface WorkloadShare {
-  member_id: string;
-  assigned_points: number;
+  member_id: string | null;
+  display_name: string;
+  assigned_points: number | null;
+  issue_keys: Array<string>;
+  unestimated: Array<string>;
 }
+
+export type WrittenBy = "model" | "template";

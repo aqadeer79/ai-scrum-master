@@ -4,12 +4,25 @@ import type {
   BoardView,
   ChannelKind,
   ChannelMessage,
+  ConfirmActionRequest,
+  EvidenceCaption,
+  FeedbackReceipt,
+  FeedbackSubmission,
   JiraWriteResult,
   MemberSummary,
+  OperatorAlert,
   OverrideRequest,
+  RetroToken,
+  Retrospective,
+  ScheduleEntry,
+  ScheduledJob,
+  ScheduledRun,
   SignedIn,
+  Sprint,
+  SprintReport,
   Standup,
   StreamEvent,
+  TeamSettings,
 } from "@/contracts";
 import { parseEvents } from "./stream";
 
@@ -55,6 +68,17 @@ export const signIn = (memberId: string) =>
     body: JSON.stringify({ member_id: memberId }),
   });
 
+/**
+ * Sends retrospective feedback without the session token, so the server cannot tell who sent it.
+ * The single-use token proves only that the sender is on the team.
+ */
+export const sendFeedback = (retroId: string, body: FeedbackSubmission) =>
+  request<FeedbackReceipt>(`/retros/${encodeURIComponent(retroId)}/feedback`, null, {
+    method: "POST",
+    body: JSON.stringify(body),
+    credentials: "omit",
+  });
+
 /** Everything that someone who is signed in can do. */
 export function createApi(token: string) {
   const get = <T>(path: string) => request<T>(path, token);
@@ -63,6 +87,8 @@ export function createApi(token: string) {
       method: "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+  const put = <T>(path: string, body: object) =>
+    request<T>(path, token, { method: "PUT", body: JSON.stringify(body) });
   const at = encodeURIComponent;
 
   return {
@@ -76,6 +102,38 @@ export function createApi(token: string) {
     openStandup: (teamId: string) => post<Standup>(`/teams/${at(teamId)}/standups/run-now`),
     closeStandup: (standupId: string) => post<Standup>(`/standups/${at(standupId)}/close`),
 
+    retro: () => get<Retrospective | null>("/retros/current"),
+    openRetro: (teamId: string, minutes: number) =>
+      post<Retrospective>(`/teams/${at(teamId)}/retros`, { minutes }),
+    retroToken: (retroId: string) => post<RetroToken>(`/retros/${at(retroId)}/token`),
+    closeRetro: (retroId: string) => post<Retrospective>(`/retros/${at(retroId)}/close`),
+    confirmAction: (retroId: string, actionId: string, body: ConfirmActionRequest) =>
+      post<Retrospective>(`/retros/${at(retroId)}/actions/${at(actionId)}/confirm`, body),
+    dropAction: (retroId: string, actionId: string) =>
+      post<Retrospective>(`/retros/${at(retroId)}/actions/${at(actionId)}/drop`),
+
+    sprints: (teamId: string) => get<Sprint[]>(`/teams/${at(teamId)}/sprints`),
+    /** The newest report, or null before the first one. */
+    async latestReport(teamId: string): Promise<SprintReport | null> {
+      try {
+        return await get<SprintReport>(`/teams/${at(teamId)}/sprint-reports/latest`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    writeReport: (teamId: string, sprintId: string | null) =>
+      post<SprintReport>(`/teams/${at(teamId)}/sprint-reports`, { sprint_id: sprintId }),
+
+    teamSettings: (teamId: string) => get<TeamSettings>(`/teams/${at(teamId)}/settings`),
+    saveTeamSettings: (teamId: string, settings: TeamSettings) =>
+      put<TeamSettings>(`/teams/${at(teamId)}/settings`, settings),
+    schedule: (teamId: string) => get<ScheduleEntry[]>(`/teams/${at(teamId)}/schedule`),
+    runJob: (teamId: string, job: ScheduledJob) =>
+      post<ScheduledRun>(`/teams/${at(teamId)}/schedule/${at(job)}/run`),
+    alerts: (teamId: string) => get<OperatorAlert[]>(`/teams/${at(teamId)}/alerts`),
+    clearAlert: (alertId: string) => post<OperatorAlert>(`/alerts/${at(alertId)}/clear`),
+
     board: () => get<BoardView>("/board"),
     override: (issueKey: string, body: OverrideRequest) =>
       post<JiraWriteResult>(`/tickets/${at(issueKey)}/override`, body),
@@ -88,6 +146,8 @@ export function createApi(token: string) {
         body: file,
       });
     },
+
+    captions: (issueKey: string) => get<EvidenceCaption[]>(`/tickets/${at(issueKey)}/captions`),
 
     audit: (filter: { target?: string; action_id?: string } = {}) =>
       get<AuditRecord[]>(`/audit?${new URLSearchParams(filter)}`),

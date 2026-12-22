@@ -25,6 +25,7 @@ class Trigger(StrEnum):
     OPEN = "open"
     MESSAGE = "message"
     CLOSE = "close"
+    REPORT = "report"
 
 
 class Turn(Contract):
@@ -41,6 +42,8 @@ class Turn(Contract):
     message_id: NonEmptyStr
     text: str = ""
     standup_id: NonEmptyStr | None = None
+    # For a sprint report: which sprint. Without one, the running sprint.
+    sprint_id: NonEmptyStr | None = None
 
     def to_content(self) -> types.Content:
         return types.Content(role="user", parts=[types.Part(text=self.model_dump_json())])

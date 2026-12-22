@@ -26,12 +26,24 @@ class CircuitBreakerError(Exception):
 
 
 def find_cause(error: BaseException | None, kind: type[ErrorT]) -> ErrorT | None:
-    """Look inside an error, because ADK wraps whatever a plugin or node raises."""
-    while error is not None and not isinstance(error, kind):
+    """Look inside an error, because ADK wraps whatever a plugin or node raises. A node that an
+    agent ran keeps the original in `error`, with no cause. Each error is looked at once, since
+    the links can form a loop."""
+    waiting, seen = [error], set()
+    while waiting:
+        error = waiting.pop(0)
+        if error is None or id(error) in seen:
+            continue
+        seen.add(id(error))
+        if isinstance(error, kind):
+            return error
         if isinstance(error, BaseExceptionGroup):
-            return next(filter(None, (find_cause(e, kind) for e in error.exceptions)), None)
-        error = error.__cause__ or error.__context__
-    return error
+            waiting += error.exceptions
+        wrapped = getattr(error, "error", None)
+        if isinstance(wrapped, BaseException):
+            waiting.append(wrapped)
+        waiting += [error.__cause__, error.__context__]
+    return None
 
 
 @dataclass
@@ -45,6 +57,15 @@ class Run:
     steps: int = 0
     tokens: int = 0
     tool_calls: Counter[str] = field(default_factory=Counter)
+
+    def raise_limits(self, budget: BudgetSettings) -> None:
+        """Allow more for work that code knows needs it, such as a sprint report. Limits never
+        go down."""
+        self.budget = BudgetSettings(
+            max_model_calls=max(self.budget.max_model_calls, budget.max_model_calls),
+            max_graph_steps=max(self.budget.max_graph_steps, budget.max_graph_steps),
+            max_tokens=max(self.budget.max_tokens, budget.max_tokens),
+        )
 
     def count_model_call(self) -> None:
         self.model_calls += 1

@@ -4,6 +4,7 @@ They understand plain, labelled sentences such as "SCRUM-97 is ready for test. M
 https://example.com/1, build 1.4.2, testing notes: checked login". A model understands more.
 """
 
+import json
 import re
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
@@ -11,6 +12,7 @@ from itertools import pairwise
 
 from scrum_master.agents.knowledge.sources import FALLBACK
 from scrum_master.agents.meeting.extraction import ExtractedMeeting
+from scrum_master.agents.retro.checks import GENERIC_WORDS
 from scrum_master.agents.routing import RouteDecision, Specialist
 from scrum_master.agents.standup.extraction import ExtractedUpdate, StandupExtraction
 from scrum_master.contracts import ModelTask, QaResult, TicketStatus
@@ -19,8 +21,10 @@ from scrum_master.llm.words import tokenize
 from scrum_master.rag.expansion import Expansion
 from scrum_master.security.untrusted import (
     DOCUMENT_TAG,
+    FEEDBACK_TAG,
     MESSAGE_TAG,
     QUESTION_TAG,
+    TICKET_TAG,
     find_untrusted,
 )
 
@@ -154,13 +158,86 @@ def answer_question(prompt: str) -> str:
     return best
 
 
+def retro_themes(prompt: str) -> str:
+    """Either a topic for one comment, or themes for groups of comments."""
+    text = find_untrusted(prompt, FEEDBACK_TAG)
+    if "Give the comment a topic" in prompt:
+        words = [
+            word
+            for word in re.findall(r"[a-z][a-z-]{2,}", text.casefold())
+            if tokenize(word) and not set(tokenize(word)) <= GENERIC_WORDS
+        ]
+        return json.dumps({"topic": " ".join(words[:2]) or "other"})
+    themes = []
+    for group in re.split(r"\n\n(?=Group: )", text):
+        topic = re.match(r"Group: (.+)", group)
+        items = re.findall(r"^\[(c\d+)\] \((\w+)\) ", group, re.MULTILINE)
+        if topic and len(items) >= 2:
+            categories = [category for _, category in items]
+            themes.append(
+                {
+                    "title": topic[1].strip().capitalize(),
+                    "summary": f"Several comments are about {topic[1].strip()}.",
+                    "category": max(set(categories), key=categories.count),
+                    "comment_ids": [label for label, _ in items],
+                }
+            )
+    return json.dumps({"themes": themes})
+
+
+def retro_actions(prompt: str) -> str:
+    themes = re.findall(
+        r"^\[(t\d+)\] (.+?) \((?:to_improve|idea)\): ",
+        find_untrusted(prompt, FEEDBACK_TAG),
+        re.MULTILINE,
+    )
+    return json.dumps(
+        {
+            "actions": [
+                {
+                    "theme_id": theme_id,
+                    "summary": f"Agree on one change for {title.casefold()}, and check at the "
+                    "next retrospective whether it helped.",
+                }
+                for theme_id, title in themes
+            ]
+        }
+    )
+
+
+_FACT = re.compile(r"^\[([vcdw]\d+)\] (.+)$", re.MULTILINE)
+
+
+def explain_metrics(prompt: str) -> str:
+    """Repeat up to three facts with their IDs. For velocity, the latest three."""
+    facts = _FACT.findall(find_untrusted(prompt, TICKET_TAG))
+    chosen = facts[-3:] if facts and facts[0][0].startswith("v") else facts[:3]
+    explanation = " ".join(f"{text.rstrip('.')} [{fact_id}]." for fact_id, text in chosen)
+    return json.dumps({"reasoning": "", "explanation": explanation})
+
+
+def write_sprint_report(prompt: str) -> str:
+    """Summarise from the sprint's dates and its committed work, and repeat code's risks."""
+    facts = dict(_FACT.findall(find_untrusted(prompt, TICKET_TAG)))
+    summary = " ".join(
+        f"{facts[fact_id].rstrip('.')} [{fact_id}]." for fact_id in ("c1", "c3") if fact_id in facts
+    )
+    found = prompt.split("Risks that code found:", 1)[-1]
+    risks = [line[2:].strip() for line in found.splitlines() if line.startswith("- ")]
+    return json.dumps({"reasoning": "", "summary": summary, "risks": risks})
+
+
 OFFLINE_HANDLERS = {
     ModelTask.TOPIC: offline_topic,
     ModelTask.ROUTING: route,
     ModelTask.STANDUP_EXTRACTION: extract_standup,
     ModelTask.MEETING_EXTRACTION: extract_meeting,
     ModelTask.KNOWLEDGE_ANSWER: answer_question,
+    ModelTask.RETRO_THEMES: retro_themes,
+    ModelTask.RETRO_SUGGESTIONS: retro_actions,
     ModelTask.QUERY_EXPANSION: lambda _: Expansion().model_dump_json(),
+    ModelTask.SPRINT_ANALYSIS: explain_metrics,
+    ModelTask.RISK_NARRATIVE: write_sprint_report,
 }
 
 

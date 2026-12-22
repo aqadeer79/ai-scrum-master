@@ -22,6 +22,7 @@ from scrum_master.db.engine import Database
 from scrum_master.db.repositories import (
     AuditRepository,
     ConfirmationRepository,
+    EvidenceCaptionRepository,
     JiraWriteRepository,
     MemberRepository,
     UploadRepository,
@@ -55,6 +56,7 @@ def create_services(database: Database, backend: JiraBackend, tokens: ActorToken
         audit_log=audit_log,
         confirmations=ConfirmationRepository(database.sessions),
         uploads=UploadRepository(database.sessions),
+        captions=EvidenceCaptionRepository(database.sessions),
         writes=JiraWriteRepository(database.sessions),
     )
 

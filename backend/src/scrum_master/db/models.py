@@ -208,6 +208,107 @@ class StandupRow(Base):
     document: Mapped[dict[str, Any]]
 
 
+class SprintReportRow(Base):
+    __tablename__ = "sprint_reports"
+
+    report_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(64), index=True)
+    sprint_id: Mapped[str] = mapped_column(String(64), index=True)
+    generated_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class ScheduledRunRow(Base):
+    """`claim` is unique, so each scheduled run happens once per job, team, and local date, even
+    across restarts and several servers. Runs started by hand have no claim."""
+
+    __tablename__ = "scheduled_runs"
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    claim: Mapped[str | None] = mapped_column(String(160), unique=True)
+    job: Mapped[str] = mapped_column(String(32), index=True)
+    team_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    started_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class OperatorAlertRow(Base):
+    __tablename__ = "operator_alerts"
+
+    alert_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    raised_at: Mapped[datetime]
+    cleared_at: Mapped[datetime | None]
+    document: Mapped[dict[str, Any]]
+
+
+class EvidenceCaptionRow(Base):
+    """Advisory captions of screenshot evidence, one per attachment (U11)."""
+
+    __tablename__ = "evidence_captions"
+
+    attachment_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    issue_key: Mapped[str] = mapped_column(String(32), index=True)
+    created_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class TeamSettingsRow(Base):
+    """Changes that the Scrum Master made to a team's schedule."""
+
+    __tablename__ = "team_settings"
+
+    team_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    updated_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class WebhookEventRow(Base):
+    """Jira webhooks already handled, so that a delivery sent again changes nothing."""
+
+    __tablename__ = "webhook_events"
+
+    event_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    received_at: Mapped[datetime]
+
+
+class RetrospectiveRow(Base):
+    __tablename__ = "retrospectives"
+
+    retro_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(32))
+    opened_at: Mapped[datetime]
+    closes_at: Mapped[datetime]
+    document: Mapped[dict[str, Any]]
+
+
+class RetroParticipantRow(Base):
+    """Who asked for a token, so that nobody gets two. Never linked to the token or to feedback,
+    and with no time, which could be matched with when feedback arrived."""
+
+    __tablename__ = "retro_participants"
+    # Rows are kept in key order, not in the order they arrived, which could be matched up.
+    __table_args__ = {"sqlite_with_rowid": False}
+
+    retro_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    member_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
+class RetroFeedbackRow(Base):
+    """One anonymous comment: no author, time, token, or sequence number (R14). The ID is random,
+    and comments are read back in a random order."""
+
+    __tablename__ = "retro_feedback"
+    # Rows are kept in key order, not in the order they arrived, which could be matched up.
+    __table_args__ = {"sqlite_with_rowid": False}
+
+    feedback_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    retro_id: Mapped[str] = mapped_column(String(64), index=True)
+    category: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str]
+
+
 class TicketOutcomeRow(Base):
     __tablename__ = "ticket_outcomes"
 
@@ -234,6 +335,8 @@ class RetroTokenRow(RetroBase):
     """An unspent token. No member, timestamp, or sequence: each could identify an author."""
 
     __tablename__ = "retro_tokens"
+    # Rows are kept in key order, not in the order they arrived, which could be matched up.
+    __table_args__ = {"sqlite_with_rowid": False}
 
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     retro_id: Mapped[str] = mapped_column(String(64), index=True)

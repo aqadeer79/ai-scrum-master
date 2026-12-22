@@ -3,7 +3,7 @@
 Integrations are optional: an unset credential means "use the offline fake" (R32).
 """
 
-from datetime import date
+from datetime import date, time
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Self
@@ -66,6 +66,9 @@ DEFAULT_ROUTES: dict[ModelTask, Route] = {
     ModelTask.QUERY_EXPANSION: Route(
         tier=ModelTier.FAST, temperature=0.3, max_output_tokens=1024, timeout_seconds=15
     ),
+    ModelTask.SPRINT_ANALYSIS: Route(
+        tier=ModelTier.FAST, temperature=0.1, max_output_tokens=2048, timeout_seconds=30
+    ),
     ModelTask.RISK_NARRATIVE: Route(
         tier=ModelTier.FRONTIER, temperature=0.2, max_output_tokens=8192, timeout_seconds=90
     ),
@@ -79,6 +82,16 @@ class CacheSettings(BaseModel):
 
     min_similarity: Annotated[float, Field(gt=0, le=1)] = 0.95
     lifetime_hours: Annotated[float, Field(gt=0)] = 24
+
+
+class SchedulerSettings(BaseModel):
+    """Scheduled stand-ups, retrospectives, reports, and knowledge-base syncs (U10)."""
+
+    enabled: bool = True
+    # A run missed while the server was down still happens on start, if it is at most this late.
+    misfire_grace_minutes: Annotated[int, Field(ge=1, le=1440)] = 60
+    # The nightly knowledge-base sync, in UTC.
+    knowledge_sync_time: time = time(2)
 
 
 class BudgetSettings(BaseModel):
@@ -114,6 +127,11 @@ class Settings(BaseSettings):
         ModelPrice(model="gemini-4-carbon", input=4.00, output=20.00),
     )
     budgets: BudgetSettings = BudgetSettings()
+    # A sprint report makes seven model calls, or up to three times as many if answers do not
+    # parse, and runs about twenty workflow steps.
+    report_budgets: BudgetSettings = BudgetSettings(
+        max_model_calls=24, max_graph_steps=30, max_tokens=150_000
+    )
     semantic_cache: CacheSettings = CacheSettings()
 
     # The documents that the knowledge base is built from.
@@ -126,6 +144,11 @@ class Settings(BaseSettings):
     # Web API. Keep it on this machine: the demo sign-in lets anyone be any team member.
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+
+    # Scheduler, and the secret that Jira signs its webhooks with. Without the secret, the
+    # webhook refuses every request.
+    scheduler: SchedulerSettings = SchedulerSettings()
+    jira_webhook_secret: Annotated[SecretStr, Field(min_length=16)] | None = None
 
     # Google Calendar
     google_calendar_client_id: str | None = None

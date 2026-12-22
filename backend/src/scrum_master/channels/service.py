@@ -18,6 +18,8 @@ from scrum_master.channels.base import ConflictError, NotAllowedError, NotFoundE
 from scrum_master.contracts import (
     ActivityKind,
     ActivityStatus,
+    AuditOutcome,
+    AuditRecord,
     ChannelKind,
     ChannelMessage,
     JiraWriteResult,
@@ -25,8 +27,11 @@ from scrum_master.contracts import (
     PromptKind,
     Role,
     SenderKind,
+    Sprint,
+    SprintReport,
     Standup,
     TeamMember,
+    Ticket,
     TicketStatus,
     new_id,
 )
@@ -71,7 +76,10 @@ class ChannelService:
     ) -> list[ChannelMessage]:
         if channel is ChannelKind.RETROSPECTIVE:
             # Storing this would link a person to their feedback.
-            raise NotAllowedError("The retrospective is not open yet, so nothing was saved.")
+            raise NotAllowedError(
+                "Messages here would show who wrote them, so nothing was saved. Add feedback in "
+                "the Retrospective panel, which is anonymous."
+            )
         message_id = message_id or new_id()
         async with self._locks[message_id]:
             message = await self._messages.get(message_id)
@@ -86,6 +94,8 @@ class ChannelService:
         if asked is None or asked.prompt is None or asked.team_id != member.team_id:
             raise NotFoundError("There is no such question.")
         if asked.prompt.for_member != member.member_id:
+            if asked.prompt.kind is PromptKind.PDM_APPROVAL:
+                await self._refuse_approval(member, asked.prompt, value)
             raise NotAllowedError("This question is for someone else.")
         message_id = f"{prompt_id}:answer"
         async with self._locks[message_id]:
@@ -142,6 +152,49 @@ class ChannelService:
                 await self._run_trigger(Trigger.CLOSE, standup.team_id, standup_id, requested_by)
                 await self._update_knowledge()
         return await self._deps.standups.get(standup_id)
+
+    # Sprint reports
+
+    async def sprints(self) -> list[Sprint]:
+        """Sprints that a report can cover, newest first."""
+        try:
+            return await self._deps.sprint_jira.read("list_sprints", list[Sprint], limit=100)
+        except JiraToolError as error:
+            raise ConflictError(f"Jira did not answer: {error}. Try again shortly.") from error
+
+    async def request_report(
+        self, team_id: str, requested_by: str = SYSTEM, sprint_id: str | None = None
+    ) -> SprintReport:
+        """Write a report on a sprint, the running one by default, and post it in the sprint
+        intelligence channel."""
+        lock = self._locks[f"report:{team_id}"]
+        if lock.locked():
+            raise ConflictError("A sprint report is already being written. It will appear soon.")
+        async with lock:
+            sprints = await self.sprints()
+            if sprint_id is not None and sprint_id not in {item.sprint_id for item in sprints}:
+                raise NotFoundError("There is no such sprint.")
+            if not sprints:
+                raise ConflictError("There is no sprint to report on yet.")
+            report_id = new_id()
+            turn = Turn(
+                trigger=Trigger.REPORT,
+                team_id=team_id,
+                channel=ChannelKind.SPRINT_INTELLIGENCE,
+                actor_id=requested_by,
+                message_id=report_id,
+                sprint_id=sprint_id,
+            )
+            channel = ChannelKind.SPRINT_INTELLIGENCE
+            with start_run(self._deps.settings.budgets, report_id, team_id) as run:
+                session_id = f"{channel}-report-{report_id}"
+                await self._converse(
+                    run, team_id, channel, session_id, turn.to_content(), requested_by
+                )
+            report = await self._deps.reports.get(report_id)
+            if report is None:
+                raise ConflictError("The report could not be written. Try again shortly.")
+            return report
 
     async def _update_knowledge(self) -> None:
         """Make the stand-up searchable. If that fails, the next sync does it."""
@@ -276,6 +329,29 @@ class ChannelService:
             run, asked.team_id, asked.channel, asked.session_id, content, member.member_id
         )
 
+    async def _refuse_approval(self, member: TeamMember, prompt: Prompt, value: str) -> None:
+        """Someone other than the PDM pressed the release card. Nothing changes, and the
+        attempt is audited as a policy denial."""
+        key = prompt.issue_key
+        try:
+            ticket = await self._deps.jira.read("get_issue", Ticket, issue_key=key)
+        except JiraToolError as error:
+            logger.warning("Could not read %s to audit a refused approval: %s", key, error)
+            return
+        policy = await self._deps.policy.check_pdm_approval(
+            member.member_id, ticket, confirmed=False
+        )
+        await self._deps.audit.record(
+            AuditRecord(
+                requested_by=member.member_id,
+                action="record_pdm_approval",
+                target=key,
+                inputs={"prompt_id": prompt.prompt_id, "value": value},
+                policy=policy,
+                outcome=AuditOutcome.DENIED,
+            )
+        )
+
     async def _decide_release(
         self, run: Run, member: TeamMember, message: ChannelMessage, prompt: Prompt, value: str
     ) -> bool:
@@ -341,6 +417,21 @@ class ChannelService:
         return find_cause(error, CircuitBreakerError) is not None
 
     # Posting
+
+    async def say(
+        self,
+        team_id: str,
+        channel: ChannelKind,
+        text: str,
+        key: str,
+        reply_to: str | None = None,
+        audit_ids: tuple[str, ...] = (),
+    ) -> ChannelMessage:
+        """Post as the assistant, for work that does not start with a message. Posting again
+        with the same `key` changes nothing."""
+        reply = Reply(text=text, reply_to=reply_to, audit_ids=audit_ids)
+        with start_run(self._deps.settings.budgets, key, team_id) as run:
+            return await self._say(reply, run, team_id, channel, 1)
 
     async def _say_to(self, run: Run, message: ChannelMessage, text: str, *audit_ids: str) -> None:
         reply = Reply(text=text, reply_to=message.member_id, audit_ids=audit_ids)

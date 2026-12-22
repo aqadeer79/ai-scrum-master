@@ -9,6 +9,7 @@ from google.adk.tools.base_toolset import BaseToolset
 from scrum_master.audit.service import AuditService
 from scrum_master.calendar.base import CalendarClient
 from scrum_master.config.settings import Settings
+from scrum_master.config.teams import TeamDirectory
 from scrum_master.contracts import GuardrailVerdict, TeamConfig, TeamMember, utc_now
 from scrum_master.db.repositories import (
     AbsenceRepository,
@@ -16,6 +17,7 @@ from scrum_master.db.repositories import (
     ConfirmationRepository,
     MeetingRequestRepository,
     MemberRepository,
+    SprintReportRepository,
     StandupRepository,
 )
 from scrum_master.jira_mcp.client import JiraTools
@@ -31,6 +33,7 @@ class AgentDeps:
     router: ModelRouter
     jira: JiraTools  # With the stand-up consumer's tools.
     knowledge_jira: JiraTools  # Can only read.
+    sprint_jira: JiraTools  # Can only read sprints, tickets, and their history.
     knowledge: KnowledgeBase
     answers: SemanticCache
     policy: PolicyEngine
@@ -42,13 +45,17 @@ class AgentDeps:
     absences: AbsenceRepository
     meetings: MeetingRequestRepository
     confirmations: ConfirmationRepository
+    reports: SprintReportRepository
+    teams: TeamDirectory  # The teams' current settings, which the Scrum Master may change.
     # Tools that the knowledge agent may choose, besides searching the documents.
     knowledge_toolsets: Sequence[BaseToolset] = ()
     on_verdict: Callable[[GuardrailVerdict], None] = field(default=lambda _: None)
+    # Told when an agent starts or finishes: its name, and "started" or how long it took.
+    on_agent: Callable[[str, int | None], None] = field(default=lambda *_: None)
     now: Callable[[], datetime] = field(default=utc_now)
 
     def team(self, team_id: str) -> TeamConfig:
-        return next(team for team in self.settings.teams if team.team_id == team_id)
+        return self.teams.get(team_id)
 
     async def team_members(self, team_id: str) -> dict[str, TeamMember]:
         members = await self.members.list_for_team(team_id)

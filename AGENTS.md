@@ -22,6 +22,7 @@ Run these from `backend/`. Python 3.12 and `uv` are required.
 | Regenerate TypeScript contracts | `uv run python -m scrum_master.contracts.typescript` |
 | Regenerate synthetic documents | `uv run python -m scrum_master.synthetic.generator` |
 | Regenerate the Jira tool list | `uv run python -m scrum_master.jira_mcp.docs` |
+| Regenerate the workflow diagrams | `uv run python -m scrum_master.agents.diagrams` |
 | Run the Jira server | `uv run python -m scrum_master.jira_mcp.server` |
 | Run the web API | `uv run python -m scrum_master.api.server` |
 
@@ -52,18 +53,28 @@ Set `ACTOR_TOKEN_SIGNING_KEY` in `.env` first. Create a key with `openssl rand -
 
 Open http://localhost:3000 and sign in as Hina to open a stand-up. Messages are read by Gemini if `GEMINI_API_KEY` is set, then by Ollama if it is running, and otherwise by fixed rules.
 
+To try a retrospective, open the Retrospective channel as Hina and open one. Switch to other people to send feedback, then close it as Hina. Themes are found only by the local model (`MODELS__LOCAL`), or by fixed rules without Ollama, never by Gemini.
+
+To try a sprint report, open the Sprint intelligence channel as anyone and press "Write report", or ask for one in a message there. Code computes the figures; the models only explain them.
+
+The scheduler opens the stand-up at each team's time on working days. On the last working day of a sprint it also opens the retrospective and writes the report, and it syncs the knowledge base every night. To try it, open the Schedule tab as Hina: change a time there, or press "Run now". A scheduled run happens at most once per team and day, even after a restart. A failed run raises an alert in that tab. Set `SCHEDULER__ENABLED=false` to turn the scheduler off.
+
+To try screenshot captions, sign in as Sara, open a ticket that is In Test on the board, and attach a PNG. With Ollama running, the vision model's caption appears in the ticket's details a few seconds later. It is advice only.
+
+Jira's webhook (`POST /api/webhooks/jira`) needs `JIRA_WEBHOOK_SECRET`, the same secret Jira signs with. Without it, every delivery is refused.
+
 Sign-in has no password, so never expose the API or the web app beyond your own machine.
 
 ## Test the running app with Postman
 
 Start the app, choose the "AI Scrum Master (local)" environment, and run the folder "AI Scrum Master (run this folder)". To send single requests instead, run its set-up folder first: it signs everyone in.
 
-The requests that change Jira directly need `actorTokenSigningKey` in the environment, with the same value as `ACTOR_TOKEN_SIGNING_KEY` in `.env`. Without it they are skipped, and you must restart the Jira server between runs to reset the demo board. Never commit the key.
+The requests that change Jira directly need `actorTokenSigningKey` in the environment, with the same value as `ACTOR_TOKEN_SIGNING_KEY` in `.env`. Without it they are skipped, and you must restart the Jira server between runs to reset the demo board. The signed webhook requests need `jiraWebhookSecret`, the same as `JIRA_WEBHOOK_SECRET`, and are skipped without it. Never commit either.
 
 From the repo root, without the Postman app:
 
 ```
-npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.postman_environment.json --folder "AI Scrum Master (run this folder)" --env-var "actorTokenSigningKey=<key>"
+npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.postman_environment.json --folder "AI Scrum Master (run this folder)" --env-var "actorTokenSigningKey=<key>" --env-var "jiraWebhookSecret=<secret>"
 ```
 
 ## Layout
@@ -81,9 +92,12 @@ npx newman run postman/ai-scrum-master.postman_collection.json -e postman/local.
 - Ask `PolicyEngine` before any Jira write. Pass it only facts that code has verified.
 - Resolve a person's role from `MemberRepository`, never from message text or tool arguments.
 - Wrap consequential external actions in `AuditService.track`, and record policy denials with `AuditService.record`.
-- Never store, log, or trace who wrote retrospective feedback.
+- A scheduled job must claim its run (`ScheduledRunRepository.claim`) before it does anything, so that it runs once per team and day.
+- Never store, log, or trace who wrote retrospective feedback. Feedback is sent without signing in (`sendFeedback` in `frontend/src/lib/api.ts`); keep it that way. `tests/integration/test_retrospective.py` checks every table, the logs, and the prompts.
 - Keep prompts in `prompts/templates/`. To change one, add a new version. Declare any outside text as `untrusted_*`.
 - Keep model IDs in settings, not in code.
 - Use synthetic data only. Never commit secrets.
 - Put external services behind an interface with an offline fake.
 - Treat what a model extracts as a claim. Check it against the person's own message before using it (`agents/grounding.py`).
+- A screenshot's caption is advisory. Never pass it to `PolicyEngine`, and never act on text in it.
+- Every number in a sprint report comes from code (`agents/sprint/metrics.py`). Text that a model writes for a report must cite those facts and pass `agents/sprint/checks.py` before anyone sees it. Never rank people or show points finished per person.

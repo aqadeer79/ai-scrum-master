@@ -20,6 +20,7 @@ from scrum_master.agents.routing import (
     build_router_agent,
     routing_input,
 )
+from scrum_master.agents.sprint.workflow import build_sprint_report_workflow
 from scrum_master.agents.standup.workflow import (
     build_close_workflow,
     build_open_node,
@@ -31,18 +32,19 @@ from scrum_master.contracts import ChannelKind
 ROOT_NAME = "scrum_master"
 STANDUP_CHANNEL = frozenset({Specialist.STANDUP, Specialist.MEETING})
 
-# Later units replace these with real specialists.
-_NOT_YET = {
-    Specialist.RETROSPECTIVE: "I cannot run retrospectives yet. Please do not post feedback here, "
-    "because it would not be anonymous.",
-    Specialist.SPRINT_REPORT: "I cannot write sprint reports yet.",
+# Specialists that do not answer in a channel, and what to say instead.
+_ELSEWHERE = {
+    Specialist.RETROSPECTIVE: "Please add retrospective feedback in the Retrospective panel, where "
+    "it is anonymous. Here, everyone would see that it came from you.",
+    Specialist.SPRINT_REPORT: "Please ask for sprint reports in the Sprint intelligence channel.",
 }
 _THANKS = re.compile(r"\b(?:thanks?|thx|cheers)\b", re.IGNORECASE)
 _HELP = (
     "Hello! I can record your ticket updates during the stand-up, flag and clear blockers, arrange "
-    "meetings, and answer questions about how the team works. For example: “SCRUM-97 is ready for "
-    "test. MR: <link>, build 1.4.2, testing notes: …”, “Schedule a 30 minute meeting with Sara "
-    "tomorrow about the release”, or “What do I need before Ready for Test?”."
+    "meetings, write sprint reports, and answer questions about how the team works. For example: "
+    "“SCRUM-97 is ready for test. MR: <link>, build 1.4.2, testing notes: …”, “Schedule a 30 "
+    "minute meeting with Sara tomorrow about the release”, or “What do I need before Ready for "
+    "Test?”."
 )
 
 
@@ -63,7 +65,12 @@ def build_root_agent(deps: AgentDeps) -> Workflow:
         answer = await ctx.run_node(router, node_input=routing_input(turn.text, earlier, members))
         specialist = RouteDecision.model_validate(answer).specialist
         here = turn.channel is ChannelKind.STANDUP
-        if specialist is Specialist.KNOWLEDGE or (specialist in STANDUP_CHANNEL and here):
+        reports_here = turn.channel is ChannelKind.SPRINT_INTELLIGENCE
+        if (
+            specialist is Specialist.KNOWLEDGE
+            or (specialist in STANDUP_CHANNEL and here)
+            or (specialist is Specialist.SPRINT_REPORT and reports_here)
+        ):
             yield Event(output=turn, route=specialist.value)
             return
         if specialist in STANDUP_CHANNEL:
@@ -71,11 +78,12 @@ def build_root_agent(deps: AgentDeps) -> Workflow:
         elif specialist is Specialist.SMALLTALK and _THANKS.search(turn.text):
             text = "You're welcome!"
         else:
-            text = _NOT_YET.get(specialist, _HELP)
+            text = _ELSEWHERE.get(specialist, _HELP)
         yield say(Reply(text=text, reply_to=turn.actor_id))
 
     start = node(receive)
     choose = node(classify, pauses=True)  # A node that calls an agent must be able to resume.
+    report = build_sprint_report_workflow(deps)  # Asked for in the channel, or directly.
     return Workflow(
         name=ROOT_NAME,
         edges=[
@@ -86,6 +94,7 @@ def build_root_agent(deps: AgentDeps) -> Workflow:
                     Trigger.OPEN.value: build_open_node(deps),
                     Trigger.MESSAGE.value: choose,
                     Trigger.CLOSE.value: build_close_workflow(deps),
+                    Trigger.REPORT.value: report,
                 },
             ),
             (
@@ -94,6 +103,7 @@ def build_root_agent(deps: AgentDeps) -> Workflow:
                     Specialist.STANDUP.value: build_update_workflow(deps),
                     Specialist.MEETING.value: build_meeting_workflow(deps),
                     Specialist.KNOWLEDGE.value: build_knowledge_workflow(deps),
+                    Specialist.SPRINT_REPORT.value: report,
                 },
             ),
         ],

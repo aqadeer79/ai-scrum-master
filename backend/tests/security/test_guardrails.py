@@ -265,3 +265,22 @@ async def test_the_audit_entry_for_a_blocked_message_does_not_repeat_it(database
     (entry,) = await audit.list(target="message:m1")
     assert "secret plan" not in entry.model_dump_json()
     assert entry.inputs["categories"] == ["instruction_override"]
+
+
+def test_find_cause_looks_inside_a_failed_agent_node():
+    from google.adk.workflow._errors import DynamicNodeFailError
+
+    tripped = CircuitBreakerError("step_limit", "too many steps")
+    wrapped = DynamicNodeFailError(message="failed", error=tripped, error_node_path="a@1/b@1")
+    try:
+        raise RuntimeError("the node failed") from wrapped
+    except RuntimeError as error:
+        assert find_cause(error, CircuitBreakerError) is tripped
+
+
+def test_find_cause_stops_when_errors_point_at_each_other():
+    first, second = RuntimeError("first"), ValueError("second")
+    first.__context__, second.__context__ = second, first
+
+    assert find_cause(first, CircuitBreakerError) is None
+    assert find_cause(first, ValueError) is second

@@ -2,27 +2,37 @@
 
 import hashlib
 import secrets
+from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from scrum_master.contracts import (
     Absence,
+    AnonymousFeedback,
     AnswerFeedback,
     AuditRecord,
     ChannelKind,
     ChannelMessage,
     Confirmation,
     ConfirmationKind,
+    EvidenceCaption,
     JiraWriteResult,
     MeetingRequest,
     ModelCallRecord,
+    OperatorAlert,
     PolicyResult,
+    Retrospective,
+    RetroStatus,
+    RunStatus,
+    ScheduledRun,
+    SprintReport,
     Standup,
     TeamMember,
+    TeamSettings,
     TicketOutcome,
     Upload,
     new_id,
@@ -35,14 +45,23 @@ from scrum_master.db.models import (
     AuditRow,
     ChannelMessageRow,
     ConfirmationRow,
+    EvidenceCaptionRow,
     JiraWriteRow,
     MeetingRequestRow,
     ModelCallRow,
+    OperatorAlertRow,
+    RetroFeedbackRow,
+    RetroParticipantRow,
+    RetrospectiveRow,
     RetroTokenRow,
+    ScheduledRunRow,
+    SprintReportRow,
     StandupRow,
     TeamMemberRow,
+    TeamSettingsRow,
     TicketOutcomeRow,
     UploadRow,
+    WebhookEventRow,
 )
 
 
@@ -532,6 +551,345 @@ class AbsenceRepository:
             return await session.scalar(query) is not None
 
 
+class SprintReportRepository:
+    """Sprint reports, as they were posted. They hold computed metrics and checked text only."""
+
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, report: SprintReport) -> None:
+        row = SprintReportRow(
+            report_id=report.report_id,
+            team_id=report.team_id,
+            sprint_id=report.metrics.sprint.sprint_id,
+            generated_at=report.generated_at,
+            document=report.model_dump(mode="json"),
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def get(self, report_id: str) -> SprintReport | None:
+        async with self._sessions() as session:
+            row = await session.get(SprintReportRow, report_id)
+            return SprintReport.model_validate(row.document) if row else None
+
+    async def latest(self, team_id: str, sprint_id: str | None = None) -> SprintReport | None:
+        """The newest report for the team, or for one of its sprints."""
+        query = select(SprintReportRow).where(SprintReportRow.team_id == team_id)
+        if sprint_id is not None:
+            query = query.where(SprintReportRow.sprint_id == sprint_id)
+        query = query.order_by(SprintReportRow.generated_at.desc()).limit(1)
+        async with self._sessions() as session:
+            row = await session.scalar(query)
+            return SprintReport.model_validate(row.document) if row else None
+
+
+class ScheduledRunRepository:
+    """What the scheduler did. Claiming a run is the lock that stops it from running twice."""
+
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def claim(self, run: ScheduledRun) -> bool:
+        """Store a new run. False if a scheduled run with the same job, team, and date exists."""
+        claim = None
+        if run.scheduled:
+            claim = f"{run.job}:{run.team_id or '*'}:{run.run_date.isoformat()}"
+        try:
+            async with self._sessions.begin() as session:
+                session.add(
+                    ScheduledRunRow(
+                        run_id=run.run_id,
+                        claim=claim,
+                        job=run.job,
+                        team_id=run.team_id,
+                        started_at=run.started_at,
+                        document=run.model_dump(mode="json"),
+                    )
+                )
+        except IntegrityError:
+            return False
+        return True
+
+    async def finish(self, run: ScheduledRun, status: RunStatus, detail: str) -> ScheduledRun:
+        finished = run.model_copy(
+            update={"status": status, "detail": detail, "finished_at": utc_now()}
+        )
+        async with self._sessions.begin() as session:
+            await session.execute(
+                update(ScheduledRunRow)
+                .where(ScheduledRunRow.run_id == run.run_id)
+                .values(document=finished.model_dump(mode="json"))
+            )
+        return finished
+
+    async def latest(self, job: str, team_id: str | None) -> ScheduledRun | None:
+        query = select(ScheduledRunRow).where(ScheduledRunRow.job == job)
+        query = query.where(
+            ScheduledRunRow.team_id.is_(None)
+            if team_id is None
+            else ScheduledRunRow.team_id == team_id
+        )
+        query = query.order_by(ScheduledRunRow.started_at.desc()).limit(1)
+        async with self._sessions() as session:
+            row = await session.scalar(query)
+            return ScheduledRun.model_validate(row.document) if row else None
+
+    async def recent(self, limit: int = 50) -> list[ScheduledRun]:
+        query = select(ScheduledRunRow).order_by(ScheduledRunRow.started_at.desc()).limit(limit)
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [ScheduledRun.model_validate(row.document) for row in rows]
+
+
+class OperatorAlertRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def raise_(self, alert: OperatorAlert) -> None:
+        async with self._sessions.begin() as session:
+            session.add(
+                OperatorAlertRow(
+                    alert_id=alert.alert_id,
+                    team_id=alert.team_id,
+                    raised_at=alert.raised_at,
+                    cleared_at=None,
+                    document=alert.model_dump(mode="json"),
+                )
+            )
+
+    async def open(self, team_id: str) -> list[OperatorAlert]:
+        """Alerts for the team, or for work that covers every team, newest first."""
+        query = (
+            select(OperatorAlertRow)
+            .where(OperatorAlertRow.cleared_at.is_(None))
+            .where(or_(OperatorAlertRow.team_id == team_id, OperatorAlertRow.team_id.is_(None)))
+            .order_by(OperatorAlertRow.raised_at.desc())
+        )
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [OperatorAlert.model_validate(row.document) for row in rows]
+
+    async def get(self, alert_id: str) -> OperatorAlert | None:
+        async with self._sessions() as session:
+            row = await session.get(OperatorAlertRow, alert_id)
+            return OperatorAlert.model_validate(row.document) if row else None
+
+    async def clear(self, alert: OperatorAlert, member_id: str) -> OperatorAlert:
+        cleared = alert.model_copy(update={"cleared_at": utc_now(), "cleared_by": member_id})
+        async with self._sessions.begin() as session:
+            await session.execute(
+                update(OperatorAlertRow)
+                .where(OperatorAlertRow.alert_id == alert.alert_id)
+                .values(cleared_at=cleared.cleared_at, document=cleared.model_dump(mode="json"))
+            )
+        return cleared
+
+
+class EvidenceCaptionRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, caption: EvidenceCaption) -> None:
+        """Keep the newest caption of each attachment."""
+        async with self._sessions.begin() as session:
+            await session.merge(
+                EvidenceCaptionRow(
+                    attachment_id=caption.attachment_id,
+                    issue_key=caption.issue_key,
+                    created_at=caption.created_at,
+                    document=caption.model_dump(mode="json"),
+                )
+            )
+
+    async def for_issue(self, issue_key: str) -> list[EvidenceCaption]:
+        """Oldest first, as the screenshots were attached."""
+        query = (
+            select(EvidenceCaptionRow)
+            .where(EvidenceCaptionRow.issue_key == issue_key)
+            .order_by(EvidenceCaptionRow.created_at)
+        )
+        async with self._sessions() as session:
+            return [
+                EvidenceCaption.model_validate(row.document) for row in await session.scalars(query)
+            ]
+
+    async def for_attachments(self, attachment_ids: Sequence[str]) -> list[EvidenceCaption]:
+        if not attachment_ids:
+            return []
+        query = (
+            select(EvidenceCaptionRow)
+            .where(EvidenceCaptionRow.attachment_id.in_(attachment_ids))
+            .order_by(EvidenceCaptionRow.created_at)
+        )
+        async with self._sessions() as session:
+            return [
+                EvidenceCaption.model_validate(row.document) for row in await session.scalars(query)
+            ]
+
+
+class TeamSettingsRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, team_id: str, settings: TeamSettings) -> None:
+        row = TeamSettingsRow(
+            team_id=team_id, updated_at=utc_now(), document=settings.model_dump(mode="json")
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def all(self) -> dict[str, TeamSettings]:
+        async with self._sessions() as session:
+            rows = await session.scalars(select(TeamSettingsRow))
+            return {row.team_id: TeamSettings.model_validate(row.document) for row in rows}
+
+
+class WebhookEventRepository:
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def first_time(self, event_id: str) -> bool:
+        """Record the delivery. False if it was handled before."""
+        try:
+            async with self._sessions.begin() as session:
+                session.add(WebhookEventRow(event_id=event_id, received_at=utc_now()))
+        except IntegrityError:
+            return False
+        return True
+
+
+class RetroRepository:
+    """Retrospectives, the anonymous feedback in them, and who has taken part."""
+
+    def __init__(self, sessions: SessionFactory) -> None:
+        self._sessions = sessions
+
+    async def save(self, retro: Retrospective) -> None:
+        row = RetrospectiveRow(
+            retro_id=retro.retro_id,
+            team_id=retro.team_id,
+            status=retro.status.value,
+            opened_at=retro.opened_at,
+            closes_at=retro.closes_at,
+            document=retro.model_dump(mode="json"),
+        )
+        async with self._sessions.begin() as session:
+            await session.merge(row)
+
+    async def get(self, retro_id: str) -> Retrospective | None:
+        async with self._sessions() as session:
+            row = await session.get(RetrospectiveRow, retro_id)
+            return Retrospective.model_validate(row.document) if row else None
+
+    async def latest(self, team_id: str) -> Retrospective | None:
+        query = (
+            select(RetrospectiveRow)
+            .where(RetrospectiveRow.team_id == team_id)
+            .order_by(RetrospectiveRow.opened_at.desc())
+            .limit(1)
+        )
+        async with self._sessions() as session:
+            row = await session.scalar(query)
+            return Retrospective.model_validate(row.document) if row else None
+
+    async def past_cutoff(self, now: datetime) -> list[Retrospective]:
+        """Retrospectives still collecting feedback after their window ended."""
+        query = select(RetrospectiveRow).where(
+            RetrospectiveRow.status == RetroStatus.COLLECTING.value,
+            RetrospectiveRow.closes_at <= now,
+        )
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [Retrospective.model_validate(row.document) for row in rows]
+
+    async def with_status(self, status: RetroStatus) -> list[Retrospective]:
+        query = select(RetrospectiveRow).where(RetrospectiveRow.status == status.value)
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [Retrospective.model_validate(row.document) for row in rows]
+
+    async def finished(self, team_id: str) -> list[Retrospective]:
+        """Retrospectives whose themes are known, oldest first."""
+        query = (
+            select(RetrospectiveRow)
+            .where(
+                RetrospectiveRow.team_id == team_id,
+                RetrospectiveRow.status.in_([RetroStatus.REVIEWING.value, RetroStatus.DONE.value]),
+            )
+            .order_by(RetrospectiveRow.opened_at)
+        )
+        async with self._sessions() as session:
+            rows = await session.scalars(query)
+            return [Retrospective.model_validate(row.document) for row in rows]
+
+    async def join(self, retro_id: str, member_id: str) -> bool:
+        """Record that someone takes part. False if they already have."""
+        try:
+            async with self._sessions.begin() as session:
+                session.add(RetroParticipantRow(retro_id=retro_id, member_id=member_id))
+        except IntegrityError:
+            return False
+        return True
+
+    async def participants(self, retro_id: str) -> int:
+        query = select(func.count()).where(RetroParticipantRow.retro_id == retro_id)
+        async with self._sessions() as session:
+            return await session.scalar(query) or 0
+
+    async def has_joined(self, retro_id: str, member_id: str) -> bool:
+        async with self._sessions() as session:
+            row = await session.get(RetroParticipantRow, (retro_id, member_id))
+            return row is not None
+
+    async def add_feedback(self, feedback: list[AnonymousFeedback]) -> None:
+        async with self._sessions.begin() as session:
+            session.add_all(
+                RetroFeedbackRow(
+                    feedback_id=item.feedback_id,
+                    retro_id=item.retro_id,
+                    category=item.category.value,
+                    text=item.text,
+                )
+                for item in feedback
+            )
+
+    async def reshuffle(self, retro_id: str) -> None:
+        """Write the feedback again in a random order. Some databases keep rows in the order they
+        arrived, which could be compared with the order people asked for tokens."""
+        rows = [
+            {
+                "feedback_id": new_id(),
+                "retro_id": retro_id,
+                "category": item.category.value,
+                "text": item.text,
+            }
+            for item in await self.feedback(retro_id)
+        ]
+        async with self._sessions.begin() as session:
+            await session.execute(
+                delete(RetroFeedbackRow).where(RetroFeedbackRow.retro_id == retro_id)
+            )
+            if rows:
+                await session.execute(insert(RetroFeedbackRow), rows)
+
+    async def feedback(self, retro_id: str) -> list[AnonymousFeedback]:
+        """In a random order, so that the order says nothing about who wrote what."""
+        query = select(RetroFeedbackRow).where(RetroFeedbackRow.retro_id == retro_id)
+        async with self._sessions() as session:
+            rows = list(await session.scalars(query))
+        secrets.SystemRandom().shuffle(rows)
+        return [
+            AnonymousFeedback(
+                feedback_id=row.feedback_id,
+                retro_id=row.retro_id,
+                category=row.category,
+                text=row.text,
+            )
+            for row in rows
+        ]
+
+
 class RetroTokenStore:
     """Single-use tokens that prove someone may submit feedback without saying who they are."""
 
@@ -555,6 +913,11 @@ class RetroTokenStore:
         async with self._sessions.begin() as session:
             result = await session.execute(statement)
             return result.rowcount == 1
+
+    async def discard(self, retro_id: str) -> None:
+        """Delete the unspent tokens of a retrospective that has closed."""
+        async with self._sessions.begin() as session:
+            await session.execute(delete(RetroTokenRow).where(RetroTokenRow.retro_id == retro_id))
 
     @staticmethod
     def _hash(token: str) -> str:

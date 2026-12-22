@@ -22,7 +22,7 @@ The team committed to 25 points. 8 points were added after the sprint started (S
 
 ## Defects
 
-Defects created: 2. Resolved: 2. Reopened: 1 (SCRUM-45).
+Defects in the sprint: 2. Raised during the sprint: 0. Resolved: 2. Reopened after reaching Done: 1 (SCRUM-45).
 
 ## Workload
 

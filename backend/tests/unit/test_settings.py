@@ -36,8 +36,9 @@ def test_jira_example_file_gives_the_defaults(monkeypatch):
 
 
 def test_main_settings_hold_no_jira_credentials():
+    """The webhook secret only checks that a request came from Jira. It cannot call Jira."""
     jira = {name for name in Settings.model_fields if "jira" in name}
-    assert jira == {"jira_mcp_url"}
+    assert jira == {"jira_mcp_url", "jira_webhook_secret"}
 
 
 def test_secrets_are_not_shown(monkeypatch):
