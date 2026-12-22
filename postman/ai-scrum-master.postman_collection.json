@@ -2123,7 +2123,8 @@
                       "const body = pm.response.json();",
                       "const reply = body[body.length - 1];",
                       "pm.test('Cites jira-policy#', () => pm.expect(reply.citations.map((c) => c.source_id).join()).to.include('jira-policy#'));",
-                      "pm.test('Answers Ali', () => pm.expect(reply.reply_to).to.equal('ali'));"
+                      "pm.test('Answers Ali', () => pm.expect(reply.reply_to).to.equal('ali'));",
+                      "pm.environment.set('answerId', reply.message_id);"
                     ]
                   }
                 }
@@ -6474,6 +6475,318 @@
                   "pm.test('Status 200', () => pm.response.to.have.status(200));"
                 ]
               }
+            }
+          ]
+        },
+        {
+          "name": "17. Quality dashboard",
+          "description": "Anyone can rate the assistant's answers. Only the Scrum Master sees the dashboard: cost, speed, cache hits, spend per stand-up and sprint, ratings, blocked messages, and flagged answers. Code computes every figure, and nothing in it says who asked or who rated.\n\nEvery run has a trace, which holds names, models, token counts, and timings, never what anyone wrote.",
+          "item": [
+            {
+              "name": "Ali rates an answer down",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Kept', () => { pm.expect(body.rating).to.equal('down'); pm.expect(body.message_id).to.equal(pm.environment.get('answerId')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/messages/{{answerId}}/rating",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rating\": \"down\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "The answer from folder 10. Rating it again replaces the rating."
+              },
+              "response": []
+            },
+            {
+              "name": "A message that does not exist cannot be rated",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Explains why', () => pm.expect(pm.response.json().detail).to.include('no such answer'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/messages/no-such-message/rating",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rating\": \"up\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ]
+              },
+              "response": []
+            },
+            {
+              "name": "Ali cannot see the dashboard",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Explains why', () => pm.expect(pm.response.json().detail).to.include('Scrum Master'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/quality/report",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina sees cost and speed",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Counts model calls by task', () => { pm.expect(body.model_calls).to.be.above(0); pm.expect(body.tasks.map((t) => t.task)).to.include('routing'); });",
+                      "pm.test('Has spend per stand-up', () => pm.expect(body.standups.length).to.be.above(0));",
+                      "pm.test('Lists runs', () => pm.expect(body.traces.length).to.be.above(0));",
+                      "const run = body.traces.find((t) => t.model_calls > 0) || body.traces[0];",
+                      "pm.environment.set('runId', run.run_id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/quality/operations?days=7",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina opens a run's trace",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Every step of the run', () => { pm.expect(body.length).to.be.above(0); body.forEach((s) => pm.expect(s.run_id).to.equal(pm.environment.get('runId'))); });",
+                      "pm.test('Holds no message text', () => { const all = JSON.stringify(body); pm.expect(all).to.not.include('Ready for Test?'); pm.expect(all).to.not.include('testing notes'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/quality/runs/{{runId}}/spans",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina sees the quality report",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Counts the rating', () => pm.expect(body.rated_down).to.be.above(0));",
+                      "const flagged = body.flagged.find((f) => f.answer_id === pm.environment.get('answerId'));",
+                      "pm.test('Flags the answer, by role', () => { pm.expect(flagged.reasons).to.include('rated_down'); pm.expect(flagged.asked_by_role).to.equal('dev'); pm.expect(JSON.stringify(flagged)).to.not.include('\"ali\"'); });",
+                      "pm.test('Counts the refusals', () => pm.expect(body.guardrails.map((g) => g.rail)).to.include('scope'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/quality/report?days=7",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
+              "name": "Hina promotes it to the golden set",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('A knowledge question for a developer', () => { pm.expect(body.question).to.equal('What do I need before Ready for Test?'); pm.expect(body.role).to.equal('dev'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/quality/answers/{{answerId}}/promote",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"answer\": \"A merge-request link, a testable build version, and testing notes.\",\n  \"passages\": [\n    \"needs a merge-request link\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "description": "It reaches tests/golden/kb.jsonl when someone runs python -m evals.golden export and commits the file."
+              },
+              "response": []
+            },
+            {
+              "name": "The answer shows as promoted",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Promoted', () => pm.expect(body.flagged.find((f) => f.answer_id === pm.environment.get('answerId')).promoted).to.equal(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/quality/report?days=7",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{hinaToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
             }
           ]
         }
