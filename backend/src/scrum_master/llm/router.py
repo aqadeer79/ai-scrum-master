@@ -25,6 +25,7 @@ from scrum_master.llm.providers import (
     OfflineProvider,
     Provider,
     create_provider,
+    runs_in_ollama,
 )
 
 logger = logging.getLogger(__name__)
@@ -92,7 +93,7 @@ class ModelRouter:
             ModelTier.FRONTIER: [models.frontier, *cloud, models.local],
         }[route.tier]
         if route.private:
-            chain = [model for model in chain if not model.startswith("gemini-")]
+            chain = [model for model in chain if runs_in_ollama(model)]
         return list(dict.fromkeys(chain))
 
     async def generate(self, task: ModelTask, request: LlmRequest) -> LlmResponse:
@@ -204,7 +205,7 @@ class ModelRouter:
                     run.count_tokens(input_tokens, output_tokens)
 
     def _timeout(self, model: str, route: Route) -> float:
-        if model.startswith("gemini-") or route.tier is ModelTier.GUARD:
+        if not runs_in_ollama(model) or route.tier is ModelTier.GUARD:
             return route.timeout_seconds
         return max(route.timeout_seconds, self._settings.local_timeout_seconds)
 

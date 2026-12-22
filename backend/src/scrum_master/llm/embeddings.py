@@ -13,6 +13,7 @@ import httpx
 from google.genai import Client, errors, types
 
 from scrum_master.config.settings import Settings
+from scrum_master.llm.providers import runs_in_ollama
 from scrum_master.llm.words import tokenize
 
 BATCH = 64
@@ -122,7 +123,7 @@ class HashingEmbedder:
 def create_embedders(settings: Settings) -> list[Embedder]:
     """The configured model first, then the offline stand-in."""
     model, embedders = settings.models.embedding, []
-    if not model.startswith("gemini-"):
+    if runs_in_ollama(model):
         embedders.append(OllamaEmbedder(settings.ollama_url, model))
     elif settings.gemini_api_key:
         client = Client(vertexai=False, api_key=settings.gemini_api_key.get_secret_value())
