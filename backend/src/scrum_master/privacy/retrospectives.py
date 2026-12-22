@@ -207,7 +207,7 @@ class RetroService:
         budget = BudgetSettings(
             max_model_calls=len(comments) * 3 + 12, max_graph_steps=40, max_tokens=500_000
         )
-        with start_run(budget, f"retro-{retro_id}", retro.team_id):
+        with start_run(budget, f"retro-{retro_id}", retro.team_id, "retro_analysis"):
             found = await analyse(self._deps, comments, names)
         retro = retro.model_copy(
             update={

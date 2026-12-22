@@ -13,6 +13,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import StringConstraints
 
 from scrum_master.application import Application
 from scrum_master.channels.base import (
@@ -23,6 +24,7 @@ from scrum_master.channels.base import (
 )
 from scrum_master.contracts import (
     ActivityEvent,
+    AnswerFeedback,
     AnswerRequest,
     AuditRecord,
     BoardView,
@@ -32,14 +34,19 @@ from scrum_master.contracts import (
     EvidenceCaption,
     FeedbackReceipt,
     FeedbackSubmission,
+    GoldenCase,
     IssueKey,
     JiraWriteResult,
     KnowledgeSyncReport,
     MemberSummary,
     OpenRetroRequest,
+    OperationsReport,
     OperatorAlert,
     OverrideRequest,
     PostMessageRequest,
+    PromoteRequest,
+    QualityReport,
+    RatingRequest,
     RequestId,
     Retrospective,
     RetroToken,
@@ -49,6 +56,7 @@ from scrum_master.contracts import (
     ScheduleEntry,
     SignedIn,
     SignInRequest,
+    SpanRecord,
     Sprint,
     SprintReport,
     SprintReportRequest,
@@ -88,6 +96,8 @@ def create_api(application: Application) -> FastAPI:
         application.scheduler.stop()
         for task in tasks:
             task.cancel()
+        await application.sampler.drain()
+        await application.traces.flush()
 
     api = FastAPI(title="AI Scrum Master", lifespan=lifespan)
     api.state.application = application
@@ -559,6 +569,45 @@ async def list_audit(
 ) -> list[AuditRecord]:
     """The most recent entries, oldest first."""
     return await app.audit_log.list(target=target, action_id=action_id, limit=limit)
+
+
+# Ratings and the quality dashboard (R30, R31)
+
+Days = Annotated[int, Query(ge=1, le=90)]
+# An assistant's message is "<run ID>:<number>", and runs have IDs such as "retro-<ID>".
+StoredId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9:._-]{1,120}$")]
+
+
+@router.post("/messages/{message_id}/rating")
+async def rate_message(
+    app: App, member: Member, message_id: StoredId, body: RatingRequest
+) -> AnswerFeedback:
+    """A thumbs up or down on one of the assistant's messages. Rating again replaces it."""
+    return await app.quality.rate(member, message_id, body)
+
+
+@router.get("/quality/operations")
+async def operations_report(app: App, member: ScrumMaster, days: Days = 7) -> OperationsReport:
+    return await app.quality.operations(member.team_id, days)
+
+
+@router.get("/quality/report")
+async def quality_report(app: App, member: ScrumMaster, days: Days = 7) -> QualityReport:
+    return await app.quality.quality(member.team_id, days)
+
+
+@router.get("/quality/runs/{run_id}/spans")
+async def run_spans(app: App, member: ScrumMaster, run_id: StoredId) -> list[SpanRecord]:
+    """One run's trace, without content."""
+    return await app.quality.spans(member.team_id, run_id)
+
+
+@router.post("/quality/answers/{answer_id}/promote")
+async def promote_answer(
+    app: App, member: ScrumMaster, answer_id: StoredId, body: PromoteRequest
+) -> GoldenCase:
+    """Keep a failed answer as a knowledge question, for `python -m evals.golden export`."""
+    return await app.quality.promote(member, answer_id, body)
 
 
 @router.get("/activity")

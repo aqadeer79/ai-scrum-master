@@ -19,7 +19,7 @@ from scrum_master.agents.knowledge.sources import (
 )
 from scrum_master.agents.nodes import node
 from scrum_master.agents.turns import Reply, Turn, say
-from scrum_master.contracts import ModelTask, Role, Ticket
+from scrum_master.contracts import ModelTask, Role, SampledAnswer, Ticket
 from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.llm.embeddings import EmbeddingError
 from scrum_master.rag.knowledge_base import Passage
@@ -73,6 +73,15 @@ def build_knowledge_workflow(deps: AgentDeps) -> Workflow:
         checked = await answer(ctx, deps, material.role, turn.text, sources, turn.team_id)
         if checked.citations and not sources.uses_jira:
             await _remember(deps, material, checked)
+        if checked.citations and sources.can_judge(checked.citations):
+            deps.on_answer(
+                SampledAnswer(
+                    question_id=turn.message_id,
+                    team_id=turn.team_id,
+                    answer=checked.text,
+                    sources=sources.render(),
+                )
+            )
         yield say(_reply(checked, turn))
 
     return Workflow(

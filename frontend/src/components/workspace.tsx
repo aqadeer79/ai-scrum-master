@@ -7,6 +7,7 @@ import { useWorkspace } from "@/lib/use-workspace";
 import { ActivityPanel } from "./activity-panel";
 import { AuditPanel } from "./audit-panel";
 import { BoardPanel } from "./board-panel";
+import { QualityPanel } from "./quality-panel";
 import { SchedulePanel } from "./schedule-panel";
 import { Conversation } from "./conversation";
 import { StandupBar } from "./standup-bar";
@@ -23,8 +24,11 @@ const PANELS = {
   activity: "Activity",
   audit: "Audit",
   schedule: "Schedule",
+  quality: "Quality",
 } as const;
 type PanelName = keyof typeof PANELS;
+// Only the Scrum Master sees the costs, the ratings, and the flagged answers.
+const LEAD_ONLY: PanelName[] = ["quality"];
 
 /** Which audit entries to show. */
 export interface AuditFilter {
@@ -142,7 +146,9 @@ export function Workspace({ session, members, onSwitch, onSignOut }: Props) {
         className={`min-h-0 min-w-0 flex-col border-line bg-surface lg:flex lg:border-l ${panelOpen ? "flex" : "hidden"}`}
       >
         <div role="tablist" aria-label="Details" className="flex border-b border-line px-2">
-          {(Object.keys(PANELS) as PanelName[]).map((name) => (
+          {(Object.keys(PANELS) as PanelName[])
+            .filter((name) => me.role === "scrum_master" || !LEAD_ONLY.includes(name))
+            .map((name) => (
             <button
               key={name}
               type="button"
@@ -173,6 +179,9 @@ export function Workspace({ session, members, onSwitch, onSignOut }: Props) {
           )}
           {panel === "activity" && <ActivityPanel events={workspace.activity} />}
           {panel === "schedule" && <SchedulePanel me={me} workspace={workspace} />}
+          {panel === "quality" && me.role === "scrum_master" && (
+            <QualityPanel workspace={workspace} />
+          )}
           {panel === "audit" && (
             <AuditPanel
               workspace={workspace}

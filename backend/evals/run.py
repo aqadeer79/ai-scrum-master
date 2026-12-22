@@ -38,7 +38,11 @@ from evals.agents import (
     run_trajectory,
 )
 from scrum_master.agents.offline import OFFLINE_HANDLERS
-from scrum_master.config.settings import SchedulerSettings, Settings
+from scrum_master.config.settings import SchedulerSettings, Settings, get_settings
+from scrum_master.contracts import EvalRun
+from scrum_master.db.bootstrap import prepare_database
+from scrum_master.db.engine import Database
+from scrum_master.db.repositories import EvalRunRepository
 from scrum_master.llm.router import ModelRouter
 from tests.support.app import fresh_team
 from tests.support.jira import SIGNING_KEY
@@ -155,13 +159,40 @@ async def _main(live: bool) -> dict[str, Any]:
         return await evaluate(live, Path(folder))
 
 
+async def save(summary: dict[str, Any], database: Database) -> EvalRun:
+    """Keep the summary in the app's database, where the Quality tab shows the latest one."""
+    run = EvalRun(
+        mode=summary["mode"],
+        passed=summary["passed"],
+        finished_at=datetime.fromisoformat(summary["finished_at"]),
+        summary=summary,
+    )
+    await EvalRunRepository(database.sessions).add(run)
+    return run
+
+
+async def _save(summary: dict[str, Any]) -> None:
+    database = Database.from_settings(get_settings())
+    try:
+        await prepare_database(database)
+        await save(summary, database)
+    finally:
+        await database.dispose()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--live", action="store_true", help="use the local models in Ollama")
+    parser.add_argument(
+        "--save", action="store_true", help="also keep the summary in the app's database"
+    )
     arguments = parser.parse_args()
     logging.basicConfig(level=logging.WARNING)
     summary = asyncio.run(_main(arguments.live))
     path = write(summary)
+    if arguments.save:
+        asyncio.run(_save(summary))
+        print("Saved the summary for the Quality tab")
     for name, passed in summary["gates"].items():
         print(f"{'pass' if passed else 'FAIL'}  {name}")
     print(f"Wrote {path}")

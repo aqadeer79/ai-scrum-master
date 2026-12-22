@@ -10,7 +10,13 @@ from scrum_master.audit.service import AuditService
 from scrum_master.calendar.base import CalendarClient
 from scrum_master.config.settings import Settings
 from scrum_master.config.teams import TeamDirectory
-from scrum_master.contracts import GuardrailVerdict, TeamConfig, TeamMember, utc_now
+from scrum_master.contracts import (
+    GuardrailVerdict,
+    SampledAnswer,
+    TeamConfig,
+    TeamMember,
+    utc_now,
+)
 from scrum_master.db.repositories import (
     AbsenceRepository,
     ChannelMessageRepository,
@@ -50,6 +56,8 @@ class AgentDeps:
     # Tools that the knowledge agent may choose, besides searching the documents.
     knowledge_toolsets: Sequence[BaseToolset] = ()
     on_verdict: Callable[[GuardrailVerdict], None] = field(default=lambda _: None)
+    # Told of each fresh knowledge answer, so that a sample can be judged for faithfulness.
+    on_answer: Callable[[SampledAnswer], object] = field(default=lambda _: None)
     # Told when an agent starts or finishes: its name, and "started" or how long it took.
     on_agent: Callable[[str, int | None], None] = field(default=lambda *_: None)
     now: Callable[[], datetime] = field(default=utc_now)

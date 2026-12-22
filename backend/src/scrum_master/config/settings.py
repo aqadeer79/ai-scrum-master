@@ -77,6 +77,11 @@ DEFAULT_ROUTES: dict[ModelTask, Route] = {
 }
 
 
+class QualitySettings(BaseModel):
+    # The share of fresh knowledge answers that the judge scores for faithfulness (§9).
+    sample_rate: Annotated[float, Field(ge=0, le=1)] = 0.1
+
+
 class CacheSettings(BaseModel):
     """The semantic cache in front of knowledge answers."""
 
@@ -133,6 +138,7 @@ class Settings(BaseSettings):
         max_model_calls=24, max_graph_steps=30, max_tokens=150_000
     )
     semantic_cache: CacheSettings = CacheSettings()
+    quality: QualitySettings = QualitySettings()
 
     # The documents that the knowledge base is built from.
     knowledge_folder: Path = REPO_ROOT / "docs" / "team"

@@ -109,6 +109,17 @@ class KnowledgeBase:
                 return await self._first_build()
             return await self._update(live.name, self._embedder_for(live))
 
+    async def current_gate(self) -> dict | None:
+        """The live collection's quality gate, for the dashboard. Builds nothing."""
+        live = await self._store.live()
+        if live is None:
+            return None
+        return {
+            "collection": live.name,
+            "embedding_model": live.embedding_model,
+            **(live.gate or {}),
+        }
+
     async def live(self) -> Collection:
         """The collection that questions go to. The first question builds it if need be."""
         if self._pinned:

@@ -82,7 +82,11 @@ class OfflineProvider:
         prompt = "\n\n".join(filter(None, [request.config.system_instruction, text]))
         reply = self._handlers[task](prompt)
         answer = types.Content(role="model", parts=[types.Part(text=reply)])
-        return LlmResponse(content=answer)
+        # The rules use no tokens. Saying so keeps ADK's metrics from warning about each call.
+        used = types.GenerateContentResponseUsageMetadata(
+            prompt_token_count=0, candidates_token_count=0
+        )
+        return LlmResponse(content=answer, usage_metadata=used)
 
 
 def create_provider(model: str, settings: Settings) -> Provider | None:
