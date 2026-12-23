@@ -43,7 +43,7 @@ def build_knowledge_agent(
         return {
             "sources": [
                 {
-                    "source_id": item.citation.source_id,
+                    "label": sources.label(item.citation.source_id),
                     "title": item.citation.title,
                     "text": wrap_untrusted(item.text, DOCUMENT_TAG),
                 }
@@ -78,7 +78,8 @@ def build_knowledge_agent(
         text = "\n".join(fact.text for fact in metrics.facts)
         title = f"{metrics.sprint.name} figures, computed from Jira"
         sources.add_source(Source(citation=Citation(source_id=source_id, title=title), text=text))
-        return {"source_id": source_id, "title": title, "text": wrap_untrusted(text, TICKET_TAG)}
+        label = sources.label(source_id)
+        return {"label": label, "title": title, "text": wrap_untrusted(text, TICKET_TAG)}
 
     async def remember_tickets(
         tool: BaseTool, args: dict[str, Any], tool_context: ToolContext, tool_response: Any
@@ -92,7 +93,7 @@ def build_knowledge_agent(
             sources.add_tickets([args, tool_response])
 
     request = to_request(
-        load_prompt("knowledge_answer", 2).render(
+        load_prompt("knowledge_answer", 3).render(
             asker_role=role.value, sources=sources.render(), question=question
         )
     )
