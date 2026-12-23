@@ -1067,11 +1067,6 @@ class RetroRepository:
         async with self._sessions() as session:
             return await session.scalar(query) or 0
 
-    async def has_joined(self, retro_id: str, member_id: str) -> bool:
-        async with self._sessions() as session:
-            row = await session.get(RetroParticipantRow, (retro_id, member_id))
-            return row is not None
-
     async def add_feedback(self, feedback: list[AnonymousFeedback]) -> None:
         async with self._sessions.begin() as session:
             session.add_all(
