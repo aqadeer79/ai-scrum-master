@@ -74,7 +74,7 @@ class Drafts(BaseModel):
 
 
 def extraction_chain(deps: AgentDeps) -> Runnable[dict[str, str], StandupExtraction]:
-    prompt = load_prompt("standup_extraction", 1)
+    prompt = load_prompt("standup_extraction", 2)
     return RunnableLambda(lambda values: prompt.render(**values)) | structured_model(
         deps.router, ModelTask.STANDUP_EXTRACTION, StandupExtraction
     )
