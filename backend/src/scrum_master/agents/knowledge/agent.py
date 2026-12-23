@@ -93,7 +93,7 @@ def build_knowledge_agent(
             sources.add_tickets([args, tool_response])
 
     request = to_request(
-        load_prompt("knowledge_answer", 3).render(
+        load_prompt("knowledge_answer", 4).render(
             asker_role=role.value, sources=sources.render(), question=question
         )
     )
