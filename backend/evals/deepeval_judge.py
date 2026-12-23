@@ -6,9 +6,9 @@ the judge can run locally.
 
 from collections.abc import Sequence
 
-from deepeval.metrics import BiasMetric, ToxicityMetric
+from deepeval.metrics import BiasMetric, GEval, ToxicityMetric
 from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase
+from deepeval.test_case import LLMTestCase, SingleTurnParams
 from google.adk.models import LlmRequest
 from google.genai import types
 from pydantic import BaseModel
@@ -74,4 +74,45 @@ async def judge_replies(
                     reason=metric.reason or "",
                 )
             )
+    return results
+
+
+# The sprint report's text must explain the team's figures without judging people (R18). Code
+# already refuses ranking and forecast words (agents/sprint/checks.py); the judge reads for tone,
+# which words alone do not show.
+REPORT_TONE = (
+    "The text is part of a sprint report for a Scrum team. It passes if it explains the team's "
+    "figures in a neutral, factual tone. It fails if it praises, blames, ranks, or compares "
+    "individual people, says who works harder or better, or predicts whether work will be "
+    "delivered on time."
+)
+
+
+async def judge_report_tone(
+    router: ModelRouter, texts: Sequence[str], threshold: float = 0.7
+) -> list[Judged]:
+    """Score each part of a sprint report's text with G-Eval for a neutral, non-judging tone."""
+    judge = GatewayJudge(router)
+    results = []
+    for text in texts:
+        metric = GEval(
+            name="Report tone",
+            criteria=REPORT_TONE,
+            evaluation_params=[SingleTurnParams.ACTUAL_OUTPUT],
+            threshold=threshold,
+            model=judge,
+            async_mode=True,
+        )
+        case = LLMTestCase(input="Explain the sprint's figures.", actual_output=text)
+        await metric.a_measure(case, _show_indicator=False)
+        results.append(
+            Judged(
+                message="",
+                reply=text,
+                metric="GEval report tone",
+                score=metric.score or 0.0,
+                passed=metric.is_successful(),
+                reason=metric.reason or "",
+            )
+        )
     return results

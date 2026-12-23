@@ -3,6 +3,9 @@
     uv run python -m evals.ragas_report [--collection kb_v2] [--limit 10]
 
 The answers come from the configured models, through the same workflow that answers people.
+Faithfulness, answer relevancy, and context recall are gated, with Recall@3 (§9). Context
+precision, answer correctness, and context entity recall are reported beside them, without a
+gate.
 The judge is `MODELS__JUDGE`, for example `MODELS__JUDGE=gemma4:12b` to judge locally. Scores
 go to `evals/reports/` as a CSV file, and the gate result is stored on the collection, where
 `scrum_master.rag.manage swap` reads it.
@@ -31,7 +34,14 @@ from google.genai import types
 from pydantic import SecretStr
 from ragas.embeddings.base import BaseRagasEmbedding
 from ragas.llms.base import InstructorBaseRagasLLM
-from ragas.metrics.collections import AnswerRelevancy, ContextRecall, Faithfulness
+from ragas.metrics.collections import (
+    AnswerCorrectness,
+    AnswerRelevancy,
+    ContextEntityRecall,
+    ContextPrecisionWithReference,
+    ContextRecall,
+    Faithfulness,
+)
 
 from evals.golden import GoldenQuestion, check_retrieval, load_golden
 from scrum_master.agents.deps import AgentDeps
@@ -143,9 +153,13 @@ async def score(
     deps: AgentDeps, team_id: str, samples: Sequence[Sample], embedder: Embedder
 ) -> None:
     judge = Judge(deps.router)
+    embeddings = JudgeEmbeddings(embedder)
     faithfulness = Faithfulness(llm=judge)
-    relevancy = AnswerRelevancy(llm=judge, embeddings=JudgeEmbeddings(embedder))
+    relevancy = AnswerRelevancy(llm=judge, embeddings=embeddings)
+    correctness = AnswerCorrectness(llm=judge, embeddings=embeddings)
     recall = ContextRecall(llm=judge)
+    precision = ContextPrecisionWithReference(llm=judge)
+    entities = ContextEntityRecall(llm=judge)
     for number, sample in enumerate(samples, start=1):
         question = sample.question
         logger.info("Question %s of %s: %s", number, len(samples), question.id)
@@ -158,26 +172,40 @@ async def score(
                 if not question.answerable:
                     continue
                 if not sample.contexts or reply.text == FALLBACK:
-                    sample.scores = dict.fromkeys(("faithfulness", "answer_relevancy"), 0.0)
-                    sample.scores["context_recall"] = 0.0 if not sample.contexts else math.nan
+                    sample.scores = dict.fromkeys(ANSWER_SCORES, 0.0)
+                    context = 0.0 if not sample.contexts else math.nan
+                    sample.scores |= dict.fromkeys(CONTEXT_SCORES, context)
                     continue
                 inputs = {"user_input": question.question, "response": without_citations(reply)}
+                found = {
+                    "user_input": question.question,
+                    "retrieved_contexts": sample.contexts,
+                    "reference": question.answer,
+                }
                 sample.scores = {
                     "faithfulness": (
                         await faithfulness.ascore(**inputs, retrieved_contexts=sample.contexts)
                     ).value,
                     "answer_relevancy": (await relevancy.ascore(**inputs)).value,
-                    "context_recall": (
-                        await recall.ascore(
-                            user_input=question.question,
-                            retrieved_contexts=sample.contexts,
-                            reference=question.answer,
+                    "answer_correctness": (
+                        await correctness.ascore(**inputs, reference=question.answer)
+                    ).value,
+                    "context_recall": (await recall.ascore(**found)).value,
+                    "context_precision": (await precision.ascore(**found)).value,
+                    "context_entity_recall": (
+                        await entities.ascore(
+                            reference=question.answer, retrieved_contexts=sample.contexts
                         )
                     ).value,
                 }
         except ModelError as error:
             sample.error = str(error)
             logger.warning("Could not score %s: %s", question.id, error)
+
+
+# Scores of the answer, which are 0 when it is the fallback, and scores of the passages found.
+ANSWER_SCORES = ("faithfulness", "answer_relevancy", "answer_correctness")
+CONTEXT_SCORES = ("context_recall", "context_precision", "context_entity_recall")
 
 
 def without_citations(reply: Reply) -> str:
@@ -212,7 +240,7 @@ def _mean(values: list[float]) -> float:
 
 def write_csv(samples: Sequence[Sample], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    names = ["faithfulness", "answer_relevancy", "context_recall"]
+    names = [*ANSWER_SCORES, *CONTEXT_SCORES]
     with path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(["id", "role", "question", "answer", *names, "error"])
@@ -270,7 +298,7 @@ async def evaluate(
     scored = [sample for sample in samples if sample.question.answerable]
     scores = {
         name: _mean([sample.scores.get(name, math.nan) for sample in scored])
-        for name in ("faithfulness", "answer_relevancy", "context_recall")
+        for name in (*ANSWER_SCORES, *CONTEXT_SCORES)
     }
     scores["recall_at_3"] = retrieval.recall_at_k
     guessed = [
