@@ -17,14 +17,24 @@ _CREDENTIAL_NAMES = (
 # `issue_key`, or `input_tokens`, which an operator needs in order to read the audit trail.
 _SECRET_NAME = re.compile(rf"(?:^|[_\-.])(?:{_CREDENTIAL_NAMES})$|^token$", re.IGNORECASE)
 
+PRIVATE_KEY = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.DOTALL
+)
+# Recognisable tokens: Google, GitHub, Atlassian, AWS, OpenAI-style, Slack, and JWT.
+KNOWN_TOKEN = re.compile(
+    r"\b(?:AIza[\w-]{30,}|AQ\.[\w-]{20,}|ya29\.[\w-]+|GOCSPX-[\w-]+"
+    r"|gh[pousr]_\w{20,}|github_pat_\w{20,}|ATATT[\w=-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}"
+    r"|sk-[\w-]{16,}|xox[abprs]-[\w-]{10,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)"
+)
+
+
+def is_secret_name(name: str) -> bool:
+    """Whether a setting or field with this name holds a credential."""
+    return _SECRET_NAME.search(name) is not None
+
+
 _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (
-        re.compile(
-            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
-            re.DOTALL,
-        ),
-        REDACTED,
-    ),
+    (PRIVATE_KEY, REDACTED),
     # Headers: hide the whole value, whatever the scheme.
     (
         re.compile(
@@ -44,15 +54,7 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         rf"\1{REDACTED}",
     ),
-    # Recognisable tokens: Google, GitHub, Atlassian, AWS, OpenAI-style, Slack, and JWT.
-    (
-        re.compile(
-            r"\b(?:AIza[\w-]{30,}|AQ\.[\w-]{20,}|ya29\.[\w-]+|GOCSPX-[\w-]+"
-            r"|gh[pousr]_\w{20,}|github_pat_\w{20,}|ATATT[\w=-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}"
-            r"|sk-[\w-]{16,}|xox[abprs]-[\w-]{10,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)"
-        ),
-        REDACTED,
-    ),
+    (KNOWN_TOKEN, REDACTED),
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), REDACTED_EMAIL),
 )
 
@@ -70,7 +72,7 @@ def redact(value: Any) -> Any:
     if isinstance(value, Mapping):
         return {
             redact_text(str(name)): (
-                REDACTED if item is not None and _SECRET_NAME.search(str(name)) else redact(item)
+                REDACTED if item is not None and is_secret_name(str(name)) else redact(item)
             )
             for name, item in value.items()
         }
