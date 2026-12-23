@@ -2,7 +2,9 @@
 
     uv run python -m evals.ragas_report [--collection kb_v2] [--limit 10]
 
-The answers come from the configured models, through the same workflow that answers people.
+The answers come from the configured models, through the same workflow that answers people,
+with the synthetic Jira board in this process: the golden answers are about its sprints, and the
+scores must not depend on whichever Jira server happens to be running.
 Faithfulness, answer relevancy, and context recall are gated, with Recall@3 (§9). Context
 precision, answer correctness, and context entity recall are reported beside them, without a
 gate.
@@ -55,6 +57,8 @@ from scrum_master.config.settings import BudgetSettings, Settings, get_settings
 from scrum_master.contracts import ModelTask, Role, new_id
 from scrum_master.db.bootstrap import prepare_database
 from scrum_master.db.engine import Database
+from scrum_master.jira_mcp.backends.fake import FakeJiraBackend
+from scrum_master.jira_mcp.server import create_server, create_services
 from scrum_master.llm.budget import start_run
 from scrum_master.llm.embeddings import Embedder, Purpose, create_embedders
 from scrum_master.llm.providers import ModelError
@@ -63,6 +67,7 @@ from scrum_master.observability.logs import configure_logging
 from scrum_master.plugins.guardrails import GuardrailPlugin
 from scrum_master.rag.gate import GateReport, assess
 from scrum_master.rag.store import KnowledgeStore
+from scrum_master.security.actor_token import ActorTokens
 
 logger = logging.getLogger(__name__)
 REPORTS = Path(__file__).resolve().parent / "reports"
@@ -274,7 +279,11 @@ async def evaluate(
             update={"actor_token_signing_key": SecretStr(secrets.token_hex(32))}
         )
     embedders = embedders or create_embedders(settings)
-    application = create_application(settings, database, router=router, embedders=embedders)
+    tokens = ActorTokens(settings.actor_token_signing_key)
+    jira = create_server(create_services(database, FakeJiraBackend(), tokens))
+    application = create_application(
+        settings, database, jira_server=jira, router=router, embedders=embedders
+    )
     store = KnowledgeStore(database.sessions)
     target = await store.get(collection) if collection else await store.live()
     if target is None:
