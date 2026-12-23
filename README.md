@@ -66,6 +66,25 @@ Open http://localhost:3000 and sign in as Hina, the Scrum Master. Everyone else 
 
 Sign-in has no password, so never expose the API or the web app beyond your own machine.
 
+## Settings
+
+Settings come from `.env` (copy `.env.example`); the Jira server reads `.env.jira` (copy `.env.jira.example`). Only `ACTOR_TOKEN_SIGNING_KEY` is required. Every outside service is optional, with an offline stand-in.
+
+| Setting | What it does | Without it |
+|---|---|---|
+| `GEMINI_API_KEY` | Uses the paid Gemini API for the fast and frontier tiers | The local models answer |
+| `.env.jira` with `JIRA_BACKEND=cloud`, `JIRA_SITE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Connects a real Jira Cloud site | The synthetic demo board |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `_CLIENT_SECRET`, `_REFRESH_TOKEN` | Books real Google Calendar invites with Meet links | A fake calendar with synthetic free and busy times |
+| `JIRA_WEBHOOK_SECRET` | Accepts Jira's signed webhooks | Every webhook is refused |
+
+**Model tiers.** Each task uses a tier, and each tier names a model: `MODELS__GUARD` (ShieldGemma), `MODELS__LOCAL` (Gemma), `MODELS__FAST` and `MODELS__FAST_FALLBACK` (Gemini), `MODELS__FRONTIER` (Gemini), `MODELS__JUDGE` for evaluations, `MODELS__VISION` for screenshots, and `MODELS__EMBEDDING` for the knowledge base. The defaults are in `backend/src/scrum_master/config/settings.py`. A model whose name starts with `gemini-` uses the Gemini API, and any other runs in Ollama. If a model fails, the next one in its tier's chain answers, and finally, for most tasks, the fixed rules. The judge never falls back, so that scores stay comparable. Retrospectives use only local models, whatever is set.
+
+**Budgets.** Each run is limited to 8 model calls, 12 workflow steps, and 50,000 tokens (`BUDGETS__*`), and a sprint report to 24, 30, and 150,000 (`REPORT_BUDGETS__*`). A run that goes over is stopped and handed to the Scrum Master. Costs are computed from the prices in the settings and shown on the Quality tab. Set a budget alert on the Google Cloud billing account behind the Gemini key too: the app cannot see what Google bills.
+
+**Schedule.** Each team's stand-up time, window, working days, and retrospective and report times are in `TEAMS`. The Scrum Master can change them on the Schedule tab. `SCHEDULER__ENABLED=false` turns the scheduler off.
+
+**Synthetic data.** The team, its board, and the documents in `docs/team/` come from one generator: `uv run python -m scrum_master.synthetic.generator` writes the documents again. Sprint 14, the running sprint, is 14–27 December 2026.
+
 ## Check it
 
 From `backend/`:
@@ -82,7 +101,9 @@ From `frontend/`:
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ```
 
-The tests and the evaluation gates need no credentials or models. `evals.run --live` runs the same evaluations against the local models. CI runs all of this on every pull request.
+The tests and the evaluation gates need no credentials or models. `evals.run --live` runs the same evaluations against the local models. CI runs all of this on every pull request, and a test scans every committed file for keys and tokens.
+
+With Ollama running, `uv run pytest tests/evals --run-live-evals` also has DeepEval judge replies for bias and toxicity, and sprint reports for a tone that does not judge people. `MODELS__JUDGE=gemma4:12b uv run python -m evals.ragas_report` scores the knowledge base with RAGAS: faithfulness, answer relevancy, and context recall are gated, and context precision, answer correctness, and context entity recall are reported.
 
 The Postman collection in `postman/` tests the running app. [`AGENTS.md`](AGENTS.md) says how to run it.
 
