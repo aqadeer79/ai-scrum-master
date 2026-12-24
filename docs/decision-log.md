@@ -34,6 +34,12 @@ A summary of the decisions that shape the AI Scrum Master, and of where the buil
 | 2026-12-22 | Answers promoted from the Quality tab reach CI after a person exports and commits them. | A person reviews every new golden case. |
 | 2026-12-22 | The Postman collection is kept, although the plan's stack removed Postman. | It tests the running app end to end, the Jira server included, and CI does not depend on it. |
 | 2026-12-22 | Ollama runs on the host by default; a second Compose file runs it in a container. | On a Mac, Ollama in a container cannot use the GPU. |
+| 2026-12-21 | Nothing is streamed, the sprint report included. | Text is shown only after it passes the checks, and a streamed draft would show what may then be refused. |
+| 2026-12-23 | The model sees each source under a short label, such as [S2], and code maps labels back to source IDs. | With IDs, the model cited `jira-policy#3` for the rule TP-3, which was in `jira-policy#9`, so a correct answer was refused. |
+| 2026-12-23 | The stand-up extraction prompt (v2) says which evidence a developer, QA, and a release give, and the extraction gate counts evidence that nobody gave. | With v1, the local model filed a merge-request link as a test environment, so policy refused the demo's move to Ready for Test. |
+| 2026-12-23 | No ADK `MemoryService`; the knowledge base is the team's long-term memory. | A memory service stores whole sessions, and retrospective sessions must never be stored. The knowledge base holds only the team's documents, closed stand-up summaries, confirmed retrospective actions, sprint reports, and solved blockers. |
+| 2026-12-23 | Stored session events are replayed to resume a run, but sessions cannot be rewound. | Rewinding a session cannot undo a Jira write or a posted message, so it would mislead. |
+| 2026-12-23 | DeepEval's PII metric is not used. | It would flag the team's own synthetic names in ordinary replies. The redaction rail and the red team's personal-data cases cover personal data. |
 | Deferred | The Google Chat adapter (U12). | Google Chat needs a paid Workspace. |
 
 ## Not yet tested

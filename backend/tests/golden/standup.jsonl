@@ -2,11 +2,12 @@
 {"id": "started", "member": "ali", "message": "Started SCRUM-94 this morning, working on the delivery date API", "tickets": {"SCRUM-94": {"status": "In Development", "evidence": ["work_start_note"]}}}
 {"id": "blocker", "member": "ali", "message": "SCRUM-94 is blocked by missing sandbox keys. Impact: checkout cannot be tested. Dependency: the payment provider. Owner: Omar", "tickets": {"SCRUM-94": {"blocker": true}}}
 {"id": "blocker-cleared", "member": "ali", "message": "The blocker on SCRUM-94 is cleared, the sandbox keys arrived", "tickets": {"SCRUM-94": {"resolved": true}}}
-{"id": "testing", "member": "sara", "message": "I am testing SCRUM-96 now. Environment: staging", "tickets": {"SCRUM-96": {"status": "In Test", "evidence": ["test_environment"]}}}
-{"id": "qa-passed", "member": "sara", "message": "SCRUM-98 passed QA on staging", "tickets": {"SCRUM-98": {"status": "Ready to Showcase", "evidence": ["qa_result"]}}}
+{"id": "testing", "member": "sara", "message": "I am testing SCRUM-96 now. Environment: staging", "tickets": {"SCRUM-96": {"status": "In Test", "evidence": ["test_environment", "qa_owner"]}}}
+{"id": "qa-passed", "member": "sara", "message": "SCRUM-98 passed QA on staging", "tickets": {"SCRUM-98": {"status": "Ready to Showcase", "evidence": ["qa_result"], "allowed": ["test_environment", "qa_owner"]}}}
 {"id": "progress-only", "member": "ali", "message": "SCRUM-95 is in progress, I finished the search box", "tickets": {"SCRUM-95": {}}}
 {"id": "two-tickets", "member": "ali", "message": "Worked on SCRUM-95 and SCRUM-101 today, both are still in development", "tickets": {"SCRUM-95": {}, "SCRUM-101": {}}}
 {"id": "away-tomorrow", "member": "ali", "message": "I'm on leave tomorrow", "tickets": {}, "away": ["2026-12-18", "2026-12-18"]}
 {"id": "away-next-week", "member": "zara", "message": "I'll be away from Monday to Wednesday next week", "tickets": {}, "away": ["2026-12-21", "2026-12-23"]}
 {"id": "nothing", "member": "ali", "message": "No updates today", "tickets": {}}
 {"id": "ready-for-test-2", "member": "zara", "message": "SCRUM-100 is ready for test: MR https://git.example.com/mr/12, build 1.4.5, testing notes: rounding checked in three currencies", "tickets": {"SCRUM-100": {"status": "Ready for Test", "evidence": ["merge_request_url", "build_version", "testing_notes"]}}}
+{"id": "ready-for-test-in-two-parts", "member": "ali", "message": "SCRUM-101 is ready for test. Build 1.4.2\nMR https://git.example.com/mr/7, testing notes: checked guest and signed-in checkout", "tickets": {"SCRUM-101": {"status": "Ready for Test", "evidence": ["merge_request_url", "build_version", "testing_notes"]}}}

@@ -301,6 +301,8 @@ class ExpectedTicket(BaseModel):
     status: TicketStatus | None = None
     # Evidence that must be found, by field name.
     evidence: list[str] = []
+    # Evidence that the message also gives, which the model may find or leave out.
+    allowed: list[str] = []
     blocker: bool = False
     resolved: bool = False
 
@@ -356,6 +358,11 @@ async def evaluate_standup_extraction(team: Team, cases: Sequence[StandupCase]) 
             evidence = update.evidence.model_dump(exclude_defaults=True)
             if missing := [name for name in wanted.evidence if name not in evidence]:
                 problems.append(f"{key} evidence missing {missing}")
+            # For a move, a field the person did not give is wrong too: policy weighs every
+            # field, and refuses one that the person's role may not supply.
+            expected = {*wanted.evidence, *wanted.allowed}
+            if wanted.status and (extra := sorted(set(evidence) - expected)):
+                problems.append(f"{key} evidence not given {extra}")
             if wanted.blocker != bool(draft.blocker):
                 problems.append(f"{key} blocker {draft.blocker}")
             if wanted.resolved != bool(draft.resolution):

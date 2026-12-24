@@ -22,7 +22,10 @@ The messages below work in both modes.
    - Without Docker: stop the Jira server and the web API, delete `scrum.db` and `scrum_retro.db`, and start both again.
    - Either way, the Jira server starts with the demo board in its starting state, and the semantic cache starts empty.
 2. **Get the models ready.** From `backend/`, run `uv run python -m scrum_master.llm.local_models --warm`. This pulls any missing model and loads each one. Ollama unloads a model after five idle minutes unless `OLLAMA_KEEP_ALIVE` is longer, so warm the models again an hour before.
-3. **Put fresh scores on the dashboard.** From `backend/`, run `uv run python -m evals.run --live --save`. Drop `--live` if Ollama is not running.
+3. **Put fresh scores on the dashboard.** From `backend/`:
+   - `uv run python -m evals.run --live --save` for the gates. Drop `--live` if Ollama is not running.
+   - `MODELS__JUDGE=gemma4:12b uv run python -m evals.ragas_report` for the knowledge base's scores. It needs Ollama, and takes about an hour and a half with the local judge; add `--limit 10` for a quicker, rougher score.
+   - Both write to the database that `DATABASE_URL` names, in the environment or in `.env`. With Docker it must be `postgresql+psycopg://scrum:scrum@localhost:5432/scrum`, as in `.env.example`, so that they reach the containers' database.
 4. **Open one browser tab per person,** at http://localhost:3000: Hina, Ali, Sara, Omar, and Zara. Each tab keeps its own sign-in. Use "Signed in as" to switch a tab to someone else.
 5. **Rehearse twice, end to end,** and time each act. Then reset again (step 1).
 6. **Record a backup video** of the whole run, and keep a clip per act.

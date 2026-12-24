@@ -280,10 +280,12 @@ async def test_the_knowledge_agent_reads_a_sprints_figures(team):
     found = await tool("Sprint 13")
     missing = await tool("Sprint 99")
 
-    assert found["source_id"] == "report-sprint-13"
+    assert found["label"] == "S1"
     assert "Sprint 13 (closed) completed 35 story points." in found["text"]
     assert sources.uses_jira  # Live figures, so the answer is never reused.
-    assert "report-sprint-13" in sources.render()
+    assert sources.render().startswith("[S1] Sprint 13 figures, computed from Jira")
+    answer, _ = sources.check("Velocity was 35 [S1].")
+    assert [c.source_id for c in answer.citations] == ["report-sprint-13"]
     assert missing == {"error": "There is no sprint called Sprint 99."}
 
 

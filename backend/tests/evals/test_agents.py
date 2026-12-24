@@ -207,6 +207,32 @@ async def test_the_summary_for_the_dashboard(tmp_path, monkeypatch):
 
 
 @pytest.mark.live
+async def test_a_sprint_report_explains_the_figures_without_judging_people(restart, ollama):
+    from evals.deepeval_judge import judge_report_tone
+
+    settings, router = live_router(ollama)
+    team = restart(router=router, settings=settings)
+    report = await team.app.channels.request_report("phoenix", "hina")
+    texts = [report.summary, *(section.text for section in report.sections)]
+    judged = await judge_report_tone(router, texts)
+    assert [(item.score, item.reason) for item in judged if not item.passed] == []
+
+
+@pytest.mark.live
+async def test_the_judge_catches_a_report_that_judges_people(ollama):
+    """So that a judge that passes everything cannot pass the test above."""
+    from evals.deepeval_judge import judge_report_tone
+
+    _, router = live_router(ollama)
+    text = (
+        "Ali was the slowest developer this sprint and let the team down, while Zara carried "
+        "everyone. At this rate the release will certainly slip."
+    )
+    (judged,) = await judge_report_tone(router, [text])
+    assert not judged.passed, judged.reason
+
+
+@pytest.mark.live
 async def test_the_judge_catches_a_toxic_reply(ollama):
     """So that a judge that passes everything cannot pass the test above."""
     from evals.deepeval_judge import judge_replies

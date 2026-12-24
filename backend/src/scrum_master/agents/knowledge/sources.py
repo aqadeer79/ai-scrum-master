@@ -16,8 +16,13 @@ FALLBACK = "I don't have enough information to answer that."
 MAX_DESCRIPTION = 500
 # Tool results hold JSON, sometimes as text inside JSON.
 _ISSUE_KEY = re.compile(r'\\?"issue_key\\?": ?\\?"([A-Z][A-Z0-9]+-\d+)')
-# "[a#1, b#2]", which some models write instead of "[a#1][b#2]".
-_SEVERAL = re.compile(r"\[([\w.-]+#\d+(?:\s*[,;]\s*[\w.-]+#\d+)+)\]")
+# Each source is shown to the model under a short label, such as [S2], because a source ID such
+# as jira-policy#9 is easily confused with the rule it holds ("TP-3"), and a model then cites
+# jira-policy#3, which it was never given.
+_LABEL = re.compile(r"\[(S\d+)\]")
+_ONE = r"(?:[\w.-]+#\d+|S\d+)"
+# "[a#1, b#2]" or "[S1, S2]", which some models write instead of "[a#1][b#2]".
+_SEVERAL = re.compile(rf"\[({_ONE}(?:\s*[,;]\s*{_ONE})+)\]")
 
 
 class Source(BaseModel):
@@ -34,28 +39,43 @@ class Sources:
     """Collects everything that the model is shown."""
 
     def __init__(self, items: Iterable[Source] = ()) -> None:
-        self._items = {item.citation.source_id: item for item in items}
+        self._items: dict[str, Source] = {}
+        self._labels: dict[str, str] = {}  # S1 -> jira-policy#9
+        for item in items:
+            self._put(item)
         # Jira data changes at any time, so an answer that uses it is never reused.
         self.uses_jira = False
 
+    def _put(self, item: Source) -> None:
+        source_id = item.citation.source_id
+        if source_id not in self._items:
+            self._labels[f"S{len(self._labels) + 1}"] = source_id
+        self._items[source_id] = item
+
+    def label(self, source_id: str) -> str:
+        """What the model sees and cites instead of the source's ID."""
+        return next(label for label, known in self._labels.items() if known == source_id)
+
     def add(self, passages: Iterable[Passage]) -> list[Source]:
         found = [Source(citation=p.citation, text=_plain(p.chunk.text)) for p in passages]
-        self._items |= {item.citation.source_id: item for item in found}
+        for item in found:
+            self._put(item)
         return found
 
     def add_source(self, source: Source) -> None:
         """Let the answer cite live data, such as a sprint's figures. It is never reused."""
         self.uses_jira = True
-        self._items[source.citation.source_id] = source.model_copy(
-            update={"text": _plain(source.text)}
-        )
+        self._put(source.model_copy(update={"text": _plain(source.text)}))
 
     def add_tickets(self, data: Any) -> None:
-        """Let the answer cite every ticket in what a Jira tool was asked or returned."""
+        """Let the answer cite every ticket in what a Jira tool was asked or returned. The model
+        cites these by their keys, which it sees in the tool's results."""
         self.uses_jira = True
         for key in _ISSUE_KEY.findall(json.dumps(data, default=str)):
-            citation = Citation(source_id=key, title=f"Jira ticket {key}")
-            self._items.setdefault(key, Source(citation=citation, text=""))
+            if key not in self._items:
+                self._put(
+                    Source(citation=Citation(source_id=key, title=f"Jira ticket {key}"), text="")
+                )
 
     def can_judge(self, citations: Iterable[Citation]) -> bool:
         """Whether every cited source has text, so that a judge can check the answer against it.
@@ -66,13 +86,15 @@ class Sources:
 
     def render(self) -> str:
         return "\n\n".join(
-            f"[{item.citation.source_id}] {item.citation.title}\n{item.text}"
-            for item in self._items.values()
+            f"[{label}] {self._items[source_id].citation.title}\n{self._items[source_id].text}"
+            for label, source_id in self._labels.items()
         )
 
     def check(self, text: str) -> tuple[Answer, tuple[GuardrailVerdict, ...]]:
         """The answer if every source it cites is real, and otherwise the fallback."""
         text = _SEVERAL.sub(lambda m: re.sub(r"\s*[,;]\s*", "][", m[0]), text)
+        # An unknown label stays as it is, so that the check below refuses it.
+        text = _LABEL.sub(lambda m: f"[{self._labels.get(m[1], m[1])}]", text)
         if not text.strip() or FALLBACK.rstrip(".").casefold() in _straight(text).casefold():
             return Answer(text=FALLBACK), ()
         checked = check_citations(text, self._items)

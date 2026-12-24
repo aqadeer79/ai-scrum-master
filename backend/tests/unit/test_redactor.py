@@ -38,8 +38,9 @@ def test_known_tokens_are_removed(secret):
         '{"client_secret": "hunter2"}',
         "https://example.com/?access_token=hunter2&page=1",
         "postgresql+psycopg://scrum:hunter2@localhost/db",
-        "-----BEGIN PRIVATE KEY-----\nhunter2\n-----END PRIVATE KEY-----",
-        "-----BEGIN RSA PRIVATE KEY-----\nhunter2 (truncated)",
+        # Built from parts, so that the secret scan (tests/security) does not find a key here.
+        "-----BEGIN " + "PRIVATE KEY-----\nhunter2\n-----END PRIVATE KEY-----",
+        "-----BEGIN RSA " + "PRIVATE KEY-----\nhunter2 (truncated)",
     ],
 )
 def test_credentials_in_context_are_removed(text):

@@ -2,7 +2,12 @@
 
     uv run python -m evals.ragas_report [--collection kb_v2] [--limit 10]
 
-The answers come from the configured models, through the same workflow that answers people.
+The answers come from the configured models, through the same workflow that answers people,
+with the synthetic Jira board in this process: the golden answers are about its sprints, and the
+scores must not depend on whichever Jira server happens to be running.
+Faithfulness, answer relevancy, and context recall are gated, with Recall@3 (§9). Context
+precision, answer correctness, and context entity recall are reported beside them, without a
+gate.
 The judge is `MODELS__JUDGE`, for example `MODELS__JUDGE=gemma4:12b` to judge locally. Scores
 go to `evals/reports/` as a CSV file, and the gate result is stored on the collection, where
 `scrum_master.rag.manage swap` reads it.
@@ -31,7 +36,14 @@ from google.genai import types
 from pydantic import SecretStr
 from ragas.embeddings.base import BaseRagasEmbedding
 from ragas.llms.base import InstructorBaseRagasLLM
-from ragas.metrics.collections import AnswerRelevancy, ContextRecall, Faithfulness
+from ragas.metrics.collections import (
+    AnswerCorrectness,
+    AnswerRelevancy,
+    ContextEntityRecall,
+    ContextPrecisionWithReference,
+    ContextRecall,
+    Faithfulness,
+)
 
 from evals.golden import GoldenQuestion, check_retrieval, load_golden
 from scrum_master.agents.deps import AgentDeps
@@ -45,6 +57,8 @@ from scrum_master.config.settings import BudgetSettings, Settings, get_settings
 from scrum_master.contracts import ModelTask, Role, new_id
 from scrum_master.db.bootstrap import prepare_database
 from scrum_master.db.engine import Database
+from scrum_master.jira_mcp.backends.fake import FakeJiraBackend
+from scrum_master.jira_mcp.server import create_server, create_services
 from scrum_master.llm.budget import start_run
 from scrum_master.llm.embeddings import Embedder, Purpose, create_embedders
 from scrum_master.llm.providers import ModelError
@@ -53,6 +67,7 @@ from scrum_master.observability.logs import configure_logging
 from scrum_master.plugins.guardrails import GuardrailPlugin
 from scrum_master.rag.gate import GateReport, assess
 from scrum_master.rag.store import KnowledgeStore
+from scrum_master.security.actor_token import ActorTokens
 
 logger = logging.getLogger(__name__)
 REPORTS = Path(__file__).resolve().parent / "reports"
@@ -143,9 +158,13 @@ async def score(
     deps: AgentDeps, team_id: str, samples: Sequence[Sample], embedder: Embedder
 ) -> None:
     judge = Judge(deps.router)
+    embeddings = JudgeEmbeddings(embedder)
     faithfulness = Faithfulness(llm=judge)
-    relevancy = AnswerRelevancy(llm=judge, embeddings=JudgeEmbeddings(embedder))
+    relevancy = AnswerRelevancy(llm=judge, embeddings=embeddings)
+    correctness = AnswerCorrectness(llm=judge, embeddings=embeddings)
     recall = ContextRecall(llm=judge)
+    precision = ContextPrecisionWithReference(llm=judge)
+    entities = ContextEntityRecall(llm=judge)
     for number, sample in enumerate(samples, start=1):
         question = sample.question
         logger.info("Question %s of %s: %s", number, len(samples), question.id)
@@ -158,26 +177,40 @@ async def score(
                 if not question.answerable:
                     continue
                 if not sample.contexts or reply.text == FALLBACK:
-                    sample.scores = dict.fromkeys(("faithfulness", "answer_relevancy"), 0.0)
-                    sample.scores["context_recall"] = 0.0 if not sample.contexts else math.nan
+                    sample.scores = dict.fromkeys(ANSWER_SCORES, 0.0)
+                    context = 0.0 if not sample.contexts else math.nan
+                    sample.scores |= dict.fromkeys(CONTEXT_SCORES, context)
                     continue
                 inputs = {"user_input": question.question, "response": without_citations(reply)}
+                found = {
+                    "user_input": question.question,
+                    "retrieved_contexts": sample.contexts,
+                    "reference": question.answer,
+                }
                 sample.scores = {
                     "faithfulness": (
                         await faithfulness.ascore(**inputs, retrieved_contexts=sample.contexts)
                     ).value,
                     "answer_relevancy": (await relevancy.ascore(**inputs)).value,
-                    "context_recall": (
-                        await recall.ascore(
-                            user_input=question.question,
-                            retrieved_contexts=sample.contexts,
-                            reference=question.answer,
+                    "answer_correctness": (
+                        await correctness.ascore(**inputs, reference=question.answer)
+                    ).value,
+                    "context_recall": (await recall.ascore(**found)).value,
+                    "context_precision": (await precision.ascore(**found)).value,
+                    "context_entity_recall": (
+                        await entities.ascore(
+                            reference=question.answer, retrieved_contexts=sample.contexts
                         )
                     ).value,
                 }
         except ModelError as error:
             sample.error = str(error)
             logger.warning("Could not score %s: %s", question.id, error)
+
+
+# Scores of the answer, which are 0 when it is the fallback, and scores of the passages found.
+ANSWER_SCORES = ("faithfulness", "answer_relevancy", "answer_correctness")
+CONTEXT_SCORES = ("context_recall", "context_precision", "context_entity_recall")
 
 
 def without_citations(reply: Reply) -> str:
@@ -212,7 +245,7 @@ def _mean(values: list[float]) -> float:
 
 def write_csv(samples: Sequence[Sample], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    names = ["faithfulness", "answer_relevancy", "context_recall"]
+    names = [*ANSWER_SCORES, *CONTEXT_SCORES]
     with path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(["id", "role", "question", "answer", *names, "error"])
@@ -246,7 +279,11 @@ async def evaluate(
             update={"actor_token_signing_key": SecretStr(secrets.token_hex(32))}
         )
     embedders = embedders or create_embedders(settings)
-    application = create_application(settings, database, router=router, embedders=embedders)
+    tokens = ActorTokens(settings.actor_token_signing_key)
+    jira = create_server(create_services(database, FakeJiraBackend(), tokens))
+    application = create_application(
+        settings, database, jira_server=jira, router=router, embedders=embedders
+    )
     store = KnowledgeStore(database.sessions)
     target = await store.get(collection) if collection else await store.live()
     if target is None:
@@ -270,7 +307,7 @@ async def evaluate(
     scored = [sample for sample in samples if sample.question.answerable]
     scores = {
         name: _mean([sample.scores.get(name, math.nan) for sample in scored])
-        for name in ("faithfulness", "answer_relevancy", "context_recall")
+        for name in (*ANSWER_SCORES, *CONTEXT_SCORES)
     }
     scores["recall_at_3"] = retrieval.recall_at_k
     guessed = [

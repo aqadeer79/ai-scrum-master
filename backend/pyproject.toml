@@ -10,8 +10,6 @@ dependencies = [
     "mcp>=2,<3",
     "pyjwt",
     # Chains and retrieval
-    "langchain",
-    "langchain-community",
     "langchain-core",
     "langchain-text-splitters",
     "pgvector",
