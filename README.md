@@ -4,6 +4,7 @@ A proof of concept of an assistant that takes routine administration off a Scrum
 
 Everything here is synthetic: the team ("Team Phoenix"), its Jira board, and its documents. It is built with Google ADK, FastAPI, Next.js, Postgres with pgvector, Gemini, and Gemma models in Ollama.
 
+- [`docs/setup.md`](docs/setup.md): how to set up the project on your machine, step by step.
 - [`plan.md`](plan.md): the requirements, the design, and the decision log (§12).
 - [`docs/demo-script.md`](docs/demo-script.md): the 15-minute demo, click by click.
 - [`docs/pitch-one-pager.md`](docs/pitch-one-pager.md): the case for a pilot.
