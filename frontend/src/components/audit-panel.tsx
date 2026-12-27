@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AuditRecord } from "@/contracts";
-import { type AuditedAction, groupByAction, sentence, show, timeOf } from "@/lib/format";
+import { type AuditedAction, groupByAction, outcomeOf, sentence, show, timeOf } from "@/lib/format";
 import type { WorkspaceState } from "@/lib/use-workspace";
 import { Button, Problem, Tag, type Tone } from "./ui";
 import type { AuditFilter } from "./workspace";
 
-const TONES: Record<AuditRecord["outcome"], Tone> = {
+const TONES: Record<ReturnType<typeof outcomeOf>, Tone> = {
   started: "plain",
   succeeded: "good",
   denied: "warn",
+  blocked: "warn",
   failed: "bad",
 };
 
@@ -81,7 +81,7 @@ function AuditCard({ action, nameOf }: { action: AuditedAction; nameOf: Props["n
           {sentence(last.action)}{" "}
           <span className="font-normal break-all text-muted">{last.target}</span>
         </p>
-        <Tag tone={TONES[last.outcome]}>{last.outcome}</Tag>
+        <Tag tone={TONES[outcomeOf(last)]}>{outcomeOf(last)}</Tag>
       </div>
       <p className="text-muted">
         {nameOf(last.requested_by)} at {timeOf(last.occurred_at)}
@@ -122,7 +122,7 @@ function AuditCard({ action, nameOf }: { action: AuditedAction; nameOf: Props["n
           )}
           <div>
             <dt className="inline text-muted">Steps: </dt>
-            <dd className="inline">{entries.map((entry) => entry.outcome).join(", ")}</dd>
+            <dd className="inline">{entries.map(outcomeOf).join(", ")}</dd>
           </div>
           <div>
             <dt className="inline text-muted">Audit reference: </dt>

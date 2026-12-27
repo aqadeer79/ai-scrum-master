@@ -34,6 +34,15 @@ export function sentence(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** "1 comment", "2 comments". */
+export const countOf = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** What an audited action came to. A guardrail that stops a message has done its job, so its
+ * entry does not read as a failure. */
+export const outcomeOf = (record: AuditRecord): AuditRecord["outcome"] | "blocked" =>
+  record.action === "guardrail_block" ? "blocked" : record.outcome;
+
 /** Minutes and seconds left, such as "4:09". */
 export function countdown(until: string, now: number): string {
   const seconds = Math.max(0, Math.round((Date.parse(until) - now) / 1000));

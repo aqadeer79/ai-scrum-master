@@ -1236,6 +1236,10 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
 - `2026-12-27` Demo dates moved by one week, for the demo on 29 December 2026:
   - Sprint 14 now runs from 2026-12-21 to 2027-01-03 (`ACTIVE_SPRINT_START` in `synthetic/generator.py`), so the demo is on its day 9 of 14. The past sprints, `docs/team/`, the tests' clock, and the golden sets moved with it, by whole weeks, so weekdays are unchanged. Sprint reports now also say that SCRUM-94 has not started, because the sprint is more than half over.
   - The pitch and the decision log now quote the full RAGAS run of 2026-12-23, which passed its gate. They had kept an earlier run's scores.
+  - The ten scenes were run in Chrome, one tab per person, on SQLite with `gemma4:12b`, `shieldgemma:2b`, and `embeddinggemma`. All passed except the outage in Scene 9. For that step the API was restarted with no Ollama to reach, rather than quitting Ollama. "How long is the stand-up open?" then got the fallback, because the search by words alone covers only 0.53 of it, under the 0.6 bar. The script now asks "When does the stand-up close?", and `test_demo.py` takes the embedding model away for that step, which it did not do before.
+  - **Fix:** "The assistant is working on it…" disappeared as soon as the stream sent the person's message back, so a wait of 12 to 27 seconds showed nothing. It now stays until the reply.
+  - Smaller fixes: a blocked message reads "blocked" in the audit panel, not "failed"; "1 comments" and a doubled full stop are gone; and the Next.js development badge no longer covers the signed-in name.
+  - Limits: a sprint report takes 76 seconds with the local model, so the script starts it early. Gemini, Jira Cloud, Google Calendar, and the Docker images were not part of this run.
 
 ---
 

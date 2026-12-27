@@ -370,8 +370,8 @@ def _describe_themes(retro: Retrospective, found: Analysis, members: dict[str, T
         ]
     if retro.unthemed_count:
         lines.append(
-            f"{retro.unthemed_count} comments did not share a theme with another, so they are "
-            "not shown on their own."
+            "Not shown on their own, because no other comment shared the theme: "
+            f"{retro.unthemed_count}."
         )
     if found.template:
         lines.append("These themes are built from counts, because the model's wording failed.")

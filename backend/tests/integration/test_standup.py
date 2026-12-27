@@ -193,12 +193,13 @@ async def test_a_blocker_needs_all_four_details(team, standup):
 
 
 async def test_ae11_a_similar_past_blocker_is_recalled_with_its_solution(team, standup):
-    (reply, *_) = await team.say(
+    (reply, *rest) = await team.say(
         "ali",
-        "SCRUM-101 is blocked by the integration env Redis timeouts. Impact: checkout tests fail. "
-        "Dependency: the Redis cluster. Owner: Omar",
+        "SCRUM-101 is blocked by Redis timeouts in the integration env. "
+        "Impact: checkout tests fail. Dependency: the Redis cluster. Owner: Omar",
     )
     assert "SCRUM-101 is flagged as blocked" in reply.text
+    assert not any(".." in other.text for other in rest)
     assert "SCRUM-42 in Sprint 11" in reply.text
     assert "Raised the Redis connection pool from 10 to 50" in reply.text
     assert [item.source_id for item in reply.citations] == ["blocker-scrum-42#1"]
