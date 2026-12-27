@@ -22,8 +22,8 @@ SPRINT = {
     "id": 14,
     "name": "Sprint 14",
     "state": "active",
-    "startDate": "2026-12-14T04:00:00.000Z",
-    "endDate": "2026-12-27T04:00:00.000Z",
+    "startDate": "2026-12-21T04:00:00.000Z",
+    "endDate": "2027-01-03T04:00:00.000Z",
 }
 
 
@@ -37,7 +37,7 @@ def issue(number: int, status: str = "In Development", kind: str = "Story", **fi
             "issuetype": {"name": kind},
             "assignee": {"accountId": "acc-ali"},
             "issuelinks": [],
-            "created": "2026-12-10T09:00:00.000+0500",
+            "created": "2026-12-17T09:00:00.000+0500",
             "duedate": None,
             "cf-sprint": [SPRINT],
             "cf-points": 5.0,
@@ -106,7 +106,7 @@ class JiraStub:
             return _ok([{"id": key, "name": name} for key, name in names.items()])
         if path.endswith("/board/1/sprint"):
             closed = SPRINT | {"id": 13, "name": "Sprint 13", "state": "closed"}
-            closed |= {"startDate": "2026-11-30T04:00:00.000Z"}
+            closed |= {"startDate": "2026-12-07T04:00:00.000Z"}
             undated = {"id": 15, "name": "Later", "state": "future"}
             return self._page(request, "values", [closed, SPRINT, undated])
         if path.endswith("/search/jql"):
@@ -158,7 +158,7 @@ class JiraStub:
             comment = {
                 "id": str(len(item["comments"]) + 1),
                 "author": {"accountId": "acc-bot"},
-                "created": "2026-12-17T09:00:00.000+0000",
+                "created": "2026-12-24T09:00:00.000+0000",
             }
             item["comments"].append(comment | body)
             return _ok(comment | body, 201)

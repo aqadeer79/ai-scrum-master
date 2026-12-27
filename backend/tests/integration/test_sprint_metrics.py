@@ -16,7 +16,7 @@ from scrum_master.security.actor_token import Consumer
 from scrum_master.synthetic.generator import generate
 from tests.support.jira import TOKENS
 
-TODAY = date(2026, 12, 17)  # Day 4 of Sprint 14.
+TODAY = date(2026, 12, 24)  # Day 4 of Sprint 14.
 MEMBERS = {member.member_id: member for member in generate().members}
 
 
@@ -102,7 +102,7 @@ async def test_the_running_sprint(reader):
 
 
 async def test_late_in_the_sprint_unstarted_work_is_a_risk(reader):
-    _, risks = await metrics_for(reader, today=date(2026, 12, 24))
+    _, risks = await metrics_for(reader, today=date(2026, 12, 31))
 
     (late,) = [risk for risk in risks if risk.kind is RiskKind.NOT_STARTED]
     assert late.text == "On day 11 of 14, SCRUM-94 has not started."
@@ -178,7 +178,7 @@ async def test_every_fact_is_one_sentence_and_people_are_listed_by_name(reader):
         ("sprint-12", TODAY),
         ("sprint-13", TODAY),
         (None, TODAY),
-        (None, date(2026, 12, 24)),
+        (None, date(2026, 12, 31)),
     ],
 )
 async def test_code_s_own_risks_pass_the_checks_that_models_must_pass(reader, sprint_id, today):

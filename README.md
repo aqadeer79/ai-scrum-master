@@ -84,7 +84,7 @@ Settings come from `.env` (copy `.env.example`); the Jira server reads `.env.jir
 
 **Schedule.** Each team's stand-up time, window, working days, and retrospective and report times are in `TEAMS`. The Scrum Master can change them on the Schedule tab. `SCHEDULER__ENABLED=false` turns the scheduler off.
 
-**Synthetic data.** The team, its board, and the documents in `docs/team/` come from one generator: `uv run python -m scrum_master.synthetic.generator` writes the documents again. Sprint 14, the running sprint, is 14–27 December 2026.
+**Synthetic data.** The team, its board, and the documents in `docs/team/` come from one generator: `uv run python -m scrum_master.synthetic.generator` writes the documents again. Sprint 14, the running sprint, is 21 December 2026 – 3 January 2027.
 
 ## Check it
 

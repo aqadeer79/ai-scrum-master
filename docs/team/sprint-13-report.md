@@ -3,14 +3,14 @@ doc_type: sprint_report
 audience: everyone
 sprint_id: sprint-13
 sprint: Sprint 13
-as_of: '2026-12-13'
+as_of: '2026-12-20'
 note: Synthetic document for Team Phoenix.
 ---
 # Sprint report
 
 ## Overview
 
-The sprint ran from 2026-11-30 to 2026-12-13. Its goal was: Improve the inventory sync.
+The sprint ran from 2026-12-07 to 2026-12-20. Its goal was: Improve the inventory sync.
 
 ## Velocity
 

@@ -45,5 +45,4 @@ A summary of the decisions that shape the AI Scrum Master, and of where the buil
 ## Not yet tested
 
 - A real Jira site, Gemini, and Google Calendar. Each has an offline fake that the tests use.
-- Answer relevancy is 0.77 against a 0.80 gate in the RAGAS runs. The bar may not suit the embedding model; that has not been checked against another.
 - The 20–30% reduction in routine administration. It is a target for a pilot to measure.

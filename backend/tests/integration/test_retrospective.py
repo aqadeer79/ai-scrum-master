@@ -372,7 +372,7 @@ async def test_the_jira_server_also_checks_who_confirms(team):
 
 @pytest.mark.parametrize(
     ("owner", "day", "error"),
-    [("nobody", NO_DATE, "member of the team"), ("zara", date(2026, 12, 1), "already passed")],
+    [("nobody", NO_DATE, "member of the team"), ("zara", date(2026, 12, 8), "already passed")],
 )
 async def test_the_owner_and_date_are_checked(team, owner, day, error):
     retro = await run_retro(team)

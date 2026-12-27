@@ -248,7 +248,7 @@ To reset only the demo board, restart the Jira server.
 | `Cannot build the knowledge base with embeddinggemma` in the API log | Ollama is not running. This is only a warning: a simpler search is used |
 | The first answer is very slow | Ollama is loading the model. Run the `--warm` command from step 6 first |
 | The web app opens but shows no team members | The API is not running, or not ready yet. Check its health address in step 5 |
-| The retrospective and sprint report do not start on their own | The demo sprint has fixed dates, 14–27 December 2026. After that, open them by hand, or press **Run now** on the Schedule tab |
+| The retrospective and sprint report do not start on their own | The demo sprint has fixed dates, 21 December 2026 – 3 January 2027. After that, open them by hand, or press **Run now** on the Schedule tab |
 
 ## Where to go next
 

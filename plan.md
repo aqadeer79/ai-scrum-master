@@ -1233,6 +1233,10 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - **Deviation:** sessions cannot be rewound ([T27](#t27)). Stored session events are replayed, and a run resumes from them, but a rewind cannot undo a Jira write or a posted message, so it would mislead.
   - **Deviation:** DeepEval's PII metric ([T68](#t68)) is not used, because it would flag the team's own synthetic names in ordinary replies. The redaction rail and the red team's four personal-data cases cover personal data.
 
+- `2026-12-27` Demo dates moved by one week, for the demo on 29 December 2026:
+  - Sprint 14 now runs from 2026-12-21 to 2027-01-03 (`ACTIVE_SPRINT_START` in `synthetic/generator.py`), so the demo is on its day 9 of 14. The past sprints, `docs/team/`, the tests' clock, and the golden sets moved with it, by whole weeks, so weekdays are unchanged. Sprint reports now also say that SCRUM-94 has not started, because the sprint is more than half over.
+  - The pitch and the decision log now quote the full RAGAS run of 2026-12-23, which passed its gate. They had kept an earlier run's scores.
+
 ---
 
 ## Appendix A. GitHub Issue Impact (issues created from the 2026-12-08 plan)

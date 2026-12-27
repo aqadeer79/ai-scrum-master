@@ -151,7 +151,7 @@ async def test_fake_search_and_sprints():
 
     assert await keys("type = Bug AND sprint = sprint-14") == {"SCRUM-100", "SCRUM-103"}
     assert await keys('text ~ "session redis"') == {"SCRUM-42"}
-    assert await keys("sprint = sprint-14 AND created >= 2026-12-15") == {"SCRUM-100"}
+    assert await keys("sprint = sprint-14 AND created >= 2026-12-22") == {"SCRUM-100"}
     assert await keys("sprint = sprint-14 AND status IN ('In Test')") == {"SCRUM-98", "SCRUM-99"}
     assert "SCRUM-100" not in await keys("type != defect")
     newest = await fake.list_sprints(limit=2)
@@ -178,7 +178,7 @@ async def test_cloud_reads_an_issue():
     assert (ticket.type, ticket.description) == ("defect", "Hello\nHello")
     assert (ticket.sprint_id, ticket.story_points, ticket.assignee_id) == ("14", 5, "ali")
     assert ticket.blocked_by_defects == ("SCRUM-9",)
-    assert ticket.created_at.isoformat() == "2026-12-10T04:00:00+00:00"
+    assert ticket.created_at.isoformat() == "2026-12-17T04:00:00+00:00"
 
 
 async def test_cloud_follows_every_page():
@@ -199,7 +199,7 @@ async def test_cloud_reads_the_changelog():
         {"field": "assignee", "from": None, "to": "acc-ali", "toString": "Ali"},
         {"field": "Rank", "fromString": "", "toString": "Ranked higher"},
     ]
-    entry = {"created": "2026-12-15T09:00:00.000+0000", "items": items}
+    entry = {"created": "2026-12-22T09:00:00.000+0000", "items": items}
     changes = (
         await JiraStub(issue(7) | {"changelog": [entry | {"author": {"accountId": "acc-zara"}}]})
         .backend()

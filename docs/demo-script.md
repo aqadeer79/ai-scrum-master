@@ -31,7 +31,7 @@ The messages below work in both modes.
 6. **Record a backup video** of the whole run, and keep a clip per act.
 7. **Check offline mode:** turn off Wi-Fi and run Scenes 1 and 2.
 
-Sprint 14 runs from 14 to 27 December 2026 in the synthetic data. Meeting times are offered from the real calendar day, so Scene 5 offers times on the next working day.
+Sprint 14 runs from 21 December 2026 to 3 January 2027 in the synthetic data. Meeting times are offered from the real calendar day, so Scene 5 offers times on the next working day.
 
 ## Screen
 

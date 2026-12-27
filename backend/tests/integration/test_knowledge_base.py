@@ -122,7 +122,7 @@ async def test_ae11_the_key_and_a_paraphrase_both_find_the_blocker(phoenix, ques
     [
         (
             "Which tickets moved to Ready for Test in the last stand-up?",
-            "sprint-13-standup-2026-12-03",
+            "sprint-13-standup-2026-12-10",
         ),
         ("What was our velocity in the last sprint?", "sprint-13-report"),
         ("Who owns the actions from the latest retro?", "sprint-13-retro-actions"),

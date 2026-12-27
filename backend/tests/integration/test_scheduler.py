@@ -34,8 +34,9 @@ SECRET = "a-webhook-secret-for-tests"
 
 
 def at(clock, day: int, hour: int, minute: int = 0) -> None:
-    """Set the clock to a December 2026 day, in Karachi."""
-    clock.now = datetime(2026, 12, day, hour, minute, tzinfo=KARACHI)
+    """Set the clock to a day of Sprint 14, in Karachi. Days 1 to 3 are in January 2027."""
+    year, month = (2027, 1) if day <= 3 else (2026, 12)
+    clock.now = datetime(year, month, day, hour, minute, tzinfo=KARACHI)
 
 
 async def openings(team) -> int:
@@ -52,7 +53,7 @@ def change(team, **values) -> None:
 
 
 async def test_the_standup_opens_once_at_its_local_time(team, clock):
-    at(clock, 17, 19, 30)  # Thursday.
+    at(clock, 24, 19, 30)  # Thursday.
 
     (run,) = await team.app.scheduler.catch_up()
 
@@ -81,20 +82,20 @@ async def test_the_standup_time_follows_daylight_saving_time(team):
 
 
 async def test_nothing_runs_on_a_day_off(team, clock):
-    at(clock, 19, 19, 30)  # Saturday.
+    at(clock, 26, 19, 30)  # Saturday.
 
     assert await team.app.scheduler.catch_up() == []
     assert await team.app.deps.standups.latest("phoenix") is None
     trigger = team.app.scheduler.trigger(STANDUP, "phoenix")
-    friday_evening = datetime(2026, 12, 18, 19, 31, tzinfo=KARACHI)
+    friday_evening = datetime(2026, 12, 25, 19, 31, tzinfo=KARACHI)
     monday = trigger.get_next_fire_time(None, friday_evening).astimezone(KARACHI)
-    assert (monday.date().isoformat(), monday.time()) == ("2026-12-21", time(19, 30))
+    assert (monday.date().isoformat(), monday.time()) == ("2026-12-28", time(19, 30))
 
 
 async def test_a_restart_during_the_window_neither_posts_again_nor_loses_the_close(
     team, restart, clock
 ):
-    at(clock, 17, 19, 30)
+    at(clock, 24, 19, 30)
     await team.app.scheduler.catch_up()
 
     clock.advance(5)
@@ -108,21 +109,21 @@ async def test_a_restart_during_the_window_neither_posts_again_nor_loses_the_clo
 
 
 async def test_a_run_missed_by_more_than_the_grace_period_is_skipped(team, clock):
-    at(clock, 17, 20, 31)  # 61 minutes late.
+    at(clock, 24, 20, 31)  # 61 minutes late.
 
     assert await team.app.scheduler.catch_up() == []
     assert await team.app.deps.standups.latest("phoenix") is None
 
 
 async def test_the_last_working_day_of_a_sprint_opens_the_retro_and_writes_the_report(team, clock):
-    at(clock, 17, 17)  # Thursday; Sprint 14 ends on Sunday 27 December.
+    at(clock, 24, 17)  # Thursday; Sprint 14 ends on Sunday 3 January.
     early = await team.app.scheduler.catch_up()
     assert {(run.job, run.status, run.detail) for run in early} == {
-        (job, RunStatus.SKIPPED, "Sprint 14 ends on 2026-12-25, not today.")
+        (job, RunStatus.SKIPPED, "Sprint 14 ends on 2027-01-01, not today.")
         for job in (RETRO, REPORT)
     }
 
-    at(clock, 25, 17)  # Friday, its last working day.
+    at(clock, 1, 17)  # Friday, its last working day.
     runs = await team.app.scheduler.catch_up()
 
     assert {(run.job, run.status) for run in runs} == {
@@ -132,22 +133,22 @@ async def test_the_last_working_day_of_a_sprint_opens_the_retro_and_writes_the_r
     assert (await team.app.retros.current("phoenix")).status is RetroStatus.COLLECTING
     report = await team.app.deps.reports.latest("phoenix")
     assert (report.metrics.sprint.name, report.requested_by) == ("Sprint 14", "system")
-    assert last_working_day(datetime(2026, 12, 27).date(), (Weekday.MON,)).isoformat() == (
-        "2026-12-21"
+    assert last_working_day(datetime(2027, 1, 3).date(), (Weekday.MON,)).isoformat() == (
+        "2026-12-28"
     )
 
 
 async def test_the_schedule_shows_when_sprint_jobs_will_act(team, clock):
-    at(clock, 21, 21)  # Monday; Sprint 14's last working day is Friday the 25th.
+    at(clock, 28, 21)  # Monday; Sprint 14's last working day is Friday 1 January.
 
     entries = {entry.job: entry for entry in await team.app.scheduler.entries("phoenix")}
 
     next_runs = {job: entries[job].next_run_at.astimezone(KARACHI) for job in (RETRO, REPORT)}
     assert next_runs == {
-        RETRO: datetime(2026, 12, 25, 16, tzinfo=KARACHI),
-        REPORT: datetime(2026, 12, 25, 17, tzinfo=KARACHI),
+        RETRO: datetime(2027, 1, 1, 16, tzinfo=KARACHI),
+        REPORT: datetime(2027, 1, 1, 17, tzinfo=KARACHI),
     }
-    at(clock, 25, 17, 30)  # The report has already run that day.
+    at(clock, 1, 17, 30)  # The report has already run that day.
     entries = {entry.job: entry for entry in await team.app.scheduler.entries("phoenix")}
     assert entries[REPORT].next_run_at is None and entries[REPORT].enabled
     assert entries[REPORT].note == "No run is due in this sprint."
@@ -200,7 +201,7 @@ async def test_a_failed_job_raises_an_operator_alert(team, clock, monkeypatch):
         raise RuntimeError("Jira did not answer")
 
     monkeypatch.setattr(team.app.channels, "open_standup", jira_is_down)
-    at(clock, 17, 19, 30)
+    at(clock, 24, 19, 30)
 
     (run,) = await team.app.scheduler.catch_up()
 
@@ -256,7 +257,7 @@ async def test_the_scrum_master_changes_the_schedule_and_it_is_kept(api, restart
     (standup,) = [entry for entry in schedule if entry["job"] == STANDUP]
     assert "08:00 (Asia/Karachi) on Mon and Wed" in standup["description"]
     next_run = datetime.fromisoformat(standup["next_run_at"]).astimezone(KARACHI)
-    assert (next_run.time(), next_run.weekday()) == (time(8), 0)  # Monday 21 December.
+    assert (next_run.time(), next_run.weekday()) == (time(8), 0)  # Monday 28 December.
     entry = (await team.audit("team:phoenix"))[-1]
     assert (entry.action, entry.outcome, entry.requested_by, entry.before["standup_time"]) == (
         "update_team_settings",

@@ -99,7 +99,7 @@ async def test_a_qa_result_must_be_stated(read):
 
 
 async def test_an_absence_in_the_past_or_out_of_order_is_ignored(read):
-    for days in (("2026-12-01", "2026-12-02"), ("2026-12-20", "2026-12-18")):
+    for days in (("2026-12-08", "2026-12-09"), ("2026-12-27", "2026-12-25")):
         answer = {"away_from": days[0], "away_until": days[1]}
         assert (await read("standup", "ali", "I am away", answer)).absence is None
 
@@ -116,8 +116,8 @@ MEETING = {
     "duration_minutes": 30,
     "purpose": "the release",
     "description": "rollback steps",
-    "window_start": "2026-12-18T12:00:00Z",
-    "window_end": "2026-12-18T23:59:00Z",
+    "window_start": "2026-12-25T12:00:00Z",
+    "window_end": "2026-12-25T23:59:00Z",
 }
 ASKED = "Meet Sara for 30 minutes tomorrow afternoon about the release and rollback steps"
 
@@ -125,11 +125,11 @@ ASKED = "Meet Sara for 30 minutes tomorrow afternoon about the release and rollb
 async def test_meeting_times_are_local_whatever_the_model_appends(read):
     details = await read("meeting", "ali", ASKED, MEETING)
     assert details.missing == [] and details.participant_ids == ["ali", "sara"]
-    assert details.window.start.isoformat() == "2026-12-18T12:00:00+05:00"
+    assert details.window.start.isoformat() == "2026-12-25T12:00:00+05:00"
 
 
 async def test_a_moment_becomes_a_window_that_fits_the_meeting(read):
-    answer = MEETING | {"window_start": "2026-12-17T15:00:00", "window_end": "2026-12-17T15:00:00"}
+    answer = MEETING | {"window_start": "2026-12-24T15:00:00", "window_end": "2026-12-24T15:00:00"}
     details = await read("meeting", "ali", ASKED.replace("tomorrow afternoon", "3pm"), answer)
     assert details.window.end - details.window.start == datetime(1, 1, 1, 0, 30) - datetime.min
 
@@ -149,8 +149,8 @@ async def test_people_outside_the_team_are_queried_and_invented_people_dropped(r
 @pytest.mark.parametrize(
     ("window", "problem"),
     [
-        (("2026-12-16T09:00:00", "2026-12-16T12:00:00"), "past"),
-        (("2026-12-18T09:00:00", "2026-12-18T09:10:00"), "long enough"),
+        (("2026-12-23T09:00:00", "2026-12-23T12:00:00"), "past"),
+        (("2026-12-25T09:00:00", "2026-12-25T09:10:00"), "long enough"),
     ],
 )
 async def test_an_impossible_window_is_explained(read, window, problem):

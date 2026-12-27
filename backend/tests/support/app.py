@@ -103,7 +103,7 @@ def app_harness(
 
 def demo_clock() -> Clock:
     """The tests' usual time: a Thursday morning in the team's time zone."""
-    return Clock(datetime(2026, 12, 17, 9, 5, tzinfo=ZoneInfo("Asia/Karachi")))
+    return Clock(datetime(2026, 12, 24, 9, 5, tzinfo=ZoneInfo("Asia/Karachi")))
 
 
 @asynccontextmanager
