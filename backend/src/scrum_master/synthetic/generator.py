@@ -33,6 +33,7 @@ SCREENSHOT = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 )
 FIRST_SPRINT, ACTIVE_SPRINT = 11, 14
+ACTIVE_SPRINT_START = date(2026, 12, 21)
 SPRINT_DAYS = 14
 TICKETS_PER_SPRINT = 9
 FIRST_ISSUE = 40
@@ -158,7 +159,7 @@ class SyntheticDataset:
     attachments: tuple[TicketAttachment, ...]
 
 
-def generate(seed: int = 14, active_sprint_start: date = date(2026, 12, 14)) -> SyntheticDataset:
+def generate(seed: int = 14, active_sprint_start: date = ACTIVE_SPRINT_START) -> SyntheticDataset:
     rng = random.Random(seed)  # noqa: S311 - repeatable test data, not security
     sprints = tuple(
         _sprint(number, active_sprint_start) for number in range(FIRST_SPRINT, ACTIVE_SPRINT + 1)

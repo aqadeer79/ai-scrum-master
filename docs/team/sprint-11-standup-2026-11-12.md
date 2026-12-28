@@ -3,10 +3,10 @@ doc_type: standup_summary
 audience: everyone
 sprint_id: sprint-11
 sprint: Sprint 11
-as_of: '2026-11-05'
+as_of: '2026-11-12'
 note: Synthetic document for Team Phoenix.
 ---
-# Stand-up summary, 2026-11-05
+# Stand-up summary, 2026-11-12
 
 ## SCRUM-40: Improve the payment retries
 

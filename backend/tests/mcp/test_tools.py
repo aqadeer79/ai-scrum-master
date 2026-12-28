@@ -496,7 +496,7 @@ async def test_action_items_need_a_confirmation_for_that_retro(jira):
             Consumer.RETRO,
             summary="Automate the staging Redis check",
             owner_account_id="synthetic-ali",
-            due_date="2026-12-24",
+            due_date="2026-12-31",
             retro_id="retro-13",
             confirmation_id=confirmation_id,
             idempotency_key=key or new_id(),

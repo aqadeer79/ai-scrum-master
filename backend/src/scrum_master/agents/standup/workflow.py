@@ -481,7 +481,7 @@ def _tell_owner(
     return [
         Reply(
             text=f"{owner.display_name}, {asker} needs your help with {issue_key}: "
-            f"{blocker.description}. Impact: {blocker.impact}.",
+            f"{blocker.description.rstrip('.')}. Impact: {blocker.impact.rstrip('.')}.",
             reply_to=owner.member_id,
         ),
         Reply(

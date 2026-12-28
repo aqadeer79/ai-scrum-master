@@ -9,7 +9,7 @@ import type {
   TeamMember,
 } from "@/contracts";
 import { sendFeedback } from "@/lib/api";
-import { dayAndTime } from "@/lib/format";
+import { countOf, dayAndTime } from "@/lib/format";
 import {
   CATEGORY_NAMES,
   DURATIONS,
@@ -62,7 +62,7 @@ export function RetroPanel({ me, members, workspace, nameOf }: Props) {
               ? "The Scrum Master opens it. Everyone can then add feedback without their name."
               : collecting
                 ? `Open until ${dayAndTime(retro.closes_at)}. ${joined(retro.participants)}`
-                : `${retro.comment_count} comments from ${retro.participants} people.`}
+                : `${countOf(retro.comment_count, "comment")} from ${retro.participants === 1 ? "1 person" : `${retro.participants} people`}.`}
           </p>
         </div>
         {loaded && isLead && collecting && (
@@ -297,7 +297,8 @@ function Themes({ retro }: { retro: Retrospective }) {
       </ul>
       {retro.unthemed_count > 0 && (
         <p className="mt-2 text-sm text-muted">
-          {retro.unthemed_count} comments shared no theme with another, so they are not shown.
+          Not shown, because no other comment shared the theme:{" "}
+          {countOf(retro.unthemed_count, "comment")}.
         </p>
       )}
     </div>

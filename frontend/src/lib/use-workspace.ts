@@ -32,6 +32,8 @@ export interface WorkspaceState {
   standup: Standup | null;
   retro: Retrospective | null;
   report: SprintReport | null;
+  /** How many of our messages are waiting for a reply, by channel. */
+  waiting: Record<ChannelKind, number>;
   /** Failed scheduled jobs. Only the Scrum Master sees them. */
   alerts: OperatorAlert[];
   board: BoardView | null;
@@ -53,6 +55,13 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     standup: [],
     retrospective: [],
     sprint_intelligence: [],
+  });
+  // Counted here, because the stream sends our message back, without its delivery state, long
+  // before the reply.
+  const [waiting, setWaiting] = useState<Record<ChannelKind, number>>({
+    standup: 0,
+    retrospective: 0,
+    sprint_intelligence: 0,
   });
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [standup, setStandup] = useState<Standup | null>(null);
@@ -158,7 +167,10 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
 
   const deliver = useCallback(
     async (message: LocalMessage) => {
+      const count = (change: number) =>
+        setWaiting((all) => ({ ...all, [message.channel]: all[message.channel] + change }));
       add(message.channel, [{ ...message, delivery: "sending", problem: undefined }]);
+      count(1);
       try {
         // The same ID goes out each time, so sending again never does the work twice.
         add(message.channel, await api.send(message.channel, message.message_id, message.text));
@@ -166,6 +178,8 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
       } catch (error) {
         const problem = (error as Error).message;
         add(message.channel, [{ ...message, delivery: "failed", problem }]);
+      } finally {
+        count(-1);
       }
     },
     [api, add, refreshSoon],
@@ -190,6 +204,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     live,
     loaded,
     messages,
+    waiting,
     activity,
     standup,
     retro,

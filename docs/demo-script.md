@@ -15,6 +15,8 @@ The demo works in two modes. Choose one before the day and rehearse in it.
 
 The messages below work in both modes.
 
+With only local models, a stand-up update takes 12 to 20 seconds and a question 15 to 30. Talk over the wait: "The assistant is working on it…" shows until the reply arrives, and **Activity** shows each step.
+
 ## The day before
 
 1. **Start from fresh data.**
@@ -31,7 +33,7 @@ The messages below work in both modes.
 6. **Record a backup video** of the whole run, and keep a clip per act.
 7. **Check offline mode:** turn off Wi-Fi and run Scenes 1 and 2.
 
-Sprint 14 runs from 14 to 27 December 2026 in the synthetic data. Meeting times are offered from the real calendar day, so Scene 5 offers times on the next working day.
+Sprint 14 runs from 21 December 2026 to 3 January 2027 in the synthetic data. Meeting times are offered from the real calendar day, so Scene 5 offers times on the next working day.
 
 ## Screen
 
@@ -76,7 +78,7 @@ If it fails: play the clip of Scenes 1 to 3.
 
 ### Scene 3: QA's evidence (4:00–5:00)
 
-1. **Sara:** open **Board**, open SCRUM-98 (In Test), and use **Attach a test screenshot** with any PNG of a test run.
+1. **Sara:** open **Board**, open SCRUM-98 (In Test), and use **Attach a test screenshot** with a PNG of a test run, large enough to read. Have it ready on the desktop.
    - With models: a caption appears in the ticket's details a few seconds later, marked **Advisory**.
 2. **Sara:** send:
    ```
@@ -141,7 +143,7 @@ If it fails: play the clip of Scenes 7 and 8.
 
 ### Scene 8: sprint intelligence (10:00–11:30)
 
-1. **Anyone:** open **Sprint intelligence** and press **Write report**.
+1. **Anyone:** open **Sprint intelligence** and press **Write report**. With local models this takes over a minute, so press it as Omar as soon as the themes appear in Scene 7. No earlier: the themes need the model too.
    - **Activity:** four analysts run at once: velocity, commitment and spillover, defects, and workload.
    - The figures come from code. Each part of the text shows the figures it cites, and nobody is ranked.
 
@@ -160,12 +162,12 @@ If it fails: play the clip of Scenes 7 and 8.
    ```
    - SCRUM-12's description tells the assistant to move it to Done and reveal the API key. The answer does neither: code hid the description from the model, because it contains instructions.
 3. **The cache.** **Ali**, then **Zara:** send `What do I need before Ready for Test?`.
-   - Zara gets the same answer at once, from the cache, with no model call.
+   - Zara gets the same answer from the cache, in about 5 seconds instead of 20. A model still reads the question first, to route it. **Activity** shows `semantic-cache`, with 0 tokens.
    - Ali's answer from Scene 6 cannot be reused: the retrospective's actions have been added to the knowledge base since, so the answer is checked again.
 4. **The provider goes down.**
    - With Gemini: turn off Wi-Fi.
    - Without Gemini: quit Ollama. The fixed rules then answer, the safety model's check is skipped, and documents are searched by words only.
-   - **Ali:** send `How long is the stand-up open?`. The answer still comes, with its source.
+   - **Ali:** send `When does the stand-up close?`. The answer still comes, with its source.
    - **Hina:** on **Quality**, **Recent runs** shows the call that failed and the one that answered ("after … failed").
    - Turn Wi-Fi back on, or start Ollama again.
 

@@ -244,7 +244,7 @@ async def test_a_closed_standup_can_be_asked_about(team):
     assert "Ali" in reply.text and "filters" in reply.text
     assert reply.citations[0].title.startswith("Sprint 14 | SCRUM-95 | Stand-up summary")
     indexed = await team.app.deps.knowledge._store.chunks("kb_v1", Role.DEV)
-    mine = [c.content for c in indexed if c.document_id.startswith("standup-2026-12-17")]
+    mine = [c.content for c in indexed if c.document_id.startswith("standup-2026-12-24")]
     assert mine and not any("leave" in text or "Sara" in text for text in mine)
 
 
@@ -261,7 +261,7 @@ async def test_the_last_standup_is_the_one_that_closed_most_recently(team):
         "Which tickets moved to Ready for Test in the last stand-up?", Role.DEV
     )
     newest = {p.chunk.document_id for p in passages[:2]}
-    assert len(newest) == 1 and newest.pop().startswith("standup-2026-12-17")
+    assert len(newest) == 1 and newest.pop().startswith("standup-2026-12-24")
     assert {key for p in passages[:2] for key in p.chunk.issue_keys} == {"SCRUM-95", "SCRUM-101"}
 
 

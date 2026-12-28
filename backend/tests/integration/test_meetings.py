@@ -10,7 +10,7 @@ from scrum_master.channels.base import ConflictError
 from scrum_master.contracts import AuditOutcome, MeetingStatus, PromptKind, TeamConfig
 from tests.support.models import offline_settings
 
-TOMORROW = "Friday 18 December"
+TOMORROW = "Friday 25 December"
 REQUEST = (
     "Schedule a 30 minute meeting with Sara tomorrow about the release plan. "
     "We will discuss the dates."

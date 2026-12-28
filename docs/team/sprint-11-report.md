@@ -3,14 +3,14 @@ doc_type: sprint_report
 audience: everyone
 sprint_id: sprint-11
 sprint: Sprint 11
-as_of: '2026-11-15'
+as_of: '2026-11-22'
 note: Synthetic document for Team Phoenix.
 ---
 # Sprint report
 
 ## Overview
 
-The sprint ran from 2026-11-02 to 2026-11-15. Its goal was: Improve the login session.
+The sprint ran from 2026-11-09 to 2026-11-22. Its goal was: Improve the login session.
 
 ## Velocity
 

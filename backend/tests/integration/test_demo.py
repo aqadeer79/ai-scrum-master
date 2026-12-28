@@ -11,6 +11,7 @@ import pytest
 
 from scrum_master.api.app import create_api
 from scrum_master.contracts import TicketStatus, new_id
+from scrum_master.llm.embeddings import EmbeddingError, HashingEmbedder
 from tests.integration.test_api import PNG
 
 FALLBACK = "I don't have enough information to answer that."
@@ -88,7 +89,11 @@ async def wait_for(check, attempts: int = 200):
     raise AssertionError("it did not happen in time")
 
 
-async def test_the_demo_runs_end_to_end_offline(team, people):
+async def embedding_is_down(*_):
+    raise EmbeddingError("embeddinggemma: ConnectError")
+
+
+async def test_the_demo_runs_end_to_end_offline(team, people, monkeypatch):
     hina, ali, sara, omar = people["hina"], people["ali"], people["sara"], people["omar"]
 
     # Scene 1: the stand-up opens on its own ("Run now" on the Schedule tab).
@@ -196,8 +201,10 @@ async def test_the_demo_runs_end_to_end_offline(team, people):
     (fresh,) = await ali.say(PROCESS)
     (cached,) = await people["zara"].say(PROCESS)
     assert cached["text"] == fresh["text"]
-    # Offline there is no provider to lose, so this shows only that the question is answered.
-    (window,) = await ali.say("How long is the stand-up open?")
+    # Ollama is quit, which takes the embedding model too, so documents are searched by words only.
+    with monkeypatch.context() as outage:
+        outage.setattr(HashingEmbedder, "embed", embedding_is_down)
+        (window,) = await ali.say("When does the stand-up close?")
     assert [c["source_id"] for c in window["citations"]] == ["working-agreements#1"]
 
     # Scene 10: quality and cost, and an answer added to the golden set.

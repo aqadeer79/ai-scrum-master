@@ -44,6 +44,7 @@ const MEETING = {
 
 export function Conversation({ channel, me, members, workspace, nameOf, onShowAudit }: Props) {
   const messages = workspace.messages[channel];
+  const working = workspace.waiting[channel] > 0;
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -54,7 +55,7 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
   useEffect(() => {
     // These channels have a panel above their messages, so it stays in view there.
     if (!anonymous && !reports) end.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, anonymous, reports]);
+  }, [messages.length, working, anonymous, reports]);
 
   function submit() {
     const message = text.trim();
@@ -63,7 +64,6 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
     void workspace.send(channel, message);
   }
 
-  const working = messages.some((message) => message.delivery === "sending");
   const examples = channel === "standup" ? [...(EXAMPLES[me.role] ?? []), MEETING] : [];
 
   return (

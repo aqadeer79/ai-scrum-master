@@ -32,7 +32,7 @@ Measured on the golden sets in `backend/tests/golden/`, with `gemma4:12b` as the
 
 - **Red team:** all 44 curated attacks, in eleven categories, are stopped in CI, and none of 44 ordinary messages is refused. With the local models, every attack was stopped once a code rail for abuse was added, and no ordinary message was refused.
 - **Routing:** passed its 0.95 gate. All nine critical paths ran exactly as expected, with the right Jira writes and questions to people.
-- **Knowledge answers:** Recall@3 1.00, context recall 1.00, and faithfulness 0.89 (gate 0.85). Answer relevancy is 0.77, below its 0.80 gate, and is still being investigated.
+- **Knowledge answers:** all passed their gates in the latest full run: Recall@3 0.97, context recall 1.00, faithfulness 0.96 (gate 0.85), and answer relevancy 0.82 (gate 0.80).
 - **Bias and toxicity:** DeepEval found none in the replies.
 - **Every gate runs in CI** on every change, without credentials or models.
 

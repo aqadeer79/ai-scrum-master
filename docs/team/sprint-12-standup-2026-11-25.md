@@ -3,10 +3,10 @@ doc_type: standup_summary
 audience: everyone
 sprint_id: sprint-12
 sprint: Sprint 12
-as_of: '2026-11-18'
+as_of: '2026-11-25'
 note: Synthetic document for Team Phoenix.
 ---
-# Stand-up summary, 2026-11-18
+# Stand-up summary, 2026-11-25
 
 ## SCRUM-58: Improve the inventory sync
 

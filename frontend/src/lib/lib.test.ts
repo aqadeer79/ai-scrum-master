@@ -9,7 +9,7 @@ import type {
   SprintReport,
   TeamMember,
 } from "@/contracts";
-import { countdown, groupByAction, show } from "./format";
+import { countOf, countdown, groupByAction, outcomeOf, show } from "./format";
 import { duration, gates, label, money, passageLines, percent, spanTree } from "./quality";
 import {
   auditIds,
@@ -120,6 +120,16 @@ describe("the event stream", () => {
 });
 
 describe("formatting", () => {
+  it("counts one thing without an s", () => {
+    expect([0, 1, 2].map((n) => countOf(n, "comment"))).toEqual(["0 comments", "1 comment", "2 comments"]);
+  });
+
+  it("shows a guardrail's block as blocked, not as a failure", () => {
+    const entry = { action: "guardrail_block", outcome: "failed" } as AuditRecord;
+    expect(outcomeOf(entry)).toBe("blocked");
+    expect(outcomeOf({ ...entry, action: "create_meeting" })).toBe("failed");
+  });
+
   it("counts down and stops at zero", () => {
     const now = Date.parse("2026-12-17T09:00:00Z");
     expect(countdown("2026-12-17T09:04:09Z", now)).toBe("4:09");
