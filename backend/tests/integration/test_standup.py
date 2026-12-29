@@ -72,12 +72,12 @@ async def test_ae3_a_complete_update_moves_the_ticket_and_cites_its_audit_entry(
     assert entries[0].requested_by == "ali"
 
 
-async def test_missing_fields_cause_one_question_and_no_jira_call(team, standup):
+async def test_missing_fields_cause_one_question_and_no_jira_write(team, standup):
     used = len(team.tools_used())
     (question,) = await team.say("ali", "DFR-101 and DFR-95 are ready for test")
     assert question.prompt.kind is PromptKind.CLARIFICATION
     assert "DFR-95" in question.text and "build version" in question.text
-    assert len(team.tools_used()) == used
+    assert set(team.tools_used()[used:]) <= {"get_issue"}
     assert await team.audit("DFR-95") == []
 
 
@@ -334,6 +334,94 @@ async def test_resuming_does_not_repeat_finished_steps(restart):
     (model,) = router._providers.values()
     # The answer is read together with the first message, but nothing is routed or read again.
     assert model.tasks == ["routing", "standup_extraction", "standup_extraction"]
+
+
+# Remembering which ticket someone is talking about
+
+WORKED = (
+    "DFR-101: Worked on this ticket. MR https://git.example.com/mr/7, build 1.4.2, "
+    "testing notes: checked guest checkout"
+)
+MOVE = "Can we move to ready to test status?"
+
+
+async def test_a_follow_up_is_about_the_ticket_the_person_last_named(team, standup):
+    await team.say("ali", WORKED)
+    assert await team.status("DFR-101") is TicketStatus.IN_DEVELOPMENT
+    (reply, *_) = await team.say("ali", MOVE)
+    assert reply.prompt is None, reply.text  # The evidence they gave before is not asked for.
+    assert "DFR-101 moved to Ready for Test" in reply.text
+    assert "I used DFR-101, the last one you mentioned" in reply.text
+    assert await team.status("DFR-101") is TicketStatus.READY_FOR_TEST
+
+
+async def test_a_follow_up_still_needs_the_evidence(team, standup):
+    await team.say("ali", "DFR-101: Worked on this ticket, added the details in the ticket")
+    (question,) = await team.say("ali", MOVE)
+    assert question.prompt.kind is PromptKind.CLARIFICATION
+    assert "To move DFR-101 to Ready for Test I need" in question.text
+    assert await team.status("DFR-101") is TicketStatus.IN_DEVELOPMENT
+    (reply, *_) = await team.answer(
+        "ali", question.prompt, "MR https://git.example.com/mr/7, build 1.4.2, testing notes: ok"
+    )
+    assert "DFR-101 moved to Ready for Test" in reply.text
+
+
+async def test_an_answer_can_correct_the_assumed_ticket(team, standup):
+    await team.say("ali", "DFR-101: Worked on this ticket")
+    (question,) = await team.say("ali", MOVE)
+    await team.answer("ali", question.prompt, f"I meant DFR-95. DFR-95 {READY_FOR_TEST}")
+    assert await team.status("DFR-95") is TicketStatus.READY_FOR_TEST
+    assert await team.status("DFR-101") is TicketStatus.IN_DEVELOPMENT
+
+
+async def test_with_two_tickets_in_mind_the_assistant_asks_which(team, standup):
+    await team.say("ali", "Worked on DFR-95 and DFR-101 today, both are still in development")
+    (question,) = await team.say("ali", MOVE)
+    assert question.text == "Which ticket do you mean: DFR-95 or DFR-101?"
+    (more,) = await team.answer("ali", question.prompt, "DFR-101")
+    assert "DFR-101" in more.text and "DFR-95" not in more.text
+
+
+async def test_nobody_else_can_change_which_ticket_is_meant(team, standup):
+    await team.say("ali", WORKED)
+    await team.say("zara", "DFR-12 is in progress")
+    (reply, *_) = await team.say("ali", MOVE)
+    assert "DFR-101 moved to Ready for Test" in reply.text
+    (question,) = await team.say("sara", MOVE)
+    assert question.text == "Which ticket is this about, and what changed on it?"
+
+
+async def test_a_ticket_from_an_earlier_standup_is_not_assumed(team, standup):
+    await team.say("ali", WORKED)
+    await team.app.channels.close_standup(standup.standup_id, "hina")
+    team.clock.advance(60)
+    await team.app.channels.open_standup("phoenix", "hina")
+    (question,) = await team.say("ali", MOVE)
+    assert question.text == "Which ticket is this about, and what changed on it?"
+
+
+async def test_a_remark_or_an_absence_is_not_filed_under_the_last_ticket(team, standup):
+    await team.say("ali", "DFR-101: Worked on this ticket")
+    (away,) = await team.say("ali", "I'm on leave tomorrow")
+    assert "away" in away.text and "DFR-101" not in away.text
+    (remark,) = await team.say("ali", "No progress on anything else today")
+    assert remark.text == "Which ticket is this about, and what changed on it?"
+    outcomes = await team.app.deps.standups.outcomes(standup.standup_id)
+    assert len(outcomes) == 1
+
+
+async def test_evidence_added_in_jira_since_the_start_is_not_asked_for(team, standup):
+    evidence = {
+        "merge_request_url": "https://git.example.com/mr/7",
+        "build_version": "1.4.2",
+        "testing_notes": "checked guest checkout",
+    }
+    await team.app.deps.jira.write(
+        "update_evidence_fields", "ali", "added-in-jira", issue_key="DFR-101", evidence=evidence
+    )
+    (reply, *_) = await team.say("ali", "DFR-101 is ready for test")
+    assert reply.prompt is None and "DFR-101 moved to Ready for Test" in reply.text
 
 
 # Governance

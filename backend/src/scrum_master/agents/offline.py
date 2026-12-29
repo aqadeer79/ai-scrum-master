@@ -44,11 +44,18 @@ _AWAY = re.compile(
 _REPORT = re.compile(
     r"\b(?:velocity|burndown|spillover|workload|(?:sprint|defect) report)\b", re.IGNORECASE
 )
+# A request, not a question about how to do it: "can we move it to Ready for Test?"
+_MOVE = re.compile(
+    r"^(?:(?:can|could|would|will) (?:we|you) |please |let's )*(?:move|mark|set)\b"
+    r"(?! (?:a|any) (?:ticket|story|bug))",
+    re.IGNORECASE,
+)
 _ROUTES: tuple[tuple[Specialist, re.Pattern[str]], ...] = (
     (Specialist.MEETING, _ARRANGE),
     (Specialist.SMALLTALK, re.compile(r"^(?:what can you do|what do you do|help)\W*$", re.I)),
     # Before questions, so that a question about the sprint's figures gets the figures.
     (Specialist.SPRINT_REPORT, _REPORT),
+    (Specialist.STANDUP, _MOVE),
     (
         Specialist.KNOWLEDGE,
         re.compile(
@@ -78,7 +85,7 @@ _ROUTES: tuple[tuple[Specialist, re.Pattern[str]], ...] = (
     ),
 )
 _STATUSES: tuple[tuple[TicketStatus, str], ...] = (
-    (TicketStatus.READY_FOR_TEST, r"\bready for (?:test\w*|qa)\b"),
+    (TicketStatus.READY_FOR_TEST, r"\bready (?:for|to) (?:test\w*|qa)\b"),
     (
         TicketStatus.READY_TO_SHOWCASE,
         r"\bready (?:to|for) showcase\b|\bqa passed\b|\bpassed (?:qa|testing)\b|\btests? passed\b",
