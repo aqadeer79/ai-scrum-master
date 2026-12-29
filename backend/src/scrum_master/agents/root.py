@@ -11,6 +11,7 @@ from google.adk.agents.context import Context
 from google.adk.events import Event
 
 from scrum_master.agents.deps import AgentDeps
+from scrum_master.agents.knowledge.board import read_question
 from scrum_master.agents.knowledge.workflow import build_knowledge_workflow
 from scrum_master.agents.meeting.workflow import build_meeting_workflow
 from scrum_master.agents.nodes import node
@@ -60,6 +61,10 @@ def build_root_agent(deps: AgentDeps) -> Workflow:
         """Ask the router agent who should answer."""
         turn = node_input
         members = await deps.team_members(turn.team_id)
+        if read_question(turn.text, turn.actor_id, members):
+            # Plainly a list from the board, which code writes, so no model is needed.
+            yield Event(output=turn, route=Specialist.KNOWLEDGE.value)
+            return
         recent = await deps.messages.recent(turn.team_id, turn.channel)
         earlier = [
             message

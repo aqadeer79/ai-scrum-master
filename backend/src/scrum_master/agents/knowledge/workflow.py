@@ -10,6 +10,12 @@ from pydantic import BaseModel
 
 from scrum_master.agents.deps import AgentDeps
 from scrum_master.agents.knowledge.agent import build_knowledge_agent
+from scrum_master.agents.knowledge.board import (
+    describe_board,
+    describe_list,
+    read_board,
+    read_question,
+)
 from scrum_master.agents.knowledge.sources import (
     FALLBACK,
     Answer,
@@ -19,7 +25,7 @@ from scrum_master.agents.knowledge.sources import (
 )
 from scrum_master.agents.nodes import node
 from scrum_master.agents.turns import Reply, Turn, say
-from scrum_master.contracts import ModelTask, Role, SampledAnswer, Ticket
+from scrum_master.contracts import ModelTask, Role, SampledAnswer, TeamMember, Ticket
 from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.llm.embeddings import EmbeddingError
 from scrum_master.rag.knowledge_base import Passage
@@ -28,6 +34,12 @@ logger = logging.getLogger(__name__)
 TASK = ModelTask.KNOWLEDGE_ANSWER
 MAX_TICKETS = 3
 _KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
+# Questions that the board may answer when the documents do not.
+_ABOUT_WORK = re.compile(
+    r"\b(?:tickets?|stor(?:y|ies)|bugs?|defects?|tasks?|sprint|board|assign\w*|block(?:ed|ers?)"
+    r"|working on|in test|in development)\b",
+    re.IGNORECASE,
+)
 
 
 class Material(BaseModel):
@@ -46,13 +58,20 @@ def build_knowledge_workflow(deps: AgentDeps) -> Workflow:
         from the member directory."""
         turn = node_input
         member = await deps.members.get(turn.actor_id)
+        if listed := await list_tickets(deps, member, turn.text):
+            yield say(_reply(listed, turn))
+            return
         version = (await deps.knowledge.live()).version
-        if not _KEY.search(turn.text) and (
+        # What someone is working on changes at any time, and the cache is shared by role.
+        about_someone = await _about_someones_work(deps, turn)
+        if not (about_someone or _KEY.search(turn.text)) and (
             known := await _recall(deps, member.role, version, turn.text)
         ):
             yield say(_reply(known, turn))
             return
         passages, tickets = await find(deps, member.role, turn.team_id, turn.text)
+        if about_someone or (not passages and not tickets and _ABOUT_WORK.search(turn.text)):
+            tickets = [*tickets, *await _board(deps, turn.team_id)]
         if not passages and not tickets:
             yield say(_reply(Answer(text=FALLBACK), turn))
             return
@@ -70,8 +89,11 @@ def build_knowledge_workflow(deps: AgentDeps) -> Workflow:
         material, turn = node_input, node_input.turn
         sources = Sources([*material.tickets, *material.sources])
         sources.uses_jira = bool(material.tickets)
-        checked = await answer(ctx, deps, material.role, turn.text, sources, turn.team_id)
-        if checked.citations and not sources.uses_jira:
+        asker = await deps.members.get(turn.actor_id)
+        checked = await answer(ctx, deps, asker, turn.text, sources)
+        # Answers are kept by role, so one that names the asker is not for anyone else.
+        personal = asker.display_name in checked.text
+        if checked.citations and not sources.uses_jira and not personal:
             await _remember(deps, material, checked)
         if checked.citations and sources.can_judge(checked.citations):
             deps.on_answer(
@@ -106,11 +128,40 @@ async def find(
     return passages, tickets
 
 
+async def list_tickets(deps: AgentDeps, asker: TeamMember, question: str) -> Answer | None:
+    """The tickets that a plain question asks for, or None if it asks something else."""
+    members = await deps.team_members(asker.team_id)
+    wanted = read_question(question, asker.member_id, members)
+    if wanted is None:
+        return None
+    try:
+        sprint, tickets = await read_board(deps)
+    except JiraToolError as error:
+        logger.warning("Cannot list tickets, because of %s", error)
+        return Answer(text="I can't reach Jira right now, so I can't list tickets. Try again soon.")
+    return describe_list(wanted, sprint, tickets, asker.member_id, members)
+
+
+async def _about_someones_work(deps: AgentDeps, turn: Turn) -> bool:
+    """Whether the question is about the asker's work, or that of someone it names."""
+    names = [re.escape(m.display_name) for m in (await deps.team_members(turn.team_id)).values()]
+    person = rf"\b(?:my|mine|{'|'.join(names)})\b"
+    return bool(_ABOUT_WORK.search(turn.text) and re.search(person, turn.text, re.IGNORECASE))
+
+
+async def _board(deps: AgentDeps, team_id: str) -> list[Source]:
+    try:
+        sprint, tickets = await read_board(deps)
+    except JiraToolError:
+        return []
+    return [describe_board(sprint, tickets, await deps.team_members(team_id))]
+
+
 async def answer(
-    ctx: Context, deps: AgentDeps, role: Role, question: str, sources: Sources, team_id: str
+    ctx: Context, deps: AgentDeps, asker: TeamMember, question: str, sources: Sources
 ) -> Answer:
     """Let the agent answer from `sources`, and keep the answer only if its citations are real."""
-    agent, prompt = build_knowledge_agent(deps, role, sources, question, team_id)
+    agent, prompt = build_knowledge_agent(deps, asker, sources, question)
     text = await ctx.run_node(agent, node_input=prompt)
     checked, verdicts = sources.check(str(text or ""))
     for verdict in verdicts:

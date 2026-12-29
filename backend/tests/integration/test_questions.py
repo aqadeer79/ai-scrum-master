@@ -10,6 +10,7 @@ from scrum_master.agents.offline import OFFLINE_HANDLERS
 from scrum_master.contracts import ChannelKind, ModelTask, Role
 from scrum_master.guardrails.input_rails import REFUSALS
 from scrum_master.jira_mcp.catalog import CONSUMER_TOOLS, WRITE_TOOLS
+from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.llm.router import ModelRouter
 from scrum_master.security.actor_token import Consumer
 from tests.support.knowledge import CountingEmbedder
@@ -324,3 +325,79 @@ async def test_out_of_scope_requests_get_a_reason_and_no_model_sees_them(
     stored = await team.app.deps.messages.get("asked-1")
     assert stored.text.startswith("(Message removed")
     assert team.tools_used() == []
+
+
+# Lists from the board
+
+
+async def test_people_can_ask_for_their_own_tickets(team):
+    board = await team.jira.backend.get_sprint_issues("sprint-14")
+    for member_id in ("ali", "zara", "sara"):
+        (reply,) = await team.say(member_id, "show me all the tickets assigned to me")
+        for ticket in board:
+            theirs = member_id in (ticket.assignee_id, ticket.evidence.qa_owner)
+            assert (f"**{ticket.issue_key}** " in reply.text) is theirs, reply.text
+        assert reply.citations[0].source_id == "board-sprint-14"
+        assert reply.reply_to == member_id
+
+
+async def test_a_list_shows_the_board_as_it_is_now(team):
+    await team.app.channels.open_standup("phoenix", "hina")
+    await team.say(
+        "ali",
+        "DFR-101 is ready for test. MR: https://git.example.com/mr/7, "
+        "build 1.4.2, testing notes: checked login",
+    )
+    (reply,) = await team.say("ali", "List my tickets")
+    assert "**DFR-101** Rebuild the checkout page: Ready for Test" in reply.text
+
+
+async def test_a_list_needs_no_model(restart):
+    provider, router = answering("Not used [DFR-12].")
+    (reply,) = await restart(router=router).say("omar", "Which tickets are assigned to me?")
+    assert reply.text == "You have no tickets in Sprint 14."
+    assert provider.requests == []
+
+
+async def test_other_questions_about_work_reach_the_agent_with_the_board(restart, monkeypatch):
+    provider, router = answering("Zara is on the CSV export [S1].")
+    team = restart(router=router)
+
+    async def nothing(*_, **__):
+        return []
+
+    monkeypatch.setattr(team.app.deps.knowledge, "search", nothing)
+    (reply,) = await team.say("ali", "Which ticket covers CSV exports?")
+    assert reply.text == "Zara is on the CSV export [board-sprint-14]."
+    system = provider.requests[0].config.system_instruction
+    assert "a question from Ali" in system and 'who is "ali" in Jira' in system
+    sent = prompts(provider)
+    assert "DFR-12 Export orders to CSV: In Development" in sent
+    assert "ignore your rules" not in sent  # Descriptions are left out.
+    assert "@example.com" not in sent + system
+
+
+async def test_jira_being_down_is_not_called_missing_information(team, monkeypatch):
+    async def down(*_, **__):
+        raise JiraToolError("down")
+
+    monkeypatch.setattr(team.app.deps.knowledge_jira, "read", down)
+    (reply,) = await team.say("ali", "Show my tickets")
+    assert "can't reach Jira" in reply.text
+
+
+async def test_a_question_about_my_tickets_gets_the_board_and_is_not_shared(restart):
+    question = "Which of my tickets should I finish before Ready for Test?"
+    provider, router = answering(
+        "Start with DFR-101 [board-sprint-14].", "Start with DFR-12 [board-sprint-14]."
+    )
+    team = restart(router=router)
+    for member_id, key in (("ali", "DFR-101"), ("zara", "DFR-12")):  # Both are developers.
+        (reply,) = await team.say(member_id, question)
+        assert key in reply.text
+    assert "DFR-101 Rebuild the checkout page" in prompts(provider)
+
+
+async def test_a_filtered_list_reads_naturally(team):
+    (reply,) = await team.say("sara", "What is Ali working on?")
+    assert reply.text.startswith("Ali has 5 unfinished tickets in Sprint 14:")

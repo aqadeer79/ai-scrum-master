@@ -18,7 +18,6 @@ from scrum_master.contracts import (
     AuditOutcome,
     ChannelKind,
     ModelTask,
-    Role,
     WrittenBy,
 )
 from scrum_master.llm.router import ModelRouter
@@ -274,7 +273,9 @@ async def test_one_report_at_a_time(restart, settings):
 
 async def test_the_knowledge_agent_reads_a_sprints_figures(team):
     sources = Sources()
-    agent, _ = build_knowledge_agent(team.app.deps, Role.DEV, sources, "Velocity?", "phoenix")
+    agent, _ = build_knowledge_agent(
+        team.app.deps, await team.app.deps.members.get("ali"), sources, "Velocity?"
+    )
     (tool,) = [tool for tool in agent.tools if getattr(tool, "__name__", "") == REPORT_TOOL]
 
     found = await tool("Sprint 13")

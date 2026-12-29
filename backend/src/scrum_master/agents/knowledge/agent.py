@@ -10,7 +10,7 @@ from scrum_master.agents.deps import AgentDeps
 from scrum_master.agents.knowledge.sources import Source, Sources
 from scrum_master.agents.sprint.data import SprintNotFoundError, load_sprint_data
 from scrum_master.agents.sprint.metrics import compute
-from scrum_master.contracts import Citation, ModelTask, Role
+from scrum_master.contracts import Citation, ModelTask, TeamMember
 from scrum_master.jira_mcp.catalog import CONSUMER_TOOLS
 from scrum_master.jira_mcp.client import JiraToolError
 from scrum_master.llm.adapters import RoutedLlm, to_request
@@ -24,13 +24,14 @@ KNOWLEDGE_TOOLS = CONSUMER_TOOLS[Consumer.KNOWLEDGE] | {SEARCH_TOOL, REPORT_TOOL
 
 
 def build_knowledge_agent(
-    deps: AgentDeps, role: Role, sources: Sources, question: str, team_id: str
+    deps: AgentDeps, asker: TeamMember, sources: Sources, question: str
 ) -> tuple[LlmAgent, str]:
     """An agent for one question, and its input.
 
-    It is built each time, so that the asker's role is fixed in code, where the model cannot
-    change it.
+    It is built each time, so that the asker and their role are fixed in code, where the model
+    cannot change them.
     """
+    role, team_id = asker.role, asker.team_id
 
     async def search_kb(query: str) -> dict[str, Any]:
         """Search the team's documents: policy, Definition of Done, working agreements, sprint
@@ -93,8 +94,12 @@ def build_knowledge_agent(
             sources.add_tickets([args, tool_response])
 
     request = to_request(
-        load_prompt("knowledge_answer", 5).render(
-            asker_role=role.value, sources=sources.render(), question=question
+        load_prompt("knowledge_answer", 6).render(
+            asker_name=asker.display_name,
+            asker_id=asker.member_id,
+            asker_role=role.value,
+            sources=sources.render(),
+            question=question,
         )
     )
     agent = LlmAgent(
