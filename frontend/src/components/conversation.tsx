@@ -70,18 +70,21 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
     <>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6">
         {anonymous && (
-          <div className="mb-6 border-b border-line pb-6">
-            <RetroPanel me={me} members={members} workspace={workspace} nameOf={nameOf} />
-          </div>
+          <RetroPanel
+            me={me}
+            members={members}
+            workspace={workspace}
+            nameOf={nameOf}
+            onShowAudit={onShowAudit}
+          />
         )}
         {reports && (
           <div className="mb-6 border-b border-line pb-6">
             <SprintReportPanel me={me} workspace={workspace} nameOf={nameOf} />
           </div>
         )}
-        {messages.length === 0 ? (
-          workspace.loaded &&
-          !anonymous && (
+        {anonymous ? null : messages.length === 0 ? (
+          workspace.loaded && (
             <p className="py-12 text-center text-muted">
               {channel === "standup"
                 ? "Nothing here yet. The Scrum Master opens the stand-up, and anyone can ask for a meeting."
@@ -99,7 +102,7 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
                 onAnswer={workspace.answer}
                 onResend={workspace.resend}
                 onShowAudit={onShowAudit}
-                onRate={anonymous ? undefined : workspace.api.rate}
+                onRate={workspace.api.rate}
               />
             ))}
           </ol>

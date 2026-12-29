@@ -14,8 +14,7 @@ interface Props {
   onAnswer: (message: ChannelMessage, value: string) => Promise<void>;
   onResend: (message: LocalMessage) => Promise<void>;
   onShowAudit: (filter: AuditFilter) => void;
-  /** Missing where ratings are not kept, as in the retrospective. */
-  onRate?: (messageId: string, rating: Rating) => Promise<unknown>;
+  onRate: (messageId: string, rating: Rating) => Promise<unknown>;
 }
 
 export function MessageItem({
@@ -64,21 +63,7 @@ export function MessageItem({
           {fromMember ? (
             <p className="whitespace-pre-wrap">{message.text}</p>
           ) : (
-            blocks(message.text).map((block, index) =>
-              block.kind === "list" ? (
-                <ul key={index} className="list-disc space-y-0.5 pl-5">
-                  {block.items.map((item, number) => (
-                    <li key={number}>
-                      <Cited text={item} message={message} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p key={index} className="whitespace-pre-wrap">
-                  <Cited text={block.text} message={message} />
-                </p>
-              ),
-            )
+            <MessageText message={message} />
           )}
         </div>
         {message.citations.length > 0 && <Sources message={message} />}
@@ -109,7 +94,7 @@ export function MessageItem({
             onAnswer={(value) => onAnswer(message, value)}
           />
         )}
-        {onRate && !fromMember && !message.prompt && (
+        {!fromMember && !message.prompt && (
           <RateAnswer onRate={(rating) => onRate(message.message_id, rating)} />
         )}
         {message.delivery === "sending" && <p className="text-xs text-muted">Sending…</p>}
@@ -156,6 +141,25 @@ function RateAnswer({ onRate }: { onRate: (rating: Rating) => Promise<unknown> }
       ))}
       {problem && <span className="text-bad">{problem}</span>}
     </div>
+  );
+}
+
+/** A whole message from the assistant: its paragraphs and lists. */
+export function MessageText({ message }: { message: ChannelMessage }) {
+  return blocks(message.text).map((block, index) =>
+    block.kind === "list" ? (
+      <ul key={index} className="list-disc space-y-0.5 pl-5">
+        {block.items.map((item, number) => (
+          <li key={number}>
+            <Cited text={item} message={message} />
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p key={index} className="whitespace-pre-wrap">
+        <Cited text={block.text} message={message} />
+      </p>
+    ),
   );
 }
 

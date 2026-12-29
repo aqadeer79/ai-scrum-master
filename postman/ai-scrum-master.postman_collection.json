@@ -3020,6 +3020,38 @@
               "response": []
             },
             {
+              "name": "The history starts with this one",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Newest first', () => pm.expect(body[0].retro_id).to.equal(pm.environment.get('retroId')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/retros",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "response": []
+            },
+            {
               "name": "Ali cannot close it",
               "event": [
                 {

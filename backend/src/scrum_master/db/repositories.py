@@ -1013,15 +1013,19 @@ class RetroRepository:
             return Retrospective.model_validate(row.document) if row else None
 
     async def latest(self, team_id: str) -> Retrospective | None:
+        return next(iter(await self.recent(team_id, 1)), None)
+
+    async def recent(self, team_id: str, limit: int) -> list[Retrospective]:
+        """Newest first."""
         query = (
             select(RetrospectiveRow)
             .where(RetrospectiveRow.team_id == team_id)
             .order_by(RetrospectiveRow.opened_at.desc())
-            .limit(1)
+            .limit(limit)
         )
         async with self._sessions() as session:
-            row = await session.scalar(query)
-            return Retrospective.model_validate(row.document) if row else None
+            rows = await session.scalars(query)
+            return [Retrospective.model_validate(row.document) for row in rows]
 
     async def past_cutoff(self, now: datetime) -> list[Retrospective]:
         """Retrospectives still collecting feedback after their window ended."""

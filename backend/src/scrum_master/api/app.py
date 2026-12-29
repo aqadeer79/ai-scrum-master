@@ -509,6 +509,12 @@ async def current_retro(app: App, member: Member) -> Retrospective | None:
     return await app.retros.current(member.team_id)
 
 
+@router.get("/retros")
+async def list_retros(app: App, member: Member) -> list[Retrospective]:
+    """The team's latest retrospectives, newest first."""
+    return await app.retros.history(member.team_id)
+
+
 @router.post("/retros/{retro_id}/token")
 async def retro_token(app: App, member: Member, retro_id: str) -> RetroToken:
     """Once per person. Keep it in the browser only until the feedback is sent."""
