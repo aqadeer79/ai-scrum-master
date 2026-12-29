@@ -26,7 +26,7 @@ from tests.support.models import offline_settings
 
 ANALYSIS, WRITER = ModelTask.SPRINT_ANALYSIS, ModelTask.RISK_NARRATIVE
 FORECASTING = json.dumps(
-    {"summary": "Sprint 14 will finish 43 story points [c2].", "risks": ["SCRUM-100 [c4]."]}
+    {"summary": "Sprint 14 will finish 43 story points [c2].", "risks": ["DFR-100 [c4]."]}
 )
 
 
@@ -154,8 +154,8 @@ async def test_after_three_failed_drafts_code_writes_the_summary(restart, settin
     assert report.summary_by is WrittenBy.TEMPLATE
     assert report.summary.endswith("Code found 2 delivery risks, listed below.")
     assert [risk.text for risk in report.risks] == [
-        "Work was added after the first day: SCRUM-100, 2 story points.",
-        "Open defects hold up other work: SCRUM-100 blocks SCRUM-99.",
+        "Work was added after the first day: DFR-100, 2 story points.",
+        "Open defects hold up other work: DFR-100 blocks DFR-99.",
     ]
     assert "will" not in report.summary
 

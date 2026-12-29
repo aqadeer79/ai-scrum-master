@@ -110,10 +110,10 @@ async def test_changing_the_audience_takes_effect(small, source):
 # Searching
 
 
-@pytest.mark.parametrize("question", ["SCRUM-42", "integration env Redis keeps timing out"])
+@pytest.mark.parametrize("question", ["DFR-42", "integration env Redis keeps timing out"])
 async def test_ae11_the_key_and_a_paraphrase_both_find_the_blocker(phoenix, question):
     best = await phoenix.search(question, Role.DEV, limit=3)
-    assert any("SCRUM-42" in passage.chunk.issue_keys for passage in best)
+    assert any("DFR-42" in passage.chunk.issue_keys for passage in best)
     assert any("connection pool from 10 to 50" in passage.chunk.content for passage in best)
 
 
@@ -140,7 +140,7 @@ async def test_the_last_one_is_the_newest(phoenix, question, newest):
     "question",
     [
         "What was our velocity in Sprint 12?",
-        "Was SCRUM-42 in the last stand-up?",
+        "Was DFR-42 in the last stand-up?",
         "What is the last step before Done?",
     ],
 )
@@ -168,8 +168,8 @@ async def test_similar_blockers_are_solved_ones_and_at_most_three(store, embedde
     )
     similar = await base.similar_blockers(blocker, Role.DEV)
     assert 1 <= len(similar) <= 3
-    assert (similar[0].blocker.issue_key, similar[0].sprint) == ("SCRUM-42", "Sprint 11")
-    assert similar[0].citation.source_id == "blocker-scrum-42#1"
+    assert (similar[0].blocker.issue_key, similar[0].sprint) == ("DFR-42", "Sprint 11")
+    assert similar[0].citation.source_id == "blocker-dfr-42#1"
     only_blockers = await base.search("staging", Role.DEV, doc_type=DocType.RESOLVED_BLOCKER)
     assert {passage.chunk.doc_type for passage in only_blockers} == {DocType.RESOLVED_BLOCKER}
 
@@ -270,7 +270,7 @@ async def test_postgres_search_matches_sqlite(store, phoenix):
         remote = KnowledgeStore(database.sessions)
         base = KnowledgeBase(remote, [FolderSource(DOCS_DIR)], [CountingEmbedder()])
         built = (await base.build()).collection
-        for question in ("SCRUM-42", "When is the January release planned?"):
+        for question in ("DFR-42", "When is the January release planned?"):
             for role in (Role.DEV, Role.PDM):
                 there = await base.search(question, role, collection=built)
                 here = await phoenix.search(question, role)

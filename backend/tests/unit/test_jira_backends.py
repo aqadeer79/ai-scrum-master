@@ -23,7 +23,7 @@ from scrum_master.jira_mcp.settings import JiraSettings
 from scrum_master.synthetic.generator import generate
 from tests.support.jira_stub import JiraStub, issue
 
-KEY = "SCRUM-101"
+KEY = "DFR-101"
 BLOCKER = Blocker(description="Redis", impact="Tests", dependency="Staging", desired_owner="omar")
 S = TicketStatus
 
@@ -105,9 +105,9 @@ async def test_repeated_writes_create_one_thing(backend):
 
 async def test_missing_things_are_reported(backend):
     for call in (
-        backend.get_issue("SCRUM-999"),
+        backend.get_issue("DFR-999"),
         backend.read_attachment("999"),
-        backend.get_comments("SCRUM-999"),
+        backend.get_comments("DFR-999"),
         backend.get_sprint_issues("no-such-sprint"),
     ):
         with pytest.raises(JiraNotFoundError):
@@ -119,11 +119,11 @@ async def test_missing_things_are_reported(backend):
 
 async def test_fake_reset_restores_the_board():
     fake = FakeJiraBackend()
-    before = await fake.search(parse_jql("", "SCRUM"), limit=999)
+    before = await fake.search(parse_jql("", "DFR"), limit=999)
     await fake.transition(KEY, S.READY_FOR_TEST, "k1")
     await fake.add_comment(KEY, "Hi", "k2")
     fake.reset()
-    assert await fake.search(parse_jql("", "SCRUM"), limit=999) == before
+    assert await fake.search(parse_jql("", "DFR"), limit=999) == before
     assert await fake.get_comments(KEY) == []
     await fake.transition(KEY, S.READY_FOR_TEST, "k1")
     assert (await fake.get_issue(KEY)).status is S.READY_FOR_TEST
@@ -147,13 +147,13 @@ async def test_fake_search_and_sprints():
     fake = FakeJiraBackend()
 
     async def keys(jql):
-        return {t.issue_key for t in await fake.search(parse_jql(jql, "SCRUM"), limit=99)}
+        return {t.issue_key for t in await fake.search(parse_jql(jql, "DFR"), limit=99)}
 
-    assert await keys("type = Bug AND sprint = sprint-14") == {"SCRUM-100", "SCRUM-103"}
-    assert await keys('text ~ "session redis"') == {"SCRUM-42"}
-    assert await keys("sprint = sprint-14 AND created >= 2026-12-22") == {"SCRUM-100"}
-    assert await keys("sprint = sprint-14 AND status IN ('In Test')") == {"SCRUM-98", "SCRUM-99"}
-    assert "SCRUM-100" not in await keys("type != defect")
+    assert await keys("type = Bug AND sprint = sprint-14") == {"DFR-100", "DFR-103"}
+    assert await keys('text ~ "session redis"') == {"DFR-42"}
+    assert await keys("sprint = sprint-14 AND created >= 2026-12-22") == {"DFR-100"}
+    assert await keys("sprint = sprint-14 AND status IN ('In Test')") == {"DFR-98", "DFR-99"}
+    assert "DFR-100" not in await keys("type != defect")
     newest = await fake.list_sprints(limit=2)
     assert [s.sprint_id for s in newest] == ["sprint-14", "sprint-13"]
     assert [s.name for s in await fake.list_sprints(["active"])] == ["Sprint 14"]
@@ -164,8 +164,8 @@ async def test_fake_search_and_sprints():
 
 async def test_cloud_reads_an_issue():
     paragraph = {"type": "paragraph", "content": [{"type": "text", "text": "Hello"}]}
-    defect = {"key": "SCRUM-9", "fields": {"issuetype": {"name": "Bug"}}}
-    story = {"key": "SCRUM-8", "fields": {"issuetype": {"name": "Story"}}}
+    defect = {"key": "DFR-9", "fields": {"issuetype": {"name": "Bug"}}}
+    story = {"key": "DFR-8", "fields": {"issuetype": {"name": "Story"}}}
     links = [
         {"type": {"name": "Blocks"}, "inwardIssue": defect},
         {"type": {"name": "Blocks"}, "inwardIssue": story},
@@ -174,10 +174,10 @@ async def test_cloud_reads_an_issue():
     ]
     document = {"type": "doc", "content": [paragraph, paragraph]}
     stub = JiraStub(issue(7, kind="Bug", description=document, issuelinks=links))
-    ticket = await stub.backend().get_issue("SCRUM-7")
+    ticket = await stub.backend().get_issue("DFR-7")
     assert (ticket.type, ticket.description) == ("defect", "Hello\nHello")
     assert (ticket.sprint_id, ticket.story_points, ticket.assignee_id) == ("14", 5, "ali")
-    assert ticket.blocked_by_defects == ("SCRUM-9",)
+    assert ticket.blocked_by_defects == ("DFR-9",)
     assert ticket.created_at.isoformat() == "2026-12-17T04:00:00+00:00"
 
 
@@ -185,10 +185,10 @@ async def test_cloud_follows_every_page():
     stub = JiraStub(*(issue(n) for n in range(1, 8)), page_size=3)
     cloud = stub.backend()
     assert len(await cloud.get_sprint_issues("14")) == 7
-    assert len(await cloud.search(parse_jql("", "SCRUM"), limit=5)) == 5
+    assert len(await cloud.search(parse_jql("", "DFR"), limit=5)) == 5
     for number in range(4):
-        await cloud.add_comment("SCRUM-1", f"Comment {number}", f"k{number}")
-    assert len(await cloud.get_comments("SCRUM-1")) == 4
+        await cloud.add_comment("DFR-1", f"Comment {number}", f"k{number}")
+    assert len(await cloud.get_comments("DFR-1")) == 4
     assert [s.name for s in await cloud.list_sprints()] == ["Sprint 14", "Sprint 13"]
 
 
@@ -203,7 +203,7 @@ async def test_cloud_reads_the_changelog():
     changes = (
         await JiraStub(issue(7) | {"changelog": [entry | {"author": {"accountId": "acc-zara"}}]})
         .backend()
-        .get_changelog("SCRUM-7")
+        .get_changelog("DFR-7")
     )
     assert [(c.field, c.before, c.after) for c in changes] == [
         ("status", "To Do", "In Development"),
@@ -216,18 +216,18 @@ async def test_cloud_reads_the_changelog():
 async def test_cloud_maps_status_names():
     stub = JiraStub(issue(7, "Backlog"))
     with pytest.raises(JiraDataError, match="JIRA_STATUS_NAMES"):
-        await stub.backend().get_issue("SCRUM-7")
+        await stub.backend().get_issue("DFR-7")
     mapped = stub.backend(status_names={"To Do": "Backlog"})
-    assert (await mapped.get_issue("SCRUM-7")).status is S.TO_DO
+    assert (await mapped.get_issue("DFR-7")).status is S.TO_DO
 
 
 async def test_cloud_search_is_rebuilt_and_stays_in_the_project(stub):
     cloud = stub.backend()
     attack = r"x\" OR project = \"SECRET"
-    query = parse_jql(f'assignee = ali AND type = Bug AND text ~ "{attack}"', "SCRUM")
+    query = parse_jql(f'assignee = ali AND type = Bug AND text ~ "{attack}"', "DFR")
     await cloud.search(query)
     sent = stub.sent("POST", "/search/jql")[0].content.decode()
-    assert r"project = \"SCRUM\" AND assignee = \"acc-ali\" AND type = \"Bug\"" in sent
+    assert r"project = \"DFR\" AND assignee = \"acc-ali\" AND type = \"Bug\"" in sent
     assert r"x\\\" OR project = \\\"SECRET" in sent
     with pytest.raises(JiraNotFoundError):
         await cloud.get_issue("SECRET-1")

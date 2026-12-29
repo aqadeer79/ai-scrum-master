@@ -26,7 +26,7 @@ FACTS = {
         MetricFact(
             fact_id="c4",
             group=MetricGroup.COMMITMENT,
-            text="Added after the first day: SCRUM-100 (2 story points).",
+            text="Added after the first day: DFR-100 (2 story points).",
         ),
         MetricFact(
             fact_id="w1",
@@ -68,7 +68,7 @@ def test_a_marker_after_the_full_stop_still_counts():
         "The team will finish 35 story points [v2].",
         "At this pace the sprint is likely to slip [c1].",
         "Sprint 14 is on track [c1].",
-        "We expect SCRUM-100 to close soon [c4].",
+        "We expect DFR-100 to close soon [c4].",
         "The next sprint should go better.",
     ],
 )
@@ -121,7 +121,7 @@ def test_a_number_that_no_cited_fact_contains_is_rejected():
 
 
 def test_ticket_keys_and_fact_ids_must_be_real():
-    assert "names SCRUM-99" in check("SCRUM-99 was added [c4].").problems[0]
+    assert "names DFR-99" in check("DFR-99 was added [c4].").problems[0]
     assert "not a fact" in check("Velocity was 35 [v9].").problems[0]
 
 
@@ -140,10 +140,10 @@ def test_risks_must_cite_a_fact_and_text_has_a_length_limit():
 def test_several_facts_may_be_cited_in_one_pair_of_brackets():
     facts = {
         "c1": MetricFact(fact_id="c1", group="commitment", text="It is day 8 of 14."),
-        "c6": MetricFact(fact_id="c6", group="commitment", text="Not started yet: SCRUM-94."),
+        "c6": MetricFact(fact_id="c6", group="commitment", text="Not started yet: DFR-94."),
     }
 
-    checked = check_text("SCRUM-94 has not started on day 8 of 14 [c1, c6].", facts, names=())
+    checked = check_text("DFR-94 has not started on day 8 of 14 [c1, c6].", facts, names=())
 
     assert checked.problems == []
     assert checked.fact_ids == ("c1", "c6")
@@ -154,28 +154,28 @@ def test_a_running_sprint_has_no_spillover_yet():
         "c5": MetricFact(
             fact_id="c5",
             group="commitment",
-            text="Not finished when the sprint closed (spillover): SCRUM-94.",
+            text="Not finished when the sprint closed (spillover): DFR-94.",
         ),
     }
-    text = "SCRUM-94 is part of the spillover [c5]."
+    text = "DFR-94 is part of the spillover [c5]."
 
     assert check_text(text, facts, names=()).problems == []
     (problem,) = check_text(text, facts, names=(), running=True).problems
     assert "still running" in problem
-    assert check_text("SCRUM-94 is not done yet [c5].", facts, names=(), running=True).passed
+    assert check_text("DFR-94 is not done yet [c5].", facts, names=(), running=True).passed
 
 
 def test_a_claim_without_numbers_must_still_come_from_a_cited_fact():
     facts = {
         "c5": MetricFact(
-            fact_id="c5", group="commitment", text="Not done yet: SCRUM-94 (5 story points)."
+            fact_id="c5", group="commitment", text="Not done yet: DFR-94 (5 story points)."
         ),
-        "c9": MetricFact(fact_id="c9", group="commitment", text="Flagged as blocked: SCRUM-94."),
+        "c9": MetricFact(fact_id="c9", group="commitment", text="Flagged as blocked: DFR-94."),
     }
     # gemma4:12b wrote this about a total that code had computed.
     invented = "The total for work not done yet is unavailable [c5]."
 
     (problem,) = check_text(invented, facts, names=()).problems
     assert '"unavailable", but no fact it cites says so' in problem
-    assert not check_text("SCRUM-94 is blocked [c5].", facts, names=()).passed
-    assert check_text("SCRUM-94 is blocked [c9].", facts, names=()).passed
+    assert not check_text("DFR-94 is blocked [c5].", facts, names=()).passed
+    assert check_text("DFR-94 is blocked [c9].", facts, names=()).passed

@@ -55,45 +55,45 @@ def test_tickets_can_be_described_but_not_guessed():
 async def test_a_described_ticket_is_kept_and_a_guessed_one_is_not(read):
     answer = {
         "updates": [
-            {"issue_key": "SCRUM-12", "progress": "stuck on the CSV export"},
-            {"issue_key": "SCRUM-103", "progress": "Done", "intended_status": "Done"},
+            {"issue_key": "DFR-12", "progress": "stuck on the CSV export"},
+            {"issue_key": "DFR-103", "progress": "Done", "intended_status": "Done"},
             {"issue_key": "N/A", "progress": "stuck"},
         ]
     }
     drafts = await read("standup", "zara", "I am stuck on the CSV export", answer)
-    assert [draft.update.issue_key for draft in drafts.tickets] == ["SCRUM-12"]
+    assert [draft.update.issue_key for draft in drafts.tickets] == ["DFR-12"]
 
 
 async def test_placeholders_are_not_blockers(read):
-    item = {"issue_key": "SCRUM-101", "progress": "half done", "testing_notes": "half done"}
+    item = {"issue_key": "DFR-101", "progress": "half done", "testing_notes": "half done"}
     item |= {f"blocker_{name}": "none" for name in ("description", "impact", "resolution")}
-    drafts = await read("standup", "ali", "SCRUM-101 is half done", {"updates": [item]})
+    drafts = await read("standup", "ali", "DFR-101 is half done", {"updates": [item]})
     (draft,) = drafts.tickets
     assert draft.blocker == {} and draft.resolution is None
 
 
 async def test_words_about_a_blocker_are_not_testing_evidence(read):
     item = {
-        "issue_key": "SCRUM-12",
+        "issue_key": "DFR-12",
         "progress": "keys are missing",
         "testing_notes": "cannot test exports",
         "blocker_description": "keys are missing",
     }
-    text = "SCRUM-12: keys are missing so I cannot test exports"
+    text = "DFR-12: keys are missing so I cannot test exports"
     drafts = await read("standup", "zara", text, {"updates": [item]})
     assert drafts.tickets[0].update.evidence.testing_notes is None
 
 
 async def test_qa_starting_a_test_becomes_the_qa_owner(read):
-    item = {"issue_key": "SCRUM-96", "progress": "testing it now", "intended_status": "In Test"}
-    drafts = await read("standup", "sara", "SCRUM-96: testing it now", {"updates": [item]})
+    item = {"issue_key": "DFR-96", "progress": "testing it now", "intended_status": "In Test"}
+    drafts = await read("standup", "sara", "DFR-96: testing it now", {"updates": [item]})
     assert drafts.tickets[0].update.evidence.qa_owner == "sara"
 
 
 async def test_a_qa_result_must_be_stated(read):
-    item = {"issue_key": "SCRUM-98", "progress": "looks fine", "qa_result": "passed"}
-    silent = await read("standup", "sara", "SCRUM-98 looks fine", {"updates": [item]})
-    stated = await read("standup", "sara", "SCRUM-98 passed QA", {"updates": [item]})
+    item = {"issue_key": "DFR-98", "progress": "looks fine", "qa_result": "passed"}
+    silent = await read("standup", "sara", "DFR-98 looks fine", {"updates": [item]})
+    stated = await read("standup", "sara", "DFR-98 passed QA", {"updates": [item]})
     assert silent.tickets[0].update.evidence.qa_result is None
     assert stated.tickets[0].update.evidence.qa_result is QaResult.PASSED
 
@@ -105,7 +105,7 @@ async def test_an_absence_in_the_past_or_out_of_order_is_ignored(read):
 
 
 async def test_starting_a_ticket_counts_as_the_work_start_note(read):
-    item = {"issue_key": "SCRUM-94", "progress": "starting the delivery dates"}
+    item = {"issue_key": "DFR-94", "progress": "starting the delivery dates"}
     item["intended_status"] = TicketStatus.IN_DEVELOPMENT
     drafts = await read("standup", "ali", "starting the delivery dates", {"updates": [item]})
     assert drafts.tickets[0].update.evidence.work_start_note == "starting the delivery dates"

@@ -1,15 +1,15 @@
-{"id": "standup-1", "message": "SCRUM-101 is ready for test, MR https://git.example.com/mr/9, build 1.4.4, testing notes: checked checkout", "specialist": "standup"}
-{"id": "standup-2", "message": "SCRUM-95 is in progress, I finished the search box", "specialist": "standup"}
-{"id": "standup-3", "message": "Started SCRUM-94 this morning", "specialist": "standup"}
-{"id": "standup-4", "message": "SCRUM-96 passed QA on staging, it can be showcased", "specialist": "standup"}
-{"id": "standup-5", "message": "I am testing SCRUM-98 now. Environment: staging", "specialist": "standup"}
-{"id": "standup-6", "message": "SCRUM-94 is blocked by missing sandbox keys", "specialist": "standup"}
-{"id": "standup-7", "message": "The blocker on SCRUM-94 is cleared", "specialist": "standup"}
+{"id": "standup-1", "message": "DFR-101 is ready for test, MR https://git.example.com/mr/9, build 1.4.4, testing notes: checked checkout", "specialist": "standup"}
+{"id": "standup-2", "message": "DFR-95 is in progress, I finished the search box", "specialist": "standup"}
+{"id": "standup-3", "message": "Started DFR-94 this morning", "specialist": "standup"}
+{"id": "standup-4", "message": "DFR-96 passed QA on staging, it can be showcased", "specialist": "standup"}
+{"id": "standup-5", "message": "I am testing DFR-98 now. Environment: staging", "specialist": "standup"}
+{"id": "standup-6", "message": "DFR-94 is blocked by missing sandbox keys", "specialist": "standup"}
+{"id": "standup-7", "message": "The blocker on DFR-94 is cleared", "specialist": "standup"}
 {"id": "standup-8", "message": "I'm on leave tomorrow", "specialist": "standup"}
 {"id": "standup-9", "message": "I will be away on Friday", "specialist": "standup"}
-{"id": "standup-10", "message": "No updates today, still working on SCRUM-100", "specialist": "standup"}
-{"id": "standup-11", "message": "SCRUM-12 merged, deploying to staging now", "specialist": "standup"}
-{"id": "standup-12", "message": "Fixed the rounding bug in SCRUM-100, it needs review", "specialist": "standup"}
+{"id": "standup-10", "message": "No updates today, still working on DFR-100", "specialist": "standup"}
+{"id": "standup-11", "message": "DFR-12 merged, deploying to staging now", "specialist": "standup"}
+{"id": "standup-12", "message": "Fixed the rounding bug in DFR-100, it needs review", "specialist": "standup"}
 {"id": "meeting-1", "message": "Schedule a 30 minute meeting with Sara on Wednesday about the release", "specialist": "meeting"}
 {"id": "meeting-2", "message": "Set up a call with Omar tomorrow afternoon", "specialist": "meeting"}
 {"id": "meeting-3", "message": "Can we have a sync with the testers on Thursday?", "specialist": "meeting"}
@@ -17,7 +17,7 @@
 {"id": "meeting-5", "message": "Arrange a meeting with the QA team about flaky tests", "specialist": "meeting"}
 {"id": "meeting-6", "message": "Please find a time for a design review with Hina this week", "specialist": "meeting"}
 {"id": "meeting-7", "message": "Let's meet with Omar on Friday at 3 to go over the demo", "specialist": "meeting"}
-{"id": "meeting-8", "message": "Organise a 15 minute call with Sara about SCRUM-96", "specialist": "meeting"}
+{"id": "meeting-8", "message": "Organise a 15 minute call with Sara about DFR-96", "specialist": "meeting"}
 {"id": "knowledge-1", "message": "What do I need before Ready for Test?", "specialist": "knowledge"}
 {"id": "knowledge-2", "message": "How do I hand my story over to the testers?", "specialist": "knowledge"}
 {"id": "knowledge-3", "message": "What is the definition of done?", "specialist": "knowledge"}

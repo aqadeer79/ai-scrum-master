@@ -61,7 +61,7 @@ def create_services(database: Database, backend: JiraBackend, tokens: ActorToken
     )
 
 
-def create_server(services: JiraServices, project_key: str = "SCRUM") -> MCPServer:
+def create_server(services: JiraServices, project_key: str = "DFR") -> MCPServer:
     server = MCPServer("jira", instructions=INSTRUCTIONS, log_level="WARNING")
     reads = ReadTools(services, project_key)
     reads.register(server)

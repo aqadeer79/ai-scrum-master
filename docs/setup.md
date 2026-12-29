@@ -132,13 +132,13 @@ Then try a stand-up:
 2. Press **Open stand-up**.
 3. Use **Signed in as** to switch to **Ali**, and send:
    ```
-   SCRUM-101 is ready for test. Build 1.4.2
+   DFR-101 is ready for test. Build 1.4.2
    ```
 4. The assistant asks for a merge request link and testing notes. Answer:
    ```
    MR https://git.example.com/mr/7, testing notes: checked guest and signed-in checkout
    ```
-5. It replies that SCRUM-101 moved to Ready for Test, and names the policy that allowed it.
+5. It replies that DFR-101 moved to Ready for Test, and names the policy that allowed it.
 
 Without a model, fixed rules read the messages, so type them exactly as shown.
 

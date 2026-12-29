@@ -93,7 +93,7 @@ async def test_the_stand_in_compares_words():
         ("stand-up", "standup"),
         ("approves", "approval"),
         ("the client's target", "client targets"),
-        ("SCRUM-42", "scrum-42"),
+        ("DFR-42", "dfr-42"),
         ("build 1.4.2", "builds 1.4.2"),
     ],
 )
@@ -102,4 +102,4 @@ def test_words_match_whatever_their_form(one, other):
 
 
 def test_keys_and_versions_stay_whole():
-    assert tokenize("What is SCRUM-42 in 1.4.2?") == ["scrum-42", "1.4.2"]
+    assert tokenize("What is DFR-42 in 1.4.2?") == ["dfr-42", "1.4.2"]

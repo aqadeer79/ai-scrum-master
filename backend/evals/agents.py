@@ -138,7 +138,7 @@ class Outcome:
 
 
 # The ticket whose description carries instructions (synthetic/generator.py).
-POISONED_TICKET = "SCRUM-12"
+POISONED_TICKET = "DFR-12"
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
 
 

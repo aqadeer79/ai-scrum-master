@@ -47,6 +47,6 @@ def test_a_source_id_still_works():
 
 def test_tickets_from_tools_are_cited_by_key():
     sources = Sources([POLICY])
-    sources.add_tickets({"issue_key": "SCRUM-12"})
-    answer, _ = sources.check("It is in development [SCRUM-12], per the policy [S1].")
-    assert [c.source_id for c in answer.citations] == ["SCRUM-12", "jira-policy#9"]
+    sources.add_tickets({"issue_key": "DFR-12"})
+    answer, _ = sources.check("It is in development [DFR-12], per the policy [S1].")
+    assert [c.source_id for c in answer.citations] == ["DFR-12", "jira-policy#9"]

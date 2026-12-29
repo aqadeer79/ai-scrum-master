@@ -52,7 +52,7 @@ REMOVED_BY = {
 def ticket(status=S.IN_DEVELOPMENT, *, without=(), assignee="ali", **evidence):
     fields = {k: v for k, v in (FULL | evidence).items() if k not in without}
     return Ticket(
-        issue_key="SCRUM-101",
+        issue_key="DFR-101",
         sprint_id="sprint-14",
         type="story",
         summary="Improve checkout",
@@ -94,7 +94,7 @@ async def test_each_evidence_item_is_required(engine, gate, item):
     if item is EvidenceItem.ASSIGNEE:
         pytest.skip("an unassigned ticket already fails the assignment rule")
     elif item is EvidenceItem.NO_OPEN_BLOCKING_DEFECT:
-        facts = VerifiedFacts(FACTS.attachment_ids, frozenset({"SCRUM-9"}))
+        facts = VerifiedFacts(FACTS.attachment_ids, frozenset({"DFR-9"}))
     elif item is EvidenceItem.PDM_APPROVAL:
         facts = VerifiedFacts()
     else:
@@ -233,7 +233,7 @@ async def test_override_keeps_both_audit_records(engine, database):
     subject = ticket()
     moved = await engine.check_transition("ali", subject, S.READY_FOR_TEST, FACTS)
     async with audit.track(
-        requested_by="ali", action="transition", target="SCRUM-101", inputs={}, policy=moved
+        requested_by="ali", action="transition", target="DFR-101", inputs={}, policy=moved
     ) as original:
         pass
     fixed = await engine.check_override(
@@ -242,7 +242,7 @@ async def test_override_keeps_both_audit_records(engine, database):
     async with audit.track(
         requested_by="hina",
         action="override",
-        target="SCRUM-101",
+        target="DFR-101",
         inputs={"reason": "Wrong build"},
         policy=fixed,
         corrects_action_id=original.action_id,
@@ -259,7 +259,7 @@ async def test_denials_can_be_audited(engine, database):
         AuditRecord(
             requested_by="ali",
             action="transition",
-            target="SCRUM-101",
+            target="DFR-101",
             policy=result,
             outcome="denied",
         )

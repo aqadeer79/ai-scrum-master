@@ -21,7 +21,7 @@ async def _check_storage(database: Database, url: str) -> None:
     await restarted.delete_session(**run, session_id=created.id)
 
     audit = AuditService(AuditRepository(database.sessions))
-    async with audit.track(requested_by="ali", action="test", target="SCRUM-1", inputs={}) as entry:
+    async with audit.track(requested_by="ali", action="test", target="DFR-1", inputs={}) as entry:
         entry.after = {"status": "Done"}
     stored = await AuditRepository(database.sessions).list(action_id=entry.action_id)
     assert [r.outcome for r in stored] == ["started", "succeeded"]

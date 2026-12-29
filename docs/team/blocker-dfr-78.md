@@ -5,7 +5,7 @@ sprint_id: sprint-13
 sprint: Sprint 13
 as_of: '2026-12-20'
 blocker:
-  issue_key: SCRUM-78
+  issue_key: DFR-78
   description: Deployments to staging fail because the disk is full
   impact: QA cannot test new builds
   dependency: The staging server

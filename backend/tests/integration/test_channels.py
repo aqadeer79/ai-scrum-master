@@ -26,7 +26,7 @@ async def test_retrospective_messages_are_refused_and_never_stored(team):
 
 
 async def test_only_the_person_asked_can_answer(team, standup):
-    (question,) = await team.say("ali", "SCRUM-101 is ready for test")
+    (question,) = await team.say("ali", "DFR-101 is ready for test")
     with pytest.raises(NotAllowedError):
         await team.answer("zara", question.prompt, "build 1.0")
 
@@ -35,7 +35,7 @@ async def test_answers_must_be_among_the_choices(team, standup):
     card = (await team.app.deps.messages.recent("phoenix", ChannelKind.STANDUP))[-1]
     with pytest.raises(ConflictError, match="not one of the choices"):
         await team.answer("omar", card.prompt, "approve everything")
-    assert await team.status("SCRUM-97") is TicketStatus.READY_TO_SHOWCASE
+    assert await team.status("DFR-97") is TicketStatus.READY_TO_SHOWCASE
 
 
 async def test_unknown_questions_are_not_found(team, standup):
@@ -45,36 +45,36 @@ async def test_unknown_questions_are_not_found(team, standup):
 
 
 async def test_a_message_id_belongs_to_one_person(team, standup):
-    await team.say("ali", "SCRUM-101: almost done", message_id="message-1")
+    await team.say("ali", "DFR-101: almost done", message_id="message-1")
     with pytest.raises(ConflictError):
-        await team.say("zara", "SCRUM-12: almost done", message_id="message-1")
+        await team.say("zara", "DFR-12: almost done", message_id="message-1")
 
 
 async def test_a_question_can_be_dropped(team, standup):
-    await team.say("ali", "SCRUM-101 is ready for test")
+    await team.say("ali", "DFR-101 is ready for test")
     (reply,) = await team.say("ali", "Never mind")
     assert "dropped" in reply.text
-    (reply,) = await team.say("ali", f"SCRUM-101 {READY_FOR_TEST}")
+    (reply,) = await team.say("ali", f"DFR-101 {READY_FOR_TEST}")
     assert "moved to Ready for Test" in reply.text
 
 
-@pytest.mark.parametrize("unrelated", ["What is our definition of done?", "SCRUM-95: going well"])
+@pytest.mark.parametrize("unrelated", ["What is our definition of done?", "DFR-95: going well"])
 async def test_an_unrelated_message_does_not_use_up_a_question(team, standup, unrelated):
-    await team.say("ali", "SCRUM-101 is ready for test. Build 1.4.2")
+    await team.say("ali", "DFR-101 is ready for test. Build 1.4.2")
     (reply,) = await team.say("ali", unrelated)
-    assert "SCRUM-101" not in reply.text
+    assert "DFR-101" not in reply.text
     (reply,) = await team.say(
         "ali", "MR https://git.example.com/mr/7, testing notes: checked login"
     )
-    assert "SCRUM-101 moved to Ready for Test" in reply.text
+    assert "DFR-101 moved to Ready for Test" in reply.text
 
 
 async def test_secrets_never_reach_the_channel_or_the_ticket(team, standup):
     # A made-up key, built from parts so that the secret scan does not find it here.
-    text = "SCRUM-101: tested with api_key=sk-" + "abcdefghijklmnopqrstuv"
+    text = "DFR-101: tested with api_key=sk-" + "abcdefghijklmnopqrstuv"
     await team.say("ali", text, message_id="message-1")
     assert "sk-abc" not in (await team.app.deps.messages.get("message-1")).text
-    (comment,) = await team.jira.backend.get_comments("SCRUM-101")
+    (comment,) = await team.jira.backend.get_comments("DFR-101")
     assert "sk-abc" not in comment.text
 
 
@@ -94,7 +94,7 @@ async def test_only_one_standup_is_open_at_a_time(team, standup):
 
 async def test_listeners_see_messages_and_activity_without_message_text(team, standup):
     with team.app.activity.listen("phoenix") as queue:
-        await team.say("ali", f"SCRUM-101 {READY_FOR_TEST}")
+        await team.say("ali", f"DFR-101 {READY_FOR_TEST}")
         seen: list[StreamEvent] = []
         while not (seen and seen[-1].activity and seen[-1].activity.name == "finished"):
             seen.append(queue.get_nowait())

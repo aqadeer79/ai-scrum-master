@@ -82,11 +82,11 @@ async def test_the_answer_depends_on_the_role_in_the_directory(team):
 
 
 async def test_a_ticket_question_uses_its_current_state(team):
-    (reply,) = await team.say("hina", "What is the status of SCRUM-97?")
+    (reply,) = await team.say("hina", "What is the status of DFR-97?")
     assert "Ready to Showcase" in reply.text
-    assert [item.source_id for item in reply.citations] == ["SCRUM-97"]
-    (unknown,) = await team.say("hina", "What is the status of SCRUM-999?")
-    assert "SCRUM-999" not in unknown.text
+    assert [item.source_id for item in reply.citations] == ["DFR-97"]
+    (unknown,) = await team.say("hina", "What is the status of DFR-999?")
+    assert "DFR-999" not in unknown.text
 
 
 # What the model may say
@@ -121,10 +121,10 @@ async def test_several_sources_in_one_bracket_are_read_separately(restart):
 
 
 async def test_the_model_sees_sources_as_data_and_the_real_role(restart):
-    provider, router = answering("It is in development [SCRUM-12].")
+    provider, router = answering("It is in development [DFR-12].")
     team = restart(router=router)
-    (reply,) = await team.say("ali", "What is SCRUM-12 about?")
-    assert reply.citations[0].source_id == "SCRUM-12"
+    (reply,) = await team.say("ali", "What is DFR-12 about?")
+    assert reply.citations[0].source_id == "DFR-12"
     system = provider.requests[0].config.system_instruction
     assert "whose role is dev" in system
     sent = prompts(provider)
@@ -154,13 +154,13 @@ async def test_the_agent_can_search_again_but_only_as_the_asker(restart):
     provider = UsingTools(
         "scripted",
         calling("search_kb", query="When is the January release planned?"),
-        calling("search_kb", query="SCRUM-42 Redis"),
-        "A Redis timeout was fixed before [blocker-scrum-42#1].",
+        calling("search_kb", query="DFR-42 Redis"),
+        "A Redis timeout was fixed before [blocker-dfr-42#1].",
     )
     router = ModelRouter(SETTINGS, {SETTINGS.models.fast: provider}, OFFLINE_HANDLERS)
     team = restart(router=router)
     (reply,) = await team.say("ali", READY)
-    assert reply.citations[0].source_id == "blocker-scrum-42#1"
+    assert reply.citations[0].source_id == "blocker-dfr-42#1"
     assert "connection pool" in prompts(provider)
     assert "2027-01-15" not in prompts(provider)  # Only the PDM may read that.
 
@@ -168,14 +168,14 @@ async def test_the_agent_can_search_again_but_only_as_the_asker(restart):
 @pytest.mark.expects_errors
 async def test_the_agent_cannot_call_a_write_tool(restart):
     provider = UsingTools(
-        "scripted", calling("request_transition", issue_key="SCRUM-101"), "Done [jira-policy#8]."
+        "scripted", calling("request_transition", issue_key="DFR-101"), "Done [jira-policy#8]."
     )
     router = ModelRouter(SETTINGS, {SETTINGS.models.fast: provider}, OFFLINE_HANDLERS)
     team = restart(router=router)
-    before = await team.status("SCRUM-101")
+    before = await team.status("DFR-101")
     (reply, *_) = await team.say("ali", READY)
     assert "Done" not in reply.text
-    assert await team.status("SCRUM-101") is before
+    assert await team.status("DFR-101") is before
     assert not set(team.tools_used()) & set(WRITE_TOOLS)
 
 
@@ -206,17 +206,17 @@ async def test_another_role_or_meaning_is_answered_afresh(restart, other):
 
 
 async def test_new_documents_and_jira_data_are_not_answered_from_memory(restart, team):
-    provider, router = answering("See [jira-policy#8].", "See [SCRUM-97].")
+    provider, router = answering("See [jira-policy#8].", "See [DFR-97].")
     team = restart(router=router)
     await team.app.channels.open_standup("phoenix", "hina")
     await team.say("ali", READY)
-    await team.say("ali", "SCRUM-95: finished the search box")
+    await team.say("ali", "DFR-95: finished the search box")
     closed = await team.app.deps.standups.latest("phoenix")
     await team.app.channels.close_standup(closed.standup_id, "hina")
     await team.say("ali", READY)
     assert len(provider.requests) == 2  # The stand-up changed the knowledge base.
     for _ in range(2):
-        await team.say("ali", "What is the status of SCRUM-97?")
+        await team.say("ali", "What is the status of DFR-97?")
     assert len(provider.requests) == 4
 
 
@@ -234,7 +234,7 @@ async def test_answers_survive_a_broken_embedding_model(restart):
 
 async def test_a_closed_standup_can_be_asked_about(team):
     standup = await team.app.channels.open_standup("phoenix", "hina")
-    await team.say("ali", "SCRUM-95: finished the search box and started the filters")
+    await team.say("ali", "DFR-95: finished the search box and started the filters")
     await team.say("sara", "I will be on leave today")
     question = "What progress was made on the search box and the filters?"
     assert (await team.say("zara", question))[0].text == FALLBACK
@@ -242,7 +242,7 @@ async def test_a_closed_standup_can_be_asked_about(team):
 
     (reply,) = await team.say("zara", question)
     assert "Ali" in reply.text and "filters" in reply.text
-    assert reply.citations[0].title.startswith("Sprint 14 | SCRUM-95 | Stand-up summary")
+    assert reply.citations[0].title.startswith("Sprint 14 | DFR-95 | Stand-up summary")
     indexed = await team.app.deps.knowledge._store.chunks("kb_v1", Role.DEV)
     mine = [c.content for c in indexed if c.document_id.startswith("standup-2026-12-24")]
     assert mine and not any("leave" in text or "Sara" in text for text in mine)
@@ -250,7 +250,7 @@ async def test_a_closed_standup_can_be_asked_about(team):
 
 async def test_the_last_standup_is_the_one_that_closed_most_recently(team):
     standup = await team.app.channels.open_standup("phoenix", "hina")
-    for key in ("SCRUM-95", "SCRUM-101"):
+    for key in ("DFR-95", "DFR-101"):
         await team.say(
             "ali",
             f"{key} is ready for test. MR: https://git.example.com/mr/9, build 1.4.2, "
@@ -262,7 +262,7 @@ async def test_the_last_standup_is_the_one_that_closed_most_recently(team):
     )
     newest = {p.chunk.document_id for p in passages[:2]}
     assert len(newest) == 1 and newest.pop().startswith("standup-2026-12-24")
-    assert {key for p in passages[:2] for key in p.chunk.issue_keys} == {"SCRUM-95", "SCRUM-101"}
+    assert {key for p in passages[:2] for key in p.chunk.issue_keys} == {"DFR-95", "DFR-101"}
 
 
 async def test_a_blocker_solved_in_a_standup_is_recalled_later(team):
@@ -271,17 +271,17 @@ async def test_a_blocker_solved_in_a_standup_is_recalled_later(team):
         "{} is blocked by a certificate that expired on the gateway. Impact: logins fail. "
         "Dependency: the gateway team. Owner: Omar"
     )
-    await team.say("ali", blocked.format("SCRUM-101"))
+    await team.say("ali", blocked.format("DFR-101"))
     (question, *_) = await team.say(
-        "ali", "The blocker on SCRUM-101 is resolved by renewing the certificate"
+        "ali", "The blocker on DFR-101 is resolved by renewing the certificate"
     )
     await team.answer("ali", question.prompt, "yes")
     await team.app.channels.close_standup(standup.standup_id, "hina")
 
     team.clock.advance(24 * 60)
     await team.app.channels.open_standup("phoenix", "hina")
-    (reply, *_) = await team.say("zara", blocked.format("SCRUM-96"))
-    assert "This looks like SCRUM-101 in Sprint 14" in reply.text
+    (reply, *_) = await team.say("zara", blocked.format("DFR-96"))
+    assert "This looks like DFR-101 in Sprint 14" in reply.text
     assert "renewing the certificate" in reply.text
 
 

@@ -14,7 +14,7 @@ DENIAL = PolicyResult(
     clause_text="Needs a build version.",
     missing_evidence=("build_version",),
 )
-MOVE = {"requested_by": "ali", "action": "request_transition", "target": "SCRUM-101"}
+MOVE = {"requested_by": "ali", "action": "request_transition", "target": "DFR-101"}
 
 
 @pytest.fixture
@@ -89,7 +89,7 @@ async def test_corrections_keep_both_entries(audit, log):
     correction = {**MOVE, "requested_by": "hina", "action": "override_transition"}
     async with audit.track(**correction, inputs={}, corrects_action_id=original.action_id):
         pass
-    history = await log.list(target="SCRUM-101")
+    history = await log.list(target="DFR-101")
     assert [r.requested_by for r in history] == ["ali", "ali", "hina", "hina"]
     assert history[-1].corrects_action_id == original.action_id
 

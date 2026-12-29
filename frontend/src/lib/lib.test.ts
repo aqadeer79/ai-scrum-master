@@ -59,11 +59,11 @@ describe("messages", () => {
 describe("citations", () => {
   const citations = [
     { source_id: "jira-policy#8", title: "Jira transition policy | Transitions" },
-    { source_id: "SCRUM-97", title: "SCRUM-97: Show order history" },
+    { source_id: "DFR-97", title: "DFR-97: Show order history" },
   ];
 
   it("numbers each source in the order it is listed", () => {
-    const parts = citedText("Add the link [jira-policy#8]. It is done [SCRUM-97][jira-policy#8].", citations);
+    const parts = citedText("Add the link [jira-policy#8]. It is done [DFR-97][jira-policy#8].", citations);
     expect(parts).toEqual([
       { text: "Add the link" },
       { source: 1 },
@@ -82,10 +82,10 @@ describe("citations", () => {
 
 describe("formatted answers", () => {
   it("turns bullets and numbered lines into lists", () => {
-    const text = "These moved:\n\n*   SCRUM-95 [a#1]\n- SCRUM-101\n\n1. First\n2) Second\nDone.";
+    const text = "These moved:\n\n*   DFR-95 [a#1]\n- DFR-101\n\n1. First\n2) Second\nDone.";
     expect(blocks(text)).toEqual([
       { kind: "text", text: "These moved:" },
-      { kind: "list", items: ["SCRUM-95 [a#1]", "SCRUM-101"] },
+      { kind: "list", items: ["DFR-95 [a#1]", "DFR-101"] },
       { kind: "list", items: ["First", "Second"] },
       { kind: "text", text: "Done." },
     ]);

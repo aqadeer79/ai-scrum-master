@@ -275,7 +275,7 @@ GOOD = {
     [
         (GOOD | {"comment_ids": ["c1"]}, "at least two comment IDs"),
         (GOOD | {"summary": "Zara mentioned slow reviews."}, "names a person"),
-        (GOOD | {"summary": "Reviews took 5 days in SCRUM-42."}, "mentions '5'"),
+        (GOOD | {"summary": "Reviews took 5 days in DFR-42."}, "mentions '5'"),
         (
             GOOD | {"summary": "Code reviews waited too long before anyone looked at them."},
             "copies",

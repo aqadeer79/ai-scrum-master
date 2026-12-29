@@ -9,8 +9,8 @@ note: Synthetic document for Team Phoenix. Provisional until the Scrum Master ha
 ## January release
 
 - The release is planned for 2027-01-15. The code freeze starts on 2027-01-11.
-- The client wants gift messages (SCRUM-97) first, and the CSV export (SCRUM-12) after that.
-- If the new checkout page (SCRUM-101) misses the code freeze, release without it.
+- The client wants gift messages (DFR-97) first, and the CSV export (DFR-12) after that.
+- If the new checkout page (DFR-101) misses the code freeze, release without it.
 
 ## Sharing
 

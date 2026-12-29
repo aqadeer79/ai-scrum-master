@@ -4,18 +4,18 @@ from scrum_master.jira_mcp.jql import JqlError, parse_jql
 
 
 def clauses(jql):
-    return [(c.field, c.operator, c.values) for c in parse_jql(jql, "SCRUM").clauses]
+    return [(c.field, c.operator, c.values) for c in parse_jql(jql, "DFR").clauses]
 
 
 def test_supported_queries():
     assert clauses("") == []
-    assert clauses("project = SCRUM ORDER BY created DESC") == []
+    assert clauses("project = DFR ORDER BY created DESC") == []
     assert clauses("issuetype=Bug and Status != done") == [
         ("type", "=", ("defect",)),
         ("status", "!=", ("Done",)),
     ]
-    assert clauses("key in (scrum-1, 'SCRUM-2') AND assignee NOT IN (ali)") == [
-        ("key", "in", ("SCRUM-1", "SCRUM-2")),
+    assert clauses("key in (dfr-1, 'DFR-2') AND assignee NOT IN (ali)") == [
+        ("key", "in", ("DFR-1", "DFR-2")),
         ("assignee", "not in", ("ali",)),
     ]
     assert clauses(r'text ~ "say \"order by\" and wait"') == [
@@ -27,8 +27,8 @@ def test_supported_queries():
     "jql",
     [
         "project = SECRET",
-        "project != SCRUM",
-        "project IN (SCRUM, SECRET)",
+        "project != DFR",
+        "project IN (DFR, SECRET)",
         "status = Done OR project = SECRET",
         "(status = Done)",
         "status = Done) OR (key = SECRET-1",
@@ -50,4 +50,4 @@ def test_supported_queries():
 )
 def test_everything_else_is_refused(jql):
     with pytest.raises(JqlError, match="Supported"):
-        parse_jql(jql, "SCRUM")
+        parse_jql(jql, "DFR")

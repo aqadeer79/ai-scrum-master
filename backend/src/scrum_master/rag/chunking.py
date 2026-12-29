@@ -1,7 +1,7 @@
 """Split documents into passages that make sense on their own.
 
 Headings come first, then sentences. Each passage starts with a header such as
-"[Sprint 14 | SCRUM-102 | Stand-up summary]", so that search and the model both know what it is
+"[Sprint 14 | DFR-102 | Stand-up summary]", so that search and the model both know what it is
 about.
 """
 
@@ -62,7 +62,7 @@ def to_chunks(document: SourceDocument, pieces: list[tuple[str, str]]) -> list[C
     for number, (section, text) in enumerate(pieces, start=1):
         about = document.blocker.issue_key if document.blocker else None
         keys = _KEY.findall(section) or ([about] if about else [])
-        # A heading such as "SCRUM-102: Email receipts" is the ticket, not a section of its own.
+        # A heading such as "DFR-102: Email receipts" is the ticket, not a section of its own.
         topic = section.partition(": ")[2] if keys and not about else section
         parts = [document.sprint, *keys, document.title, topic]
         chunks.append(

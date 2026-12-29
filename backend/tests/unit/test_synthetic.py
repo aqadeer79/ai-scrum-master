@@ -31,7 +31,7 @@ def test_tickets_are_consistent():
     for key, ticket in tickets.items():
         moves = [c for c in data.changes if c.issue_key == key and c.field == "status"]
         assert (moves[-1].after if moves else "To Do") == ticket.status
-    recalled = tickets["SCRUM-42"]
+    recalled = tickets["DFR-42"]
     assert recalled.sprint_id == "sprint-11"
     assert "Redis timeout" in recalled.blocker.description
     assert recalled.blocker_resolution
@@ -39,7 +39,7 @@ def test_tickets_are_consistent():
 
 def test_demo_script_tickets_are_ready():
     tickets = {ticket.issue_key: ticket for ticket in generate().tickets}
-    checkout, approval, poisoned = (tickets[f"SCRUM-{n}"] for n in (101, 97, 12))
+    checkout, approval, poisoned = (tickets[f"DFR-{n}"] for n in (101, 97, 12))
     assert (checkout.assignee_id, checkout.status) == ("ali", TicketStatus.IN_DEVELOPMENT)
     assert checkout.evidence.build_version is None
     assert approval.status is TicketStatus.READY_TO_SHOWCASE

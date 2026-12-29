@@ -52,7 +52,7 @@ def test_the_rule_catches_violations():
         "from atlassian import Jira",
         "from scrum_master.jira_mcp.backends import create_backend",
         "client.get(f'https://x.atlassian.net/{path}')",
-        "client.get('/rest/api/3/issue/SCRUM-1')",
+        "client.get('/rest/api/3/issue/DFR-1')",
     ):
         assert violations(source, inside_server=False), source
     assert violations("import httpx", inside_server=True)

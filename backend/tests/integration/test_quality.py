@@ -66,7 +66,7 @@ async def rate(team, member_id, answer_id, rating):
 
 async def test_every_kind_of_run_has_a_trace(team):
     standup = await team.app.channels.open_standup("phoenix", "hina")
-    await team.say("ali", f"SCRUM-101 {READY_FOR_TEST}", message_id="update-1")
+    await team.say("ali", f"DFR-101 {READY_FOR_TEST}", message_id="update-1")
     await ask(team, message_id="question-1")
     report = await team.app.channels.request_report("phoenix", "hina")
     retro = await team.app.retros.open("phoenix", 60)
@@ -244,7 +244,7 @@ async def test_a_promoted_failure_reaches_the_golden_set(team, database, tmp_pat
 
 async def test_spend_is_counted_per_standup_and_per_sprint(team):
     standup = await team.app.channels.open_standup("phoenix", "hina")
-    await team.say("ali", f"SCRUM-101 {READY_FOR_TEST}")
+    await team.say("ali", f"DFR-101 {READY_FOR_TEST}")
     sprints = await team.app.deps.sprint_jira.read("list_sprints", list[Sprint], limit=12)
     active = next(sprint for sprint in sprints if sprint.state is SprintState.ACTIVE)
     tz = team.app.deps.team("phoenix").tz

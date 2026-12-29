@@ -5,7 +5,7 @@ sprint_id: sprint-11
 sprint: Sprint 11
 as_of: '2026-11-22'
 blocker:
-  issue_key: SCRUM-42
+  issue_key: DFR-42
   description: Blocked by staging Redis timeout
   impact: Session tests cannot run on staging
   dependency: Staging Redis cluster

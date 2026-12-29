@@ -16,7 +16,7 @@ from scrum_master.privacy.retrospectives import redact_feedback
 
 IMPROVE, WELL = FeedbackCategory.TO_IMPROVE, FeedbackCategory.WENT_WELL
 COMMENTS = [
-    Comment("c1", IMPROVE, "Code reviews took 3 days on SCRUM-42"),
+    Comment("c1", IMPROVE, "Code reviews took 3 days on DFR-42"),
     Comment("c2", IMPROVE, "Reviews waited too long before anyone looked at them at all"),
     Comment("c3", WELL, "The release checklist saved us"),
 ]
@@ -58,7 +58,7 @@ def test_a_good_theme_passes():
         ({"summary": "Ask sara.khan@example.com about reviews."}, "names a person"),
         ({"title": "Sara Khan's reviews"}, "names a person"),
         ({"summary": "Reviews took 5 days."}, "mentions '5'"),
-        ({"summary": "Reviews were slow on SCRUM-77."}, "mentions 'SCRUM-77'"),
+        ({"summary": "Reviews were slow on DFR-77."}, "mentions 'DFR-77'"),
         (
             {"summary": "Reviews waited too long before anyone looked at them."},
             "copies a comment",
@@ -75,7 +75,7 @@ def test_a_theme_that_breaks_a_rule_is_refused(changes, problem):
 
 
 def test_facts_from_the_cited_comments_are_allowed():
-    allowed = draft(summary="Reviews took 3 days, as on SCRUM-42.")
+    allowed = draft(summary="Reviews took 3 days, as on DFR-42.")
     assert check_themes(allowed, COMMENTS, NAMES, expected=1) == []
 
 

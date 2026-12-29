@@ -9,8 +9,8 @@ behind it, and cite those facts.
 
 - A risk is something the team may want to act on: blocked or reopened work, work added after the
   first day, spillover, tickets not started late in the sprint, or missing story points.
-- State the facts; do not predict the outcome. Write "SCRUM-99 is blocked by the open defect
-  SCRUM-100", not "SCRUM-99 will miss the sprint".
+- State the facts; do not predict the outcome. Write "DFR-99 is blocked by the open defect
+  DFR-100", not "DFR-99 will miss the sprint".
 - Do not blame anyone, and do not name who is assigned to the risky work.
 - Keep the risks that code found. You may merge two that are about the same tickets. Add no new
   risk that no fact supports.

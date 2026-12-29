@@ -101,10 +101,10 @@ async def test_a_collection_that_cannot_be_judged_is_not_swapped_in(database, tm
 
 def test_the_judge_does_not_see_citation_markers():
     reply = Reply(
-        text="Add the link [jira-policy#8]. Keep [draft] notes [jira-policy#8][SCRUM-97].",
+        text="Add the link [jira-policy#8]. Keep [draft] notes [jira-policy#8][DFR-97].",
         citations=(
             Citation(source_id="jira-policy#8", title="Policy"),
-            Citation(source_id="SCRUM-97", title="Ticket"),
+            Citation(source_id="DFR-97", title="Ticket"),
         ),
     )
     assert without_citations(reply) == "Add the link. Keep [draft] notes."
