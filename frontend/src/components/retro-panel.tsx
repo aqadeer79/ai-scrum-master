@@ -400,6 +400,31 @@ const CATEGORY_TONES: Record<FeedbackCategory, Tone> = {
   idea: "plain",
 };
 
+const THEME_CARD = "rounded-lg border border-l-4 border-line bg-surface p-5";
+
+/** Stands in for the theme cards when a finished retrospective has none. */
+function NoThemes({ comments }: { comments: number }) {
+  const nothingSent = comments === 0;
+  return (
+    <li className={`${THEME_CARD} ${nothingSent ? "border-l-muted" : "border-l-bad"}`}>
+      <p className="text-lg leading-snug font-semibold">
+        {nothingSent ? "No feedback received" : "No common themes identified"}
+      </p>
+      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+        <Tag tone={nothingSent ? "plain" : "bad"}>
+          {nothingSent ? "No input" : "No overlap"}
+        </Tag>
+        <span className="text-muted">{countOf(comments, "comment")}</span>
+      </p>
+      <p className="mt-3 text-base">
+        {nothingSent
+          ? "Nobody sent feedback in this retrospective."
+          : "A theme needs at least two comments on the same topic. To protect anonymity, single comments are not shown."}
+      </p>
+    </li>
+  );
+}
+
 function Themes({ retro }: { retro: Retrospective }) {
   const waiting = retro.status === "collecting" || retro.status === "analysing";
   return (
@@ -415,19 +440,13 @@ function Themes({ retro }: { retro: Retrospective }) {
           These themes come from counts, because the model&apos;s wording did not pass the checks.
         </p>
       )}
-      {retro.themes.length === 0 && (
-        <p className="text-muted">
-          {waiting
-            ? "The themes appear here once the retrospective is closed."
-            : "No themes: no two comments were about the same thing."}
-        </p>
+      {waiting && (
+        <p className="text-muted">The themes appear here once the retrospective is closed.</p>
       )}
       <ul className="grid gap-3 xl:grid-cols-2">
+        {!waiting && retro.themes.length === 0 && <NoThemes comments={retro.comment_count} />}
         {retro.themes.map((theme) => (
-          <li
-            key={theme.title}
-            className="rounded-lg border border-l-4 border-line border-l-brand bg-surface p-5"
-          >
+          <li key={theme.title} className={`${THEME_CARD} border-l-brand`}>
             <p className="text-lg leading-snug font-semibold">{theme.title}</p>
             <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
               <Tag tone={CATEGORY_TONES[theme.category]}>{CATEGORY_NAMES[theme.category]}</Tag>
@@ -437,7 +456,7 @@ function Themes({ retro }: { retro: Retrospective }) {
           </li>
         ))}
       </ul>
-      {retro.unthemed_count > 0 && (
+      {retro.themes.length > 0 && retro.unthemed_count > 0 && (
         <p className="mt-3 text-sm text-muted">
           Not shown, because no other comment shared the theme:{" "}
           {countOf(retro.unthemed_count, "comment")}.
