@@ -1920,7 +1920,7 @@
                     "exec": [
                       "pm.test('Status 200', () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
-                      "pm.test('Has a summary', () => pm.expect(body.summary).to.include('DFR-101 moved to Ready for Test'));",
+                      "pm.test('Has a summary', () => pm.expect(body.summary).to.match(/DFR-101.* → Ready for Test/));",
                       "pm.test('Ali responded', () => pm.expect(body.attendees.find((a) => a.member_id === 'ali').attendance).to.equal('responded'));",
                       "pm.environment.set('closedAt', body.closed_at);"
                     ]
