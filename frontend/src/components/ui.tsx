@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
 const STYLES = {
-  primary: "bg-brand text-on-brand hover:opacity-90",
+  primary: "action text-on-brand hover:opacity-90",
   secondary: "border border-line bg-surface hover:bg-sunken",
   quiet: "text-muted hover:bg-sunken hover:text-ink",
 };
@@ -12,7 +12,7 @@ export function Button({ look = "secondary", className = "", ...props }: ButtonP
   return (
     <button
       type="button"
-      className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${STYLES[look]} ${className}`}
+      className={`rounded-full px-4 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${STYLES[look]} ${className}`}
       {...props}
     />
   );
@@ -20,7 +20,7 @@ export function Button({ look = "secondary", className = "", ...props }: ButtonP
 
 const TONES = {
   plain: "bg-sunken text-muted",
-  good: "bg-brand-soft text-brand",
+  good: "bg-good-soft text-good",
   warn: "bg-warn-soft text-warn",
   bad: "bg-bad-soft text-bad",
 };

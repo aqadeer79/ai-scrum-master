@@ -70,13 +70,13 @@ export function Workspace({ session, members, onSwitch, onSignOut }: Props) {
 
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)]">
-      <aside className="flex min-w-0 flex-wrap items-center gap-3 border-b border-line bg-surface p-3 lg:flex-col lg:items-stretch lg:border-r lg:border-b-0 lg:p-4">
+      <aside className="night flex min-w-0 flex-wrap items-center gap-3 border-b border-line p-3 lg:flex-col lg:items-stretch lg:border-r lg:border-b-0 lg:p-4">
         <div className="mr-auto lg:mr-0">
-          <h1 className="font-semibold">AI Scrum Master</h1>
+          <h1 className="text-lg font-semibold">AI Scrum Master</h1>
           <p className="text-sm text-muted">
             <span
               aria-hidden
-              className={`mr-1.5 inline-block size-2 rounded-full ${workspace.live ? "bg-brand" : "bg-warn"}`}
+              className={`mr-1.5 inline-block size-2 rounded-full ${workspace.live ? "bg-good" : "bg-warn"}`}
             />
             {workspace.live ? "Live" : "Reconnecting…"}
           </p>

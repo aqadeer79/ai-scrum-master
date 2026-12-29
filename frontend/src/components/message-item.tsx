@@ -38,7 +38,7 @@ export function MessageItem({
       <span
         aria-hidden
         className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold ${
-          fromMember ? "bg-sunken text-ink" : "bg-brand text-on-brand"
+          fromMember ? "bg-sunken text-ink" : "action text-on-brand"
         }`}
       >
         {fromMember ? author.slice(0, 2) : "SM"}
