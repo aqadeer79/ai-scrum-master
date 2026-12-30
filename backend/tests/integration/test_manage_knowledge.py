@@ -24,7 +24,7 @@ def command(database):
 
 
 async def test_an_operator_can_replace_the_live_collection(database, command):
-    await prepare_database(database)
+    await prepare_database(database, demo_team=True)
     store = KnowledgeStore(database.sessions)
     assert "no collection yet" in await command("status")
     assert f"kb_v1 ({OFFLINE_EMBEDDING})" in await command("sync")
@@ -49,5 +49,5 @@ async def test_an_operator_can_replace_the_live_collection(database, command):
 
 async def test_a_missing_folder_is_reported(database, tmp_path):
     settings = SETTINGS.model_copy(update={"knowledge_folder": tmp_path / "missing"})
-    await prepare_database(database)
+    await prepare_database(database, demo_team=True)
     assert "Unavailable: team-documents" in await manage.run("sync", None, settings, database)

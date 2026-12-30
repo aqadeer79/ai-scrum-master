@@ -73,7 +73,7 @@ async def test_retrieval_with_embeddinggemma_passes_the_gate(database, ollama):
 
 async def test_a_collection_that_cannot_be_judged_is_not_swapped_in(database, tmp_path):
     """Without a judge model nothing is measured, so the gate fails and blocks the swap."""
-    await prepare_database(database)
+    await prepare_database(database, demo_team=True)
     settings = offline_settings(actor_token_signing_key="k" * 32)
     router = ModelRouter(settings, {}, OFFLINE_HANDLERS)
     embedders = [HashingEmbedder()]

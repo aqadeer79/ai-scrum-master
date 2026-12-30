@@ -39,6 +39,7 @@ from scrum_master.jira_mcp.backends.base import (
     JiraNotFoundError,
     JiraOutcomeUnknownError,
     JiraPermissionError,
+    JiraPerson,
     JiraRequestError,
     JiraUnavailableError,
     JiraUser,
@@ -81,8 +82,7 @@ class JiraRestBackend:
         self._project = settings.project_key
         self._board_id = settings.board_id
         self._team_id = settings.team_id
-        self._members = dict(accounts)
-        self._accounts = {member: account for account, member in accounts.items()}
+        self.use_accounts(accounts)
         self._jira_status = {s: settings.status_names.get(s, s.value) for s in TicketStatus}
         self._status = {name.casefold(): s for s, name in self._jira_status.items()}
         self._sleep = sleep
@@ -94,6 +94,10 @@ class JiraRestBackend:
             timeout=httpx.Timeout(10.0),
             transport=transport,
         )
+
+    def use_accounts(self, accounts: Mapping[str, str]) -> None:
+        self._members = dict(accounts)
+        self._accounts = {member: account for account, member in accounts.items()}
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -179,6 +183,27 @@ class JiraRestBackend:
         path = f"/rest/api/3/attachment/content/{attachment_id}"
         return (await self._request("GET", path, params={"redirect": "false"})).content
 
+    async def list_people(self) -> list[JiraPerson]:
+        """Everyone who can be assigned tickets in the project, without apps and agents."""
+        users = await self._json(
+            "GET",
+            "/rest/api/3/user/assignable/search",
+            params={"project": self._project, "maxResults": 1000},
+        )
+        return [
+            JiraPerson(
+                account_id=user["accountId"],
+                display_name=user["displayName"],
+                email=user.get("emailAddress") or None,
+            )
+            for user in users
+            if user.get("active", True) and user.get("accountType", "atlassian") == "atlassian"
+        ]
+
+    async def project_lead(self) -> str | None:
+        project = await self._json("GET", f"/rest/api/3/project/{self._project}")
+        return (project.get("lead") or {}).get("accountId")
+
     async def find_users(self, text: str) -> list[JiraUser]:
         users = await self._json(
             "GET",
@@ -188,7 +213,7 @@ class JiraRestBackend:
         return [
             JiraUser(account_id=user["accountId"], display_name=user["displayName"])
             for user in users
-            if user.get("active", True)
+            if user.get("active", True) and user.get("accountType", "atlassian") == "atlassian"
         ]
 
     # Writes

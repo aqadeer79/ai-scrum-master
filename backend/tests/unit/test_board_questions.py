@@ -2,6 +2,7 @@
 
 import pytest
 
+from scrum_master.agents.deps import find_member
 from scrum_master.agents.knowledge.board import NOBODY, BoardQuestion, read_question
 from scrum_master.contracts import Role, TeamMember, TicketStatus, TicketType
 
@@ -62,3 +63,27 @@ def test_plain_lists_are_understood(text, expected):
 )
 def test_anything_else_is_left_to_the_agent(text):
     assert read_question(text, "zara", MEMBERS) is None
+
+
+LONG = {
+    name: MEMBERS["ali"].model_copy(update={"member_id": name, "display_name": full})
+    for name, full in (("noor", "Noor Ahmed Khan"), ("sami", "Sami Khan"))
+}
+
+
+@pytest.mark.parametrize(
+    ("text", "person"),
+    [
+        ("Show Noor's tickets", "noor"),
+        ("List tickets assigned to Noor Ahmed Khan", "noor"),
+        ("What is Sami working on?", "sami"),
+    ],
+)
+def test_part_of_a_name_is_enough_if_it_is_clear(text, person):
+    assert read_question(text, "zara", LONG).person == person
+
+
+def test_a_name_that_two_people_share_is_not_guessed():
+    assert read_question("Show Khan's tickets", "zara", LONG) is None
+    assert find_member("khan", LONG) is None
+    assert find_member("@Noor Khan", LONG).member_id == "noor"

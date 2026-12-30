@@ -35,6 +35,12 @@ class TeamMember(Contract):
     role: Role
     jira_account_id: NonEmptyStr | None = None
 
+    @property
+    def names(self) -> tuple[str, ...]:
+        """What people may call them: their full name, and each part of it."""
+        parts = [part for part in self.display_name.split() if len(part) > 2]
+        return tuple(dict.fromkeys([self.display_name, *parts]))
+
 
 class TeamConfig(Contract):
     team_id: NonEmptyStr

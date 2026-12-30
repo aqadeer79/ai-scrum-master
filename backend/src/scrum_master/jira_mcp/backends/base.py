@@ -72,6 +72,14 @@ class JiraUser(Contract):
     display_name: NonEmptyStr
 
 
+class JiraPerson(Contract):
+    """Someone who can be assigned tickets. Only the member directory gets their address."""
+
+    account_id: NonEmptyStr
+    display_name: NonEmptyStr
+    email: NonEmptyStr | None = None
+
+
 class JiraBackend(Protocol):
     async def list_sprints(
         self, states: Sequence[SprintState] = tuple(SprintState), limit: int = 20

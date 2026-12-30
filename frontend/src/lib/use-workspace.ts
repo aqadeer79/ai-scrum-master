@@ -19,6 +19,8 @@ import { type LocalMessage, draftMessage, mergeMessages, reloadMessages } from "
 const CHANNELS: ChannelKind[] = ["standup", "retrospective", "sprint_intelligence"];
 const KEPT_EVENTS = 300;
 const RETRY_MS = 2000;
+// Jira cannot tell an app on this machine about a change, so look for changes regularly.
+const BOARD_REFRESH_MS = 60_000;
 
 type Messages = Record<ChannelKind, LocalMessage[]>;
 
@@ -160,8 +162,12 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     }
 
     void follow();
+    const board = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, BOARD_REFRESH_MS);
     return () => {
       stop.abort();
+      clearInterval(board);
       if (pending.current) clearTimeout(pending.current);
     };
   }, [api, add, refresh, refreshSoon, onExpired]);

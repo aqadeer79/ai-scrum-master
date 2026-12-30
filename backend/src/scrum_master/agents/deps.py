@@ -1,6 +1,6 @@
 """Everything the agents need, passed in so that tests can replace it."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -71,11 +71,24 @@ class AgentDeps:
 
 
 def find_member(name: str, members: dict[str, TeamMember]) -> TeamMember | None:
-    """Match a name that someone typed to exactly one member."""
+    """Match a name that someone typed to exactly one member. Part of a name is enough, if no
+    one else on the team has it."""
     wanted = name.strip().lstrip("@").casefold()
     matches = [
         member
         for member in members.values()
         if wanted in (member.member_id.casefold(), member.display_name.casefold())
     ]
+    if not matches and (words := set(wanted.split())):
+        matches = [m for m in members.values() if words <= set(m.display_name.casefold().split())]
     return matches[0] if len(matches) == 1 else None
+
+
+def names_in_use(members: Mapping[str, TeamMember]) -> dict[str, str]:
+    """Each name that means exactly one member, in lower case, and their ID. Longest first."""
+    meanings: dict[str, set[str]] = {}
+    for member in members.values():
+        for name in member.names:
+            meanings.setdefault(name.casefold(), set()).add(member.member_id)
+    clear = {name: next(iter(ids)) for name, ids in meanings.items() if len(ids) == 1}
+    return dict(sorted(clear.items(), key=lambda item: -len(item[0])))

@@ -162,7 +162,7 @@ async def test_the_application_and_agent_clients_work_over_http(tmp_path):
 
 async def test_the_knowledge_agent_reads_jira_with_its_own_tools(tmp_path, database, clock):
     """The question names no ticket, so only the agent can find it."""
-    await prepare_database(database)
+    await prepare_database(database, demo_team=True)
     call = types.FunctionCall(name="get_issue", args={"issue_key": "DFR-98"})
     unknown = types.FunctionCall(name="get_issue", args={"issue_key": "DFR-999"})
     provider = ToolCalls(call, unknown, "It is in test [DFR-98]. So is this one [DFR-999].")

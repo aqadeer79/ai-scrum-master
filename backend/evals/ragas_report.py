@@ -331,7 +331,7 @@ async def _main(arguments: argparse.Namespace) -> GateReport:
     settings = get_settings()
     database = Database.from_settings(settings)
     try:
-        await prepare_database(database)
+        await prepare_database(database, demo_team=True)
         return await evaluate(settings, database, arguments.collection, arguments.limit)
     finally:
         await database.dispose()

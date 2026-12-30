@@ -5,7 +5,7 @@ listed in `DocType`, so raw retrospective feedback has no way in.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from hashlib import sha256
@@ -79,11 +79,17 @@ class KnowledgeSource(Protocol):
 
 
 class FolderSource:
-    """Markdown files that start with a block of metadata. See `docs/team`."""
+    """Markdown files that start with a block of metadata. See `docs/team`.
 
-    def __init__(self, folder: Path, name: str = "team-documents") -> None:
+    `about_sprints` picks the documents that name a sprint, or those that do not.
+    """
+
+    def __init__(
+        self, folder: Path, name: str = "team-documents", *, about_sprints: bool | None = None
+    ) -> None:
         self.name = name
         self._folder = folder
+        self._about_sprints = about_sprints
 
     async def load(self) -> Loaded:
         paths = sorted(self._folder.glob("*.md"))
@@ -94,10 +100,29 @@ class FolderSource:
         for path in paths:
             try:
                 document = parse_markdown(path.stem, path.read_text(encoding="utf-8"))
-                loaded.documents.append(screen(document))
+                if self._about_sprints in (None, document.sprint_id is not None):
+                    loaded.documents.append(screen(document))
             except (SourceError, UnicodeDecodeError) as error:
                 loaded.rejected.append(RejectedSource(name=path.name, reason=str(error)))
         return loaded
+
+
+class SprintDocuments:
+    """The documents that describe a sprint, such as a past report, if Jira has that sprint.
+
+    So the demo's history is not used with a real Jira project, where it never happened.
+    """
+
+    name = "sprint-documents"
+
+    def __init__(self, folder: Path, sprint_ids: Callable[[], Awaitable[set[str]]]) -> None:
+        self._files = FolderSource(folder, about_sprints=True)
+        self._sprint_ids = sprint_ids
+
+    async def load(self) -> Loaded:
+        known = await self._sprint_ids()
+        found = (await self._files.load()).documents  # The other source reports bad files.
+        return Loaded(documents=[item for item in found if item.sprint_id in known])
 
 
 def parse_markdown(document_id: str, text: str) -> SourceDocument:

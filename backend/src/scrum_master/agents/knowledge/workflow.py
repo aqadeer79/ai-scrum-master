@@ -8,7 +8,7 @@ from google.adk.agents.context import Context
 from google.adk.events import Event
 from pydantic import BaseModel
 
-from scrum_master.agents.deps import AgentDeps
+from scrum_master.agents.deps import AgentDeps, names_in_use
 from scrum_master.agents.knowledge.agent import build_knowledge_agent
 from scrum_master.agents.knowledge.board import (
     describe_board,
@@ -92,7 +92,7 @@ def build_knowledge_workflow(deps: AgentDeps) -> Workflow:
         asker = await deps.members.get(turn.actor_id)
         checked = await answer(ctx, deps, asker, turn.text, sources)
         # Answers are kept by role, so one that names the asker is not for anyone else.
-        personal = asker.display_name in checked.text
+        personal = any(name in checked.text for name in asker.names)
         if checked.citations and not sources.uses_jira and not personal:
             await _remember(deps, material, checked)
         if checked.citations and sources.can_judge(checked.citations):
@@ -144,7 +144,7 @@ async def list_tickets(deps: AgentDeps, asker: TeamMember, question: str) -> Ans
 
 async def _about_someones_work(deps: AgentDeps, turn: Turn) -> bool:
     """Whether the question is about the asker's work, or that of someone it names."""
-    names = [re.escape(m.display_name) for m in (await deps.team_members(turn.team_id)).values()]
+    names = map(re.escape, names_in_use(await deps.team_members(turn.team_id)))
     person = rf"\b(?:my|mine|{'|'.join(names)})\b"
     return bool(_ABOUT_WORK.search(turn.text) and re.search(person, turn.text, re.IGNORECASE))
 

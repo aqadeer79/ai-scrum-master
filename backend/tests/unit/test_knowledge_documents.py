@@ -6,6 +6,7 @@ from scrum_master.rag.documents import (
     FolderSource,
     SourceDocument,
     SourceError,
+    SprintDocuments,
     parse_markdown,
     render_markdown,
     screen,
@@ -111,3 +112,21 @@ async def test_solved_blockers_keep_their_solution():
     for chunk in split(solved):
         assert chunk.blocker.resolution.startswith("Raised the Redis connection pool")
         assert chunk.header == "Sprint 11 | DFR-42 | Resolved blocker"
+
+
+async def test_history_of_sprints_that_jira_does_not_have_is_left_out():
+    async def sprints():
+        return {"sprint-13"}
+
+    async def none():
+        return {"2960"}  # A real project.
+
+    kept = (await SprintDocuments(DOCS_DIR, sprints).load()).documents
+    assert kept and {item.sprint_id for item in kept} == {"sprint-13"}
+    assert (await SprintDocuments(DOCS_DIR, none).load()).documents == []
+    rest = (await FolderSource(DOCS_DIR, about_sprints=False).load()).documents
+    assert {item.document_id for item in rest} == {
+        "definition-of-done",
+        "jira-policy",
+        "working-agreements",
+    }

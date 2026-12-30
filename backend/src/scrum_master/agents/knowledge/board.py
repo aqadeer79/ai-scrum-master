@@ -9,7 +9,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from scrum_master.agents.deps import AgentDeps
+from scrum_master.agents.deps import AgentDeps, names_in_use
 from scrum_master.agents.knowledge.sources import Answer, Source
 from scrum_master.contracts import Citation, Sprint, TeamMember, Ticket, TicketStatus, TicketType
 
@@ -94,11 +94,10 @@ def read_question(
     blocked = take(_BLOCKED)
     types = [kind for kind, pattern in _TYPES if take(pattern)]
     noun = take(_NOUN)
-    people = [
-        m.member_id
-        for m in members.values()
-        if take(rf"{re.escape(m.display_name.casefold())}(?:'s)?")
-    ]
+    named = names_in_use(members)
+    people = list(
+        dict.fromkeys(who for name, who in named.items() if take(rf"{re.escape(name)}(?:'s)?"))
+    )
     if take(_ME) and asker_id not in people:
         people.append(asker_id)
     known = set(rest.replace("'s", " ").split()) <= _FILLER

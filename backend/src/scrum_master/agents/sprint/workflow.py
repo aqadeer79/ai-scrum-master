@@ -155,7 +155,7 @@ def build_sprint_report_workflow(deps: AgentDeps) -> Workflow:
         except SprintNotFoundError as error:
             yield say(Reply(text=str(error), reply_to=_asker(turn)))
             return
-        names = {member.display_name for member in members.values()}
+        names = {name for member in members.values() for name in member.names}
         names |= {member.member_id for member in members.values()}
         context = ReportContext(
             turn=turn,

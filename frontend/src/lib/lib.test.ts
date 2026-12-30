@@ -9,7 +9,9 @@ import type {
   SprintMetrics,
   SprintReport,
   TeamMember,
+  Ticket,
 } from "@/contracts";
+import { messageExamples } from "./examples";
 import { countOf, countdown, groupByAction, outcomeOf, show } from "./format";
 import { duration, gates, label, money, passageLines, percent, spanTree } from "./quality";
 import {
@@ -317,5 +319,29 @@ describe("quality", () => {
     ]);
     expect(gates(undefined)).toEqual([]);
     expect(passageLines(" a \n\n b ")).toEqual(["a", "b"]);
+  });
+});
+
+describe("messageExamples", () => {
+  const ticket = (issue_key: string, status: string, assignee_id: string | null) =>
+    ({ issue_key, status, assignee_id }) as Ticket;
+  const board = [
+    ticket("ABC-1", "In Development", "someone"),
+    ticket("ABC-2", "In Development", "ali"),
+    ticket("ABC-3", "In Test", "someone"),
+  ];
+  const texts = (role: string, tickets: Ticket[]) =>
+    messageExamples({ member_id: "ali", role } as TeamMember, [], tickets).map((e) => e.text);
+
+  it("uses the person's own tickets on the board", () => {
+    const found = texts("dev", board);
+    expect(found).toHaveLength(2);
+    expect(found.every((text) => text.startsWith("ABC-2 "))).toBe(true);
+    expect(texts("qa", board)).toEqual(["ABC-3 passed QA, ready to showcase"]);
+  });
+
+  it("suggests nothing when no ticket fits", () => {
+    expect(texts("dev", [])).toEqual([]);
+    expect(texts("pdm", board)).toEqual([]);
   });
 });
