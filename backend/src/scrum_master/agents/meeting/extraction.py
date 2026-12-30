@@ -29,6 +29,18 @@ _SAYS_WHEN = re.compile(
     r"|\d{4}-\d\d-\d\d",
     re.IGNORECASE,
 )
+_WEEKDAYS = tuple(
+    re.compile(rf"\b(?:{names})\b", re.IGNORECASE)
+    for names in (
+        "mon(?:day)?",
+        "tue(?:s(?:day)?)?",
+        "wed(?:nesday)?",
+        "thu(?:rs(?:day)?)?",
+        "fri(?:day)?",
+        "sat(?:urday)?",
+        "sun(?:day)?",
+    )
+)
 _SAYS_HOW_LONG = re.compile(
     r"\b(?:\d+|an?|one|two|half|quarter|fifteen|thirty|forty-five)[\s-]*(?:an? )?"
     r"(?:m|mins?|minutes?|h|hrs?|hours?)\b",
@@ -110,7 +122,8 @@ async def extract(
         if value and is_supported(value, text):
             setattr(details, name, value)
     if found.window_start and found.window_end and _SAYS_WHEN.search(text):
-        _add_window(details, found.window_start, found.window_end, team, now)
+        start, end = _on_the_day_named(found.window_start, found.window_end, text, now)
+        _add_window(details, start, end, team, now)
     return details
 
 
@@ -139,6 +152,22 @@ def _add_people(
     if people - {requester.member_id} or details.google_group:
         people.add(requester.member_id)
         details.participant_ids = [member_id for member_id in members if member_id in people]
+
+
+def _on_the_day_named(
+    start: datetime, end: datetime, text: str, now: datetime
+) -> tuple[datetime, datetime]:
+    """Models miscount days. If the person named one weekday and it is not in the window, move the
+    window to the next such day, at the same time of day."""
+    named = [number for number, name in enumerate(_WEEKDAYS) if name.search(text)]
+    days = max((end.date() - start.date()).days, 0)
+    if len(named) != 1 or days >= 6:
+        return start, end
+    if any((start.weekday() + offset) % 7 == named[0] for offset in range(days + 1)):
+        return start, end
+    day = now.date() + timedelta(days=(named[0] - now.weekday()) % 7 or 7)
+    shift = day - start.date()
+    return start + shift, end + shift
 
 
 def _add_window(

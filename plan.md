@@ -1270,6 +1270,7 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - Documents about a sprint are indexed only if Jira has that sprint, so the demo's history stays out of a real project.
   - The web app suggests messages about tickets on the board, and refreshes it every minute, because Jira's webhook cannot reach an app on one's own machine.
   - People may be called by part of their name, if no one else on the team has it.
+- `2026-12-30` Two mistakes of the local model that the live evaluations found are now caught by code: a link and a build alone no longer ask for a move to Ready for Test, and a weekday that someone names is counted from the calendar.
 
 ---
 

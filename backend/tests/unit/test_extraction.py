@@ -157,3 +157,52 @@ async def test_an_impossible_window_is_explained(read, window, problem):
     answer = MEETING | {"window_start": window[0], "window_end": window[1]}
     details = await read("meeting", "ali", ASKED, answer)
     assert problem in details.missing[0]
+
+
+EVIDENCE = "MR https://ready.example.com/mr/7, build 1.4.2, testing notes: checked guest checkout"
+
+
+@pytest.mark.parametrize(
+    ("said", "moves"),
+    [
+        ("Worked on this ticket.", False),
+        ("Added the details.", False),
+        ("Ready to be tested.", True),
+        ("Can we move it?", True),
+        ("Handed over to QA.", True),
+        ("This is for testing now.", True),
+        ("Finished it.", True),
+    ],
+)
+async def test_evidence_alone_does_not_ask_for_a_move(read, said, moves):
+    item = {
+        "issue_key": "DFR-101",
+        "progress": said,
+        "intended_status": "Ready for Test",
+        "merge_request_url": "https://ready.example.com/mr/7",
+        "build_version": "1.4.2",
+        "testing_notes": "checked guest checkout",
+    }
+    text = f"DFR-101: {said} {EVIDENCE}"
+    (draft,) = (await read("standup", "ali", text, {"updates": [item]})).tickets
+    assert draft.update.intended_status == (TicketStatus.READY_FOR_TEST if moves else None)
+    assert draft.update.evidence.build_version == "1.4.2"  # Kept either way.
+
+
+@pytest.mark.parametrize(
+    ("said", "start", "end", "expected"),
+    [
+        ("on Wednesday", "2026-12-27T00:00", "2026-12-27T23:59", "2026-12-30T00:00"),
+        ("on Wednesday at 3pm", "2026-12-29T15:00", "2026-12-29T15:30", "2026-12-30T15:00"),
+        ("on Wednesday", "2026-12-30T00:00", "2026-12-30T23:59", "2026-12-30T00:00"),
+        ("next Wednesday", "2027-01-06T00:00", "2027-01-06T23:59", "2027-01-06T00:00"),
+        ("by Wednesday", "2026-12-28T00:00", "2026-12-30T23:59", "2026-12-28T00:00"),
+        ("on Monday or Tuesday", "2026-12-31T00:00", "2026-12-31T23:59", "2026-12-31T00:00"),
+        ("tomorrow", "2026-12-25T00:00", "2026-12-25T23:59", "2026-12-25T00:00"),
+    ],
+)
+async def test_a_named_weekday_is_counted_by_code(read, said, start, end, expected):
+    """The tests' day is Thursday 2026-12-24."""
+    answer = {"participants": ["Ali"], "window_start": start, "window_end": end}
+    details = await read("meeting", "sara", f"Schedule a meeting with Ali {said}", answer)
+    assert details.window.start.strftime("%Y-%m-%dT%H:%M") == expected
