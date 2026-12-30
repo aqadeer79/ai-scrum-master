@@ -55,10 +55,10 @@ export function BoardPanel({ me, workspace, nameOf, onShowAudit }: Props) {
                     className="w-full px-3 py-2 text-left text-sm hover:bg-sunken"
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{item.issue_key}</span>
-                      <span className="flex items-center gap-1.5">
+                      <span className="font-medium whitespace-nowrap">{item.issue_key}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
                         {isBlocked(item) && <Tag tone="bad">Blocked</Tag>}
-                        <span className="text-muted">{nameOf(item.assignee_id) || "Nobody"}</span>
+                        <span className="truncate text-muted">{nameOf(item.assignee_id) || "Nobody"}</span>
                       </span>
                     </span>
                     <span className="block text-muted">{item.summary}</span>
