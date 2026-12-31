@@ -2,7 +2,7 @@
 
 import re
 
-# Keeps "scrum-42" and "1.4.2" whole.
+# Keeps "dfr-42" and "1.4.2" whole.
 _WORD = re.compile(r"[a-z][a-z0-9]*-\d+|\d[\d.-]*\d|\w+(?:-\w+)*")
 _POSSESSIVE = re.compile(r"['’]s\b")
 _STOP_WORDS = frozenset(

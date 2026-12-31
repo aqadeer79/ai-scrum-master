@@ -154,7 +154,7 @@ async def test_an_event_carries_a_meet_link_and_its_own_id():
     event = {"id": "abc123", "hangoutLink": "https://meet.google.com/abc"}
     stub = GoogleStub(post=httpx.Response(200, json=event))
     created = await google(stub).create_event(
-        "abc123", "Sync", "About SCRUM-101", ["ali@x.example"], slot(17, 12, 13)
+        "abc123", "Sync", "About DFR-101", ["ali@x.example"], slot(17, 12, 13)
     )
     assert created.meet_link == "https://meet.google.com/abc"
     (request,) = stub.requests

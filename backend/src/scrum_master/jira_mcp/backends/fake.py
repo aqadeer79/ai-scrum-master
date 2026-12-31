@@ -212,7 +212,7 @@ class FakeJiraBackend:
         if owner_account_id not in self._users:
             raise JiraRequestError("the owner is not a Jira user")
         number = max(int(key.rsplit("-", 1)[1]) for key in self._tickets) + 1
-        issue_key = f"SCRUM-{number}"
+        issue_key = f"DFR-{number}"
         self._tickets[issue_key] = Ticket(
             issue_key=issue_key,
             type=TicketType.TASK,

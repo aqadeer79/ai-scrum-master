@@ -20,11 +20,11 @@ sprint: Sprint 14
 ---
 # Stand-up summary
 
-## SCRUM-102: Email receipts as PDF
+## DFR-102: Email receipts as PDF
 
-Zara: merged the template. SCRUM-96 is next.
+Zara: merged the template. DFR-96 is next.
 
-## SCRUM-97: Add gift messages
+## DFR-97: Add gift messages
 
 Ali: waiting for approval.
 """
@@ -32,10 +32,10 @@ Ali: waiting for approval.
 
 def test_every_passage_starts_with_a_header_that_says_what_it_is():
     first, second = split(parse_markdown("standup", STANDUP))
-    assert first.content.startswith("[Sprint 14 | SCRUM-102 | Stand-up summary | Email receipts")
-    assert first.issue_keys == ("SCRUM-102", "SCRUM-96")
+    assert first.content.startswith("[Sprint 14 | DFR-102 | Stand-up summary | Email receipts")
+    assert first.issue_keys == ("DFR-102", "DFR-96")
     assert first.sprint_id == "sprint-14" and first.doc_type is DocType.STANDUP_SUMMARY
-    assert second.header == "Sprint 14 | SCRUM-97 | Stand-up summary | Add gift messages"
+    assert second.header == "Sprint 14 | DFR-97 | Stand-up summary | Add gift messages"
     assert (first.chunk_id, second.chunk_id) == ("standup#1", "standup#2")
 
 
@@ -106,8 +106,8 @@ async def test_an_empty_folder_is_a_problem_not_a_deletion(tmp_path):
 
 async def test_solved_blockers_keep_their_solution():
     loaded = await FolderSource(DOCS_DIR).load()
-    (solved,) = [d for d in loaded.documents if d.document_id == "blocker-scrum-42"]
+    (solved,) = [d for d in loaded.documents if d.document_id == "blocker-dfr-42"]
     assert isinstance(solved, SourceDocument)
     for chunk in split(solved):
         assert chunk.blocker.resolution.startswith("Raised the Redis connection pool")
-        assert chunk.header == "Sprint 11 | SCRUM-42 | Resolved blocker"
+        assert chunk.header == "Sprint 11 | DFR-42 | Resolved blocker"

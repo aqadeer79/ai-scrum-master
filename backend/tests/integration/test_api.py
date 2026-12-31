@@ -75,14 +75,14 @@ async def test_everything_else_needs_a_valid_session(client, headers):
 async def test_a_standup_from_start_to_finish(sign_in, team):
     hina, ali = await sign_in("hina"), await sign_in("ali")
     standup = (await hina.post("/teams/phoenix/standups/run-now")).json()
-    replies = (await ali.say(f"SCRUM-101 {READY_FOR_TEST}")).json()
+    replies = (await ali.say(f"DFR-101 {READY_FOR_TEST}")).json()
     assert "moved to Ready for Test" in replies[-1]["text"]
     board = (await ali.get("/board")).json()
-    (ticket,) = [item for item in board["tickets"] if item["issue_key"] == "SCRUM-101"]
+    (ticket,) = [item for item in board["tickets"] if item["issue_key"] == "DFR-101"]
     assert ticket["status"] == "Ready for Test"
 
     closed = (await hina.post(f"/standups/{standup['standup_id']}/close")).json()
-    assert "Ali, SCRUM-101" in closed["summary"]
+    assert "Ali, DFR-101" in closed["summary"]
     current = (await ali.get("/standups/current")).json()
     assert current["closed_at"] is not None
     action_id = replies[-1]["outcomes"][0]["results"][0]["action_id"]
@@ -102,7 +102,7 @@ async def test_only_the_scrum_master_opens_and_closes_standups(sign_in, team):
 async def test_f5_the_scrum_master_corrects_a_status(sign_in, team):
     hina, ali = await sign_in("hina"), await sign_in("ali")
     await hina.post("/teams/phoenix/standups/run-now")
-    replies = (await ali.say(f"SCRUM-101 {READY_FOR_TEST}")).json()
+    replies = (await ali.say(f"DFR-101 {READY_FOR_TEST}")).json()
     original = replies[-1]["outcomes"][0]["results"][0]["action_id"]
     body = {
         "request_id": "request-1",
@@ -110,29 +110,29 @@ async def test_f5_the_scrum_master_corrects_a_status(sign_in, team):
         "reason": "The build is broken",
         "corrects_action_id": original,
     }
-    refused = (await ali.post("/tickets/SCRUM-101/override", body)).json()
+    refused = (await ali.post("/tickets/DFR-101/override", body)).json()
     assert refused["outcome"] == "denied" and refused["policy"]["clause_id"] == "GP-6"
 
     body["request_id"] = "request-2"
     for _ in range(2):  # Pressing the button twice is harmless.
-        result = (await hina.post("/tickets/SCRUM-101/override", body)).json()
+        result = (await hina.post("/tickets/DFR-101/override", body)).json()
     assert result["status"] == "In Development"
-    assert await team.status("SCRUM-101") is TicketStatus.IN_DEVELOPMENT
+    assert await team.status("DFR-101") is TicketStatus.IN_DEVELOPMENT
     entries = (await hina.get("/audit", action_id=result["action_id"])).json()
     assert {entry["corrects_action_id"] for entry in entries} == {original}
     # The original entries are still there, and the channel heard about the correction once.
     assert len((await hina.get("/audit", action_id=original)).json()) == 2
     posted = (await ali.get("/channels/standup/messages")).json()
-    assert sum(message["text"].startswith("Hina: SCRUM-101") for message in posted) == 1
+    assert sum(message["text"].startswith("Hina: DFR-101") for message in posted) == 1
 
 
 async def test_a_screenshot_lets_qa_pass_a_ticket(sign_in, team):
     hina, sara = await sign_in("hina"), await sign_in("sara")
     await hina.post("/teams/phoenix/standups/run-now")
     upload = {"params": {"request_id": "upload-01", "filename": "run 1.png"}, "content": PNG}
-    result = (await sara.post("/tickets/SCRUM-98/evidence", **upload)).json()
+    result = (await sara.post("/tickets/DFR-98/evidence", **upload)).json()
     assert result["outcome"] == "succeeded", result
-    replies = (await sara.say("SCRUM-98 tests passed, ready to showcase")).json()
+    replies = (await sara.say("DFR-98 tests passed, ready to showcase")).json()
     assert "moved to Ready to Showcase" in replies[1]["text"]
     assert replies[2]["prompt"]["kind"] == "pdm_approval"
 
@@ -140,14 +140,14 @@ async def test_a_screenshot_lets_qa_pass_a_ticket(sign_in, team):
 async def test_evidence_must_be_a_small_image(sign_in):
     sara = await sign_in("sara")
     params = {"request_id": "upload-01", "filename": "run.png"}
-    result = await sara.post("/tickets/SCRUM-98/evidence", params=params, content=b"%PDF-1.7")
+    result = await sara.post("/tickets/DFR-98/evidence", params=params, content=b"%PDF-1.7")
     assert result.json()["policy"]["clause_id"] == "GP-9"
     large = await sara.post(
-        "/tickets/SCRUM-98/evidence", params=params, content=b"0" * (5 * 1024 * 1024 + 1)
+        "/tickets/DFR-98/evidence", params=params, content=b"0" * (5 * 1024 * 1024 + 1)
     )
     assert large.status_code == 413
     params["filename"] = "../../etc/passwd"
-    unsafe = await sara.post("/tickets/SCRUM-98/evidence", params=params, content=PNG)
+    unsafe = await sara.post("/tickets/DFR-98/evidence", params=params, content=PNG)
     assert unsafe.status_code == 422
 
 
@@ -320,7 +320,7 @@ async def test_a_retrospective_through_the_api(sign_in, client, team):
     body = {"owner_id": "ali", "target_date": "2027-01-08"}
     assert (await ali.post(confirm, body)).status_code == 403
     done = (await hina.post(confirm, body)).json()
-    assert done["status"] == "done" and done["action_items"][0]["issue_key"].startswith("SCRUM-")
+    assert done["status"] == "done" and done["action_items"][0]["issue_key"].startswith("DFR-")
     assert (await hina.post(confirm, body)).status_code == 409
 
 

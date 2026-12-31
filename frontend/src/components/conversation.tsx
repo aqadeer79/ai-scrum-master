@@ -23,16 +23,16 @@ const EXAMPLES: Record<string, { label: string; text: string }[]> = {
   dev: [
     {
       label: "Ready for test",
-      text: "SCRUM-101 is ready for test. MR: https://git.example.com/mr/7, build 1.4.2, testing notes: checked guest and signed-in checkout",
+      text: "DFR-101 is ready for test. MR: https://git.example.com/mr/7, build 1.4.2, testing notes: checked guest and signed-in checkout",
     },
     {
       label: "Blocked",
-      text: "SCRUM-101 is blocked by missing sandbox keys. Impact: checkout cannot be tested. Dependency: the payment provider. Owner: Omar",
+      text: "DFR-101 is blocked by missing sandbox keys. Impact: checkout cannot be tested. Dependency: the payment provider. Owner: Omar",
     },
   ],
   qa: [
-    { label: "Start testing", text: "I am testing SCRUM-96 now. Environment: staging" },
-    { label: "QA passed", text: "SCRUM-98 passed QA, ready to showcase" },
+    { label: "Start testing", text: "I am testing DFR-96 now. Environment: staging" },
+    { label: "QA passed", text: "DFR-98 passed QA, ready to showcase" },
   ],
   pdm: [],
   scrum_master: [],

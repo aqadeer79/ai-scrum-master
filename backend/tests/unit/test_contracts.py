@@ -67,7 +67,7 @@ def test_role_claimed_in_a_proposed_action_is_rejected():
     with pytest.raises(ValidationError, match="role"):
         c.ProposedAction(
             kind="transition",
-            issue_key="SCRUM-12",
+            issue_key="DFR-12",
             requested_by="ali",
             target_status="Done",
             role="pdm",
@@ -76,7 +76,7 @@ def test_role_claimed_in_a_proposed_action_is_rejected():
 
 def test_proposed_action_needs_the_fields_of_its_kind():
     with pytest.raises(ValidationError, match="target_status"):
-        c.ProposedAction(kind="transition", issue_key="SCRUM-12", requested_by="ali")
+        c.ProposedAction(kind="transition", issue_key="DFR-12", requested_by="ali")
 
 
 def test_anonymous_feedback_cannot_hold_an_author_or_time():

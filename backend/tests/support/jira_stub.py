@@ -29,7 +29,7 @@ SPRINT = {
 
 def issue(number: int, status: str = "In Development", kind: str = "Story", **fields):
     return {
-        "key": f"SCRUM-{number}",
+        "key": f"DFR-{number}",
         "fields": {
             "summary": f"Ticket {number}",
             "description": None,
@@ -122,17 +122,17 @@ class JiraStub:
         if path == "/rest/api/3/issue":
             number = max(int(key.split("-")[1]) for key in self.issues) + 1
             fields = body["fields"]
-            self.issues[f"SCRUM-{number}"] = issue(
+            self.issues[f"DFR-{number}"] = issue(
                 number, "To Do", "Task", **{k: fields[k] for k in ("summary", "labels", "duedate")}
             )
-            return _ok({"key": f"SCRUM-{number}"}, 201)
+            return _ok({"key": f"DFR-{number}"}, 201)
         if match := re.search(r"/attachment/(content/)?(\d+)$", path):
             files = [f for i in self.issues.values() for f in i["fields"]["attachment"]]
             found = next((f for f in files if f["id"] == match[2]), None)
             if found is None:
                 return httpx.Response(404)
             return httpx.Response(200, content=b"image") if match[1] else _ok(found)
-        match = re.match(r"/rest/api/3/issue/(SCRUM-\d+)(?:/(.*))?$", path)
+        match = re.match(r"/rest/api/3/issue/(DFR-\d+)(?:/(.*))?$", path)
         if not match or match[1] not in self.issues:
             return httpx.Response(404)
         return self._issue(request, self.issues[match[1]], match[2], body)

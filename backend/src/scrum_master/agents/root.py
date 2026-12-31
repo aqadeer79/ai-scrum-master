@@ -42,7 +42,7 @@ _THANKS = re.compile(r"\b(?:thanks?|thx|cheers)\b", re.IGNORECASE)
 _HELP = (
     "Hello! I can record your ticket updates during the stand-up, flag and clear blockers, arrange "
     "meetings, write sprint reports, and answer questions about how the team works. For example: "
-    "“SCRUM-97 is ready for test. MR: <link>, build 1.4.2, testing notes: …”, “Schedule a 30 "
+    "“DFR-97 is ready for test. MR: <link>, build 1.4.2, testing notes: …”, “Schedule a 30 "
     "minute meeting with Sara tomorrow about the release”, or “What do I need before Ready for "
     "Test?”."
 )

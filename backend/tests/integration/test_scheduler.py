@@ -299,7 +299,7 @@ async def test_jira_webhooks_must_be_signed_and_a_replay_changes_nothing(api, mo
         syncs.append(1)
 
     monkeypatch.setattr(team.app.knowledge_refresh, "_sync", sync)
-    body = json.dumps({"webhookEvent": "jira:issue_updated", "issue": {"key": "SCRUM-94"}}).encode()
+    body = json.dumps({"webhookEvent": "jira:issue_updated", "issue": {"key": "DFR-94"}}).encode()
     delivery = {"X-Atlassian-Webhook-Identifier": "delivery-1"}
 
     unsigned = await client.post("/webhooks/jira", content=body, headers=delivery)
@@ -321,13 +321,13 @@ async def test_jira_webhooks_must_be_signed_and_a_replay_changes_nothing(api, mo
         assert events.get_nowait().refresh and events.empty()
 
     assert first.status_code == 202
-    assert first.json() == {"accepted": True, "duplicate": False, "issue_key": "SCRUM-94"}
+    assert first.json() == {"accepted": True, "duplicate": False, "issue_key": "DFR-94"}
     assert replay.json()["duplicate"] is True
     assert syncs == [1]
 
 
 async def test_the_webhook_is_off_without_a_secret(client):
-    body = b'{"issue": {"key": "SCRUM-94"}}'
+    body = b'{"issue": {"key": "DFR-94"}}'
     response = await client.post(
         "/api/webhooks/jira", content=body, headers={"X-Hub-Signature": signed(body)}
     )
@@ -352,11 +352,11 @@ async def test_a_release_approval_by_anyone_but_the_pdm_is_refused_and_audited(t
     with pytest.raises(NotAllowedError):
         await team.app.channels.answer(ali, card.prompt.prompt_id, "approve")
 
-    (entry,) = await team.audit("SCRUM-97")
+    (entry,) = await team.audit("DFR-97")
     assert (entry.action, entry.outcome, entry.requested_by) == (
         "record_pdm_approval",
         "denied",
         "ali",
     )
     assert entry.policy.reason == "The requester is not the PDM."
-    assert (await team.status("SCRUM-97")) == "Ready to Showcase"
+    assert (await team.status("DFR-97")) == "Ready to Showcase"

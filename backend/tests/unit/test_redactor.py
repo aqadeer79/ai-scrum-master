@@ -52,7 +52,7 @@ def test_emails_are_removed():
 
 
 def test_ordinary_text_is_kept():
-    text = "SCRUM-101 build 1.4.2 uses 1200 tokens; the login token expired at 10:30"
+    text = "DFR-101 build 1.4.2 uses 1200 tokens; the login token expired at 10:30"
     assert redact_text(text) == text
 
 
@@ -63,7 +63,7 @@ def test_nested_data():
         "password": None,
         "people": [{"contact": "ali@example.com"}],
         "idempotency_key": "k-1",
-        "issue_key": "SCRUM-1",
+        "issue_key": "DFR-1",
         "input_tokens": 12,
     }
     assert redact(data) == {
@@ -72,7 +72,7 @@ def test_nested_data():
         "password": None,
         "people": [{"contact": "[REDACTED_EMAIL]"}],
         "idempotency_key": "k-1",
-        "issue_key": "SCRUM-1",
+        "issue_key": "DFR-1",
         "input_tokens": 12,
     }
 

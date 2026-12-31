@@ -16,7 +16,7 @@ from scrum_master.contracts import Contract, NonEmptyStr, TicketStatus, TicketTy
 
 HELP = (
     "Supported: clauses joined by AND, such as type = Defect, status != Done, "
-    'status IN ("In Test", Done), assignee = ali, sprint = sprint-14, key = SCRUM-1, '
+    'status IN ("In Test", Done), assignee = ali, sprint = sprint-14, key = DFR-1, '
     'created >= 2026-12-01, and text ~ "redis timeout".'
 )
 

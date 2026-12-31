@@ -18,11 +18,11 @@ The team completed 35 story points.
 
 ## Commitment and spillover
 
-The team committed to 38 points. 5 points were added after the sprint started (SCRUM-82). Work that was not finished: SCRUM-84.
+The team committed to 38 points. 5 points were added after the sprint started (DFR-82). Work that was not finished: DFR-84.
 
 ## Defects
 
-Defects in the sprint: 2. Raised during the sprint: 0. Resolved: 2. Reopened after reaching Done: 1 (SCRUM-81).
+Defects in the sprint: 2. Raised during the sprint: 0. Resolved: 2. Reopened after reaching Done: 1 (DFR-81).
 
 ## Workload
 

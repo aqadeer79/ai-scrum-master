@@ -105,11 +105,11 @@ async def connect(transport, tmp_path):
 @pytest.mark.parametrize("transport", ["stdio", "http"])
 async def test_a_session_behaves_the_same_on_each_transport(transport, tmp_path):
     standup = Consumer.STANDUP
-    move = {"issue_key": "SCRUM-101", "target_status": "Ready for Test"}
+    move = {"issue_key": "DFR-101", "target_status": "Ready for Test"}
     async with connect(transport, tmp_path) as client:
         assert len((await client.list_tools()).tools) == 24
 
-        ticket = await call(client, "get_issue", None, standup, issue_key="SCRUM-12")
+        ticket = await call(client, "get_issue", None, standup, issue_key="DFR-12")
         assert "<untrusted_ticket_data>" in ticket.structured_content["description"]
 
         anonymous = await call(
@@ -139,9 +139,9 @@ async def test_a_session_behaves_the_same_on_each_transport(transport, tmp_path)
 async def test_the_application_and_agent_clients_work_over_http(tmp_path):
     async with http_server(tmp_path) as url:
         tools = JiraTools(url, TOKENS, Consumer.STANDUP)
-        ticket = await tools.read("get_issue", dict, issue_key="SCRUM-12")
+        ticket = await tools.read("get_issue", dict, issue_key="DFR-12")
         assert ticket["summary"] == "Export orders to CSV"  # Tags removed for code.
-        result = await tools.write("add_comment", "ali", new_id(), issue_key="SCRUM-12", body="Hi")
+        result = await tools.write("add_comment", "ali", new_id(), issue_key="DFR-12", body="Hi")
         assert result.created_id
 
         toolset = jira_toolset(url, TOKENS, Consumer.KNOWLEDGE)
@@ -156,16 +156,16 @@ async def test_the_application_and_agent_clients_work_over_http(tmp_path):
 
     with pytest.raises(JiraToolError, match="cannot be reached"):
         await JiraTools(url, TOKENS, Consumer.STANDUP, retry_delay=lambda _: 0).write(
-            "add_comment", "ali", new_id(), issue_key="SCRUM-12", body="Hi"
+            "add_comment", "ali", new_id(), issue_key="DFR-12", body="Hi"
         )
 
 
 async def test_the_knowledge_agent_reads_jira_with_its_own_tools(tmp_path, database, clock):
     """The question names no ticket, so only the agent can find it."""
     await prepare_database(database)
-    call = types.FunctionCall(name="get_issue", args={"issue_key": "SCRUM-98"})
-    unknown = types.FunctionCall(name="get_issue", args={"issue_key": "SCRUM-999"})
-    provider = ToolCalls(call, unknown, "It is in test [SCRUM-98]. So is this one [SCRUM-999].")
+    call = types.FunctionCall(name="get_issue", args={"issue_key": "DFR-98"})
+    unknown = types.FunctionCall(name="get_issue", args={"issue_key": "DFR-999"})
+    provider = ToolCalls(call, unknown, "It is in test [DFR-98]. So is this one [DFR-999].")
     settings = offline_settings()
     router = ModelRouter(settings, {settings.models.fast: provider}, OFFLINE_HANDLERS)
     async with http_server(tmp_path) as url:
@@ -174,11 +174,11 @@ async def test_the_knowledge_agent_reads_jira_with_its_own_tools(tmp_path, datab
         team = app_harness(database, board, sessions, clock, router=router)
         question = "What is the status of the work on sorting by price, before testing?"
         (reply,) = await team.say("ali", question)
-        assert reply.text == FALLBACK  # SCRUM-999 does not exist, so it cannot be cited.
+        assert reply.text == FALLBACK  # DFR-999 does not exist, so it cannot be cited.
 
-        provider.answers = [call, "It is in test [SCRUM-98]."]
+        provider.answers = [call, "It is in test [DFR-98]."]
         (reply,) = await team.say("ali", question)
-        assert [item.source_id for item in reply.citations] == ["SCRUM-98"]
+        assert [item.source_id for item in reply.citations] == ["DFR-98"]
         offered = provider.requests[0].tools_dict
         assert set(offered) == KNOWLEDGE_TOOLS
         assert "Sort results by price" in provider.requests[-1].model_dump_json(
@@ -196,7 +196,7 @@ async def test_the_knowledge_agent_works_without_the_jira_server():
 async def test_the_client_refuses_tools_outside_its_list():
     tools = JiraTools("http://localhost:1/mcp", TOKENS, Consumer.KNOWLEDGE)
     with pytest.raises(JiraToolError, match="may not use"):
-        await tools.write("add_comment", "ali", new_id(), issue_key="SCRUM-1", body="Hi")
+        await tools.write("add_comment", "ali", new_id(), issue_key="DFR-1", body="Hi")
 
 
 def test_the_agent_toolset_signs_for_the_member_in_session_state():

@@ -5,7 +5,7 @@ sprint_id: sprint-12
 sprint: Sprint 12
 as_of: '2026-12-06'
 blocker:
-  issue_key: SCRUM-60
+  issue_key: DFR-60
   description: The payment provider's sandbox rejects our API key
   impact: Payment retries cannot be tested
   dependency: The payment provider's support team

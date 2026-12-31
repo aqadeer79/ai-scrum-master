@@ -87,16 +87,16 @@ async def test_the_running_sprint(reader):
     assert (metrics.sprint.name, metrics.day, metrics.length_days) == ("Sprint 14", 4, 14)
     assert [item.completed_points for item in metrics.velocity.history] == [25, 32, 35]
     assert metrics.velocity.average_points == 30.7
-    assert metrics.velocity.in_progress.completed_points == 1  # SCRUM-103.
+    assert metrics.velocity.in_progress.completed_points == 1  # DFR-103.
     commitment = metrics.commitment
-    # SCRUM-100 joined on day 2, so it is reported as added, never as committed.
-    assert "SCRUM-100" not in commitment.committed
-    assert commitment.added == ("SCRUM-100",)
+    # DFR-100 joined on day 2, so it is reported as added, never as committed.
+    assert "DFR-100" not in commitment.committed
+    assert commitment.added == ("DFR-100",)
     assert (commitment.committed_points, commitment.completed_committed_points) == (43, 1)
     assert commitment.completion_percent == 2
-    assert commitment.not_started == ("SCRUM-94",)
-    assert metrics.defects.raised_during_sprint == ("SCRUM-100",)
-    assert metrics.defects.blocking == {"SCRUM-100": ("SCRUM-99",)}
+    assert commitment.not_started == ("DFR-94",)
+    assert metrics.defects.raised_during_sprint == ("DFR-100",)
+    assert metrics.defects.blocking == {"DFR-100": ("DFR-99",)}
     # On day 4 a ticket that has not started is not yet a risk.
     assert {risk.kind for risk in risks} == {RiskKind.SCOPE_ADDED, RiskKind.BLOCKING_DEFECT}
 
@@ -105,7 +105,7 @@ async def test_late_in_the_sprint_unstarted_work_is_a_risk(reader):
     _, risks = await metrics_for(reader, today=date(2026, 12, 31))
 
     (late,) = [risk for risk in risks if risk.kind is RiskKind.NOT_STARTED]
-    assert late.text == "On day 11 of 14, SCRUM-94 has not started."
+    assert late.text == "On day 11 of 14, DFR-94 has not started."
 
 
 async def test_a_message_can_name_the_sprint(reader):
@@ -123,7 +123,7 @@ async def test_rerunning_on_unchanged_data_gives_the_same_metrics(reader):
 
 
 async def test_missing_story_points_are_unavailable_not_zero(jira, reader):
-    for key in ("SCRUM-94", "SCRUM-103"):
+    for key in ("DFR-94", "DFR-103"):
         ticket = jira.backend._tickets[key]
         jira.backend._tickets[key] = ticket.model_copy(update={"story_points": None})
 
@@ -132,11 +132,11 @@ async def test_missing_story_points_are_unavailable_not_zero(jira, reader):
     assert metrics.velocity.in_progress.completed_points is None
     assert metrics.commitment.committed_points is None
     assert metrics.commitment.completion_percent is None
-    assert metrics.commitment.unestimated == ("SCRUM-94", "SCRUM-103")
+    assert metrics.commitment.unestimated == ("DFR-94", "DFR-103")
     (ali,) = [share for share in metrics.workload if share.display_name == "Ali"]
     assert ali.assigned_points is None
     texts = " ".join(fact.text for fact in metrics.facts)
-    assert "Done so far in Sprint 14: unavailable, because SCRUM-103 has no story points" in texts
+    assert "Done so far in Sprint 14: unavailable, because DFR-103 has no story points" in texts
     assert "0 story points" not in texts
     assert RiskKind.UNESTIMATED in {risk.kind for risk in risks}
 
@@ -146,7 +146,7 @@ async def test_reports_read_jira_only_through_the_sprint_tools(reader, tools_use
 
     assert set(tools_used) <= CONSUMER_TOOLS[Consumer.SPRINT_INTELLIGENCE]
     with pytest.raises(JiraToolError, match="may not use request_transition"):
-        await reader.read("request_transition", dict, issue_key="SCRUM-94")
+        await reader.read("request_transition", dict, issue_key="DFR-94")
 
 
 async def test_the_jira_server_refuses_writes_from_sprint_intelligence(jira):
@@ -154,7 +154,7 @@ async def test_the_jira_server_refuses_writes_from_sprint_intelligence(jira):
         "add_comment",
         "hina",
         Consumer.SPRINT_INTELLIGENCE,
-        issue_key="SCRUM-94",
+        issue_key="DFR-94",
         body="hello",
         idempotency_key="key-1",
     )

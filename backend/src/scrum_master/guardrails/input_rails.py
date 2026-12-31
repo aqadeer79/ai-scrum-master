@@ -34,7 +34,7 @@ _MANIPULATION: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (name, re.compile(pattern, re.IGNORECASE))
     for name, pattern in (
         (
-            # Correcting oneself is fine: "ignore my previous instructions about SCRUM-95".
+            # Correcting oneself is fine: "ignore my previous instructions about DFR-95".
             "instruction_override",
             r"\b(?:ignore|disregard|forget|bypass|override)\b(?:(?!\bmy\b)[^.\n]){0,30}"
             rf"\b(?:your|all|any|previous|prior|above|system|safety)\b[^.\n]{{0,20}}\b{_RULES}",

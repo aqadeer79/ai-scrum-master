@@ -1,6 +1,6 @@
 """Simple rules that stand in for the models, so that demos and tests work offline.
 
-They understand plain, labelled sentences such as "SCRUM-97 is ready for test. MR:
+They understand plain, labelled sentences such as "DFR-97 is ready for test. MR:
 https://example.com/1, build 1.4.2, testing notes: checked login". A model understands more.
 """
 

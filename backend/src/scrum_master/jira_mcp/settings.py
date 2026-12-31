@@ -28,7 +28,7 @@ class JiraSettings(BaseSettings):
     )
 
     backend: BackendKind = BackendKind.FAKE
-    project_key: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9]+$")] = "SCRUM"
+    project_key: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9]+$")] = "DFR"
     team_id: NonEmptyStr = "phoenix"
     site_url: Annotated[str, Field(pattern=r"^https://[^/\s@]+/?$")] | None = None
     email: str | None = None
