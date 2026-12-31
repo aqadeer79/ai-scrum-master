@@ -199,7 +199,7 @@ knowledge = folder("10. Ask the Scrum Master", "Questions are chat messages in a
 RETRO = f"{API}/retros/{{{{retroId}}}}"
 FEEDBACK = {"token": "{{feedbackToken}}", "items": []}
 point = lambda category, text: {"category": category, "text": text}
-token_for = lambda name, who: req(f"{name} asks for a feedback token", "POST", f"{RETRO}/token", who=who, test=[BODY, check("Gets one", "pm.expect(body.token).to.be.a('string')"), "pm.environment.set('feedbackToken', body.token);"], desc="Signed in, so that each person gets only one. The server records that they joined, never which token they got.")
+token_for = lambda name, who: req(f"{name} asks for a feedback token", "POST", f"{RETRO}/token", who=who, test=[BODY, check("Gets one", "pm.expect(body.token).to.be.a('string')"), "pm.environment.set('feedbackToken', body.token);"], desc="Signed in, so that only the team can take part. The server records that they joined, once, never which token they got.")
 sends = lambda name, *items, status=202, test=(): req(name, "POST", f"{RETRO}/feedback", FEEDBACK | {"items": list(items)}, status=status, test=list(test) or [BODY, check("Saved", f"pm.expect(body.accepted).to.equal({len(items)})")], desc="Sent without signing in, so the server cannot tell who sent it.")
 WAIT = [
     "const retro = pm.response.json();",
@@ -226,7 +226,6 @@ retro = folder("11. Anonymous retrospective", "Feedback is sent with a single-us
     req("Ali cannot open a retrospective", "POST", f"{API}/teams/{{{{teamId}}}}/retros", {"minutes": 60}, who="ali", status=403, test=[detail("Scrum Master")]),
     req("Hina opens a retrospective", "POST", f"{API}/teams/{{{{teamId}}}}/retros", {"minutes": 60}, who="hina", test=[BODY, check("Collects feedback", "pm.expect(body.status).to.equal('collecting')"), "pm.environment.set('retroId', body.retro_id);"]),
     token_for("Ali", "ali"),
-    req("Ali cannot get a second token", "POST", f"{RETRO}/token", who="ali", status=409, test=[detail("already have a token")]),
     sends("Ali sends feedback", point("to_improve", "Code reviews took three days on average"), point("went_well", "The release checklist caught a missing migration")),
     sends("The same token cannot be used again", point("idea", "One more thing"), status=403, test=[detail("used already")]),
     token_for("Sara", "sara"),

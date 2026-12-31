@@ -8,7 +8,7 @@ import type {
   Retrospective,
   TeamMember,
 } from "@/contracts";
-import { sendFeedback } from "@/lib/api";
+import { ApiError, sendFeedback } from "@/lib/api";
 import { countOf, dayAndTime, dayOf, timeOf } from "@/lib/format";
 import { type LocalMessage, auditIds } from "@/lib/messages";
 import {
@@ -20,6 +20,7 @@ import {
   feedbackState,
   messagesOf,
   retroHeadline,
+  submitFeedback,
 } from "@/lib/retro";
 import type { WorkspaceState } from "@/lib/use-workspace";
 import { MessageText } from "./message-item";
@@ -273,6 +274,7 @@ interface FormProps {
 function FeedbackForm({ retro, me, workspace }: FormProps) {
   const [drafts, setDrafts] = useState<Draft[]>(EMPTY_DRAFTS);
   const [sending, setSending] = useState(false);
+  const unsure = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [sent, setSent] = useState(() => feedbackState.sent(retro.retro_id, me.member_id));
   const written = drafts.filter((draft) => draft.text.trim());
@@ -287,9 +289,7 @@ function FeedbackForm({ retro, me, workspace }: FormProps) {
         <p role="status" className="mr-auto text-sm text-brand">
           Thank you. Your feedback was saved without your name, and nobody can see who wrote it.
         </p>
-        {feedbackState.token(retro.retro_id, me.member_id) && (
-          <Button onClick={() => setSent(false)}>Add another comment</Button>
-        )}
+        <Button onClick={() => setSent(false)}>Add another comment</Button>
       </div>
     );
   }
@@ -303,17 +303,20 @@ function FeedbackForm({ retro, me, workspace }: FormProps) {
     setProblem(null);
     try {
       // The token is asked for while signed in; the feedback is sent without signing in.
-      let token = feedbackState.token(retro.retro_id, me.member_id);
-      if (!token) {
-        token = (await workspace.api.retroToken(retro.retro_id)).token;
-        feedbackState.keepToken(retro.retro_id, me.member_id, token);
-      }
-      const { next_token: next } = await sendFeedback(retro.retro_id, { token, items });
-      feedbackState.markSent(retro.retro_id, me.member_id, next);
+      await submitFeedback({
+        retroId: retro.retro_id,
+        memberId: me.member_id,
+        unsure: unsure.current,
+        newToken: async () => (await workspace.api.retroToken(retro.retro_id)).token,
+        send: (token) => sendFeedback(retro.retro_id, { token, items }),
+      });
+      unsure.current = false;
       setDrafts(EMPTY_DRAFTS);
       setSent(true);
       await workspace.refresh();
     } catch (error) {
+      const status = error instanceof ApiError ? error.status : 0;
+      unsure.current = status === 0 || status >= 500;
       setProblem((error as Error).message);
     } finally {
       setSending(false);
@@ -331,7 +334,7 @@ function FeedbackForm({ retro, me, workspace }: FormProps) {
     >
       <p className="text-sm text-muted">
         Your name is never stored with what you write. Send up to {MAX_ITEMS} points at a time. You
-        can add more from this browser tab until the retrospective closes. Leave out names and anything that would show who wrote it.
+        can add more until the retrospective closes. Leave out names and anything that would show who wrote it.
       </p>
       {drafts.map((draft, index) => (
         <div key={draft.key} className="flex flex-wrap items-start gap-2">

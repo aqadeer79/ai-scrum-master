@@ -120,10 +120,12 @@ class RetroService:
         return retro
 
     async def token(self, retro_id: str, member: TeamMember) -> RetroToken:
-        """A single-use token. Only the fact that this member took part is recorded."""
+        """A single-use token. Only the fact that this member took part is recorded, once.
+
+        Someone may ask again, because a token can be lost with a browser tab or a connection. That
+        they did is not recorded, and each person is still counted once."""
         retro = await self._collecting(retro_id, member.team_id)
-        if not await self._retros.join(retro.retro_id, member.member_id):
-            raise ConflictError("You already have a token for this retrospective.")
+        await self._retros.join(retro.retro_id, member.member_id)
         (token,) = await self._tokens.issue(retro.retro_id, 1)
         return RetroToken(token=token)
 

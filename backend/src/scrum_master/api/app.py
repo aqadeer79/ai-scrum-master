@@ -149,10 +149,13 @@ async def _start_scheduler(application: Application) -> None:
 
 class _NoFeedbackRequests(logging.Filter):
     """Access logs show when and from where a request came. For anonymous feedback, that could
-    be matched with the time someone asked for a token, so those lines are dropped (R14)."""
+    be matched with the time someone asked for a token, so both are dropped (R14)."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        return not any("/feedback" in str(arg) for arg in (record.args or ()))
+        paths = [str(arg) for arg in (record.args or ())]
+        return not any(
+            "/feedback" in path or ("/retros/" in path and "/token" in path) for path in paths
+        )
 
 
 def _hide_feedback_requests() -> None:
@@ -524,7 +527,7 @@ async def list_retros(app: App, member: Member) -> list[Retrospective]:
 
 @router.post("/retros/{retro_id}/token")
 async def retro_token(app: App, member: Member, retro_id: str) -> RetroToken:
-    """Once per person. Sending feedback returns the next one. Keep it in the browser only."""
+    """Sending feedback returns the next one, so ask only without one. Keep it in the browser."""
     return await app.retros.token(retro_id, member)
 
 

@@ -1,4 +1,9 @@
-import type { ChannelMessage, FeedbackCategory, Retrospective } from "@/contracts";
+import type {
+  ChannelMessage,
+  FeedbackCategory,
+  FeedbackReceipt,
+  Retrospective,
+} from "@/contracts";
 
 export const CATEGORY_NAMES: Record<FeedbackCategory, string> = {
   went_well: "Went well",
@@ -63,11 +68,45 @@ export const feedbackState = {
     storage()?.setItem(`retro-token:${retroId}:${memberId}`, token),
   sent: (retroId: string, memberId: string) =>
     storage()?.getItem(`retro-sent:${retroId}:${memberId}`) === "yes",
-  markSent(retroId: string, memberId: string, nextToken: string) {
-    feedbackState.keepToken(retroId, memberId, nextToken);
+  forgetToken: (retroId: string, memberId: string) =>
+    storage()?.removeItem(`retro-token:${retroId}:${memberId}`),
+  markSent(retroId: string, memberId: string, nextToken: string | null) {
+    if (nextToken) feedbackState.keepToken(retroId, memberId, nextToken);
+    else feedbackState.forgetToken(retroId, memberId);
     storage()?.setItem(`retro-sent:${retroId}:${memberId}`, "yes");
   },
 };
+
+interface Feedback {
+  retroId: string;
+  memberId: string;
+  /** The last try got no answer, so it may have been saved. */
+  unsure: boolean;
+  newToken: () => Promise<string>;
+  send: (token: string) => Promise<FeedbackReceipt>;
+}
+
+/** Send feedback with the kept token, or with a new one if that no longer works. */
+export async function submitFeedback(feedback: Feedback): Promise<void> {
+  const { retroId, memberId, unsure, newToken, send } = feedback;
+  const kept = feedbackState.token(retroId, memberId);
+
+  async function withNewToken() {
+    const token = await newToken();
+    feedbackState.keepToken(retroId, memberId, token);
+    return send(token);
+  }
+
+  let next: string | null;
+  try {
+    next = (await (kept ? send(kept) : withNewToken())).next_token;
+  } catch (error) {
+    if (!kept || !/^This token cannot be used/.test((error as Error).message)) throw error;
+    // A token is spent only when feedback is saved, so the last try worked after all.
+    next = unsure ? null : (await withNewToken()).next_token;
+  }
+  feedbackState.markSent(retroId, memberId, next);
+}
 
 function storage(): Storage | null {
   try {

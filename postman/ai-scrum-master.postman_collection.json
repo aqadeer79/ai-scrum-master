@@ -2733,38 +2733,7 @@
                   ]
                 },
                 "header": [],
-                "description": "Signed in, so that each person gets only one. The server records that they joined, never which token they got."
-              },
-              "response": []
-            },
-            {
-              "name": "Ali cannot get a second token",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 409', () => pm.response.to.have.status(409));",
-                      "pm.test('Explains why', () => pm.expect(pm.response.json().detail).to.include('already have a token'));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "url": "{{baseUrl}}/api/retros/{{retroId}}/token",
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{aliToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "header": []
+                "description": "Signed in, so that only the team can take part. The server records that they joined, once, never which token they got."
               },
               "response": []
             },
@@ -2871,7 +2840,7 @@
                   ]
                 },
                 "header": [],
-                "description": "Signed in, so that each person gets only one. The server records that they joined, never which token they got."
+                "description": "Signed in, so that only the team can take part. The server records that they joined, once, never which token they got."
               },
               "response": []
             },
@@ -2942,7 +2911,7 @@
                   ]
                 },
                 "header": [],
-                "description": "Signed in, so that each person gets only one. The server records that they joined, never which token they got."
+                "description": "Signed in, so that only the team can take part. The server records that they joined, once, never which token they got."
               },
               "response": []
             },
