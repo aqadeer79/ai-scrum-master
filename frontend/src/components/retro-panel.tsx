@@ -262,6 +262,8 @@ interface Draft {
   text: string;
 }
 
+const EMPTY_DRAFTS: Draft[] = [{ key: 0, category: "", text: "" }];
+
 interface FormProps {
   retro: Retrospective;
   me: TeamMember;
@@ -269,7 +271,7 @@ interface FormProps {
 }
 
 function FeedbackForm({ retro, me, workspace }: FormProps) {
-  const [drafts, setDrafts] = useState<Draft[]>([{ key: 0, category: "", text: "" }]);
+  const [drafts, setDrafts] = useState<Draft[]>(EMPTY_DRAFTS);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [sent, setSent] = useState(() => feedbackState.sent(retro.retro_id, me.member_id));
@@ -281,9 +283,14 @@ function FeedbackForm({ retro, me, workspace }: FormProps) {
 
   if (sent) {
     return (
-      <p role="status" className="rounded-md bg-brand-soft px-3 py-2 text-sm text-brand">
-        Thank you. Your feedback was saved without your name, and nobody can see who wrote it.
-      </p>
+      <div className="flex flex-wrap items-center gap-3 rounded-md bg-brand-soft px-3 py-2">
+        <p role="status" className="mr-auto text-sm text-brand">
+          Thank you. Your feedback was saved without your name, and nobody can see who wrote it.
+        </p>
+        {feedbackState.token(retro.retro_id, me.member_id) && (
+          <Button onClick={() => setSent(false)}>Add another comment</Button>
+        )}
+      </div>
     );
   }
 
@@ -301,8 +308,9 @@ function FeedbackForm({ retro, me, workspace }: FormProps) {
         token = (await workspace.api.retroToken(retro.retro_id)).token;
         feedbackState.keepToken(retro.retro_id, me.member_id, token);
       }
-      await sendFeedback(retro.retro_id, { token, items });
-      feedbackState.markSent(retro.retro_id, me.member_id);
+      const { next_token: next } = await sendFeedback(retro.retro_id, { token, items });
+      feedbackState.markSent(retro.retro_id, me.member_id, next);
+      setDrafts(EMPTY_DRAFTS);
       setSent(true);
       await workspace.refresh();
     } catch (error) {
@@ -322,8 +330,8 @@ function FeedbackForm({ retro, me, workspace }: FormProps) {
       }}
     >
       <p className="text-sm text-muted">
-        Your name is never stored with what you write. You can send feedback once, with up to{" "}
-        {MAX_ITEMS} points. Leave out names and anything that would show who wrote it.
+        Your name is never stored with what you write. Send up to {MAX_ITEMS} points at a time. You
+        can add more from this browser tab until the retrospective closes. Leave out names and anything that would show who wrote it.
       </p>
       {drafts.map((draft, index) => (
         <div key={draft.key} className="flex flex-wrap items-start gap-2">

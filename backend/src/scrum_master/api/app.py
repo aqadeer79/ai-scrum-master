@@ -524,7 +524,7 @@ async def list_retros(app: App, member: Member) -> list[Retrospective]:
 
 @router.post("/retros/{retro_id}/token")
 async def retro_token(app: App, member: Member, retro_id: str) -> RetroToken:
-    """Once per person. Keep it in the browser only until the feedback is sent."""
+    """Once per person. Sending feedback returns the next one. Keep it in the browser only."""
     return await app.retros.token(retro_id, member)
 
 

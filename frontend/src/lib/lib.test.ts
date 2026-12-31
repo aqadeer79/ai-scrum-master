@@ -189,8 +189,8 @@ describe("retrospective", () => {
     feedbackState.keepToken("r1", "ali", "secret-token");
     expect(feedbackState.token("r1", "ali")).toBe("secret-token");
     expect(feedbackState.token("r1", "sara")).toBeNull();
-    feedbackState.markSent("r1", "ali");
-    expect(feedbackState.token("r1", "ali")).toBeNull();
+    feedbackState.markSent("r1", "ali", "next-token");
+    expect(feedbackState.token("r1", "ali")).toBe("next-token");
     expect(feedbackState.sent("r1", "ali")).toBe(true);
     expect(feedbackState.sent("r1", "sara")).toBe(false);
     vi.unstubAllGlobals();

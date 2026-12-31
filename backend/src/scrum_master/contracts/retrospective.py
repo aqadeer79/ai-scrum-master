@@ -56,6 +56,8 @@ class FeedbackSubmission(Contract):
 
 class FeedbackReceipt(Contract):
     accepted: int
+    # For sending more. It says nothing about who sent this, or that it was sent.
+    next_token: NonEmptyStr
 
 
 class RetroToken(Contract):

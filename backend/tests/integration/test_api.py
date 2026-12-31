@@ -305,7 +305,7 @@ async def test_a_retrospective_through_the_api(sign_in, client, team):
         items = [{"category": "to_improve", "text": text}]
         # Sent without signing in, so the server cannot tell who sent it.
         sent = await client.post(f"{path}/feedback", json={"token": token, "items": items})
-        assert sent.status_code == 202 and sent.json() == {"accepted": 1}
+        assert sent.status_code == 202 and sent.json()["accepted"] == 1
         again = await client.post(f"{path}/feedback", json={"token": token, "items": items})
         assert again.status_code == 403
     assert (await ali.post(f"/retros/{retro['retro_id']}/token")).status_code == 409

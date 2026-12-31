@@ -52,8 +52,8 @@ export function dateAfter(from: Date, days: number): string {
 }
 
 /**
- * The single-use token lives only in this browser tab, so that a reload before sending does not
- * lose it. It is deleted once the feedback has been sent. Kept per person, because the demo lets
+ * The single-use token lives only in this browser tab, so that a reload does not lose it. Sending
+ * feedback spends it, and the server returns a new one for adding more. Kept per person, because the demo lets
  * people switch in the same tab; nothing here is ever sent to the server.
  */
 export const feedbackState = {
@@ -63,8 +63,8 @@ export const feedbackState = {
     storage()?.setItem(`retro-token:${retroId}:${memberId}`, token),
   sent: (retroId: string, memberId: string) =>
     storage()?.getItem(`retro-sent:${retroId}:${memberId}`) === "yes",
-  markSent(retroId: string, memberId: string) {
-    storage()?.removeItem(`retro-token:${retroId}:${memberId}`);
+  markSent(retroId: string, memberId: string, nextToken: string) {
+    feedbackState.keepToken(retroId, memberId, nextToken);
     storage()?.setItem(`retro-sent:${retroId}:${memberId}`, "yes");
   },
 };
