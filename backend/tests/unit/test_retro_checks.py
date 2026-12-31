@@ -12,7 +12,7 @@ from scrum_master.agents.retro.checks import (
     to_themes,
 )
 from scrum_master.contracts import FeedbackCategory
-from scrum_master.privacy.retrospectives import redact_feedback
+from scrum_master.privacy.retrospectives import _count, redact_feedback
 
 IMPROVE, WELL = FeedbackCategory.TO_IMPROVE, FeedbackCategory.WENT_WELL
 COMMENTS = [
@@ -109,3 +109,8 @@ def test_the_category_comes_from_the_comments_not_the_model():
     assert theme.category is IMPROVE  # One to improve and one went well: an even split.
     (theme,) = to_themes(draft(category=WELL), COMMENTS)
     assert theme.category is IMPROVE and theme.comment_count == 2
+
+
+def test_one_of_something_is_not_plural():
+    assert _count(1, "comment", "comments") == "1 comment"
+    assert [_count(n, "person", "people") for n in (0, 2)] == ["0 people", "2 people"]

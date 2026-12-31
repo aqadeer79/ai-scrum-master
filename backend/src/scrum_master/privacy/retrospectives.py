@@ -173,8 +173,9 @@ class RetroService:
             await self._retros.save(retro)
         if comments:
             text = (
-                f"The retrospective is closed, with {comments} comments from "
-                f"{retro.participants} people. I am grouping them into themes on the local model."
+                f"The retrospective is closed, with {_count(comments, 'comment', 'comments')} from "
+                f"{_count(retro.participants, 'person', 'people')}. "
+                "I am grouping them into themes on the local model."
             )
         else:
             text = (
@@ -357,6 +358,10 @@ class RetroService:
             logger.warning("The action items are not searchable yet, because of %s", error)
         except Exception:
             logger.exception("The action items are not searchable yet")
+
+
+def _count(number: int, one: str, many: str) -> str:
+    return f"{number} {one if number == 1 else many}"
 
 
 def _describe_themes(retro: Retrospective, found: Analysis, members: dict[str, TeamMember]) -> str:

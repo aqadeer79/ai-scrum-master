@@ -2,19 +2,36 @@
 
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#f6f7f5, #151816);
-  --surface: light-dark(#ffffff, #1c201e);
-  --sunken: light-dark(#eceeea, #262b28);
-  --line: light-dark(#d9ddd6, #353b37);
-  --ink: light-dark(#1b211d, #e9ede9);
-  --muted: light-dark(#59635c, #a3aea6);
-  --brand: light-dark(#17633f, #7fd0a4);
-  --brand-soft: light-dark(#e0f0e6, #1e3a2c);
-  --on-brand: light-dark(#ffffff, #0f1c15);
-  --warn: light-dark(#8a4b00, #f0b565);
-  --warn-soft: light-dark(#fcefd9, #3d2d14);
-  --bad: light-dark(#a3261c, #f59a90);
-  --bad-soft: light-dark(#fce8e5, #43211d);
+}
+
+/* Always dark, whatever the reader's setting. */
+.night {
+  color-scheme: dark;
+}
+
+/* Electric blue on lavender in light mode; lime on near-black indigo in dark mode. Set again on
+   `.night`, so that its colours follow its own scheme and not the page's. */
+:root,
+.night {
+  accent-color: var(--brand);
+  --canvas: light-dark(#f1f1f6, #07061a);
+  --surface: light-dark(#ffffff, #100e28);
+  --sunken: light-dark(#e9eaf4, #1e1b42);
+  --line: light-dark(#d8d9e8, #2f2b5c);
+  --ink: light-dark(#0a0820, #f1f1f8);
+  --muted: light-dark(#5c5b6e, #aba9c8);
+  --brand: light-dark(#2433ff, #c5ef14);
+  --brand-soft: light-dark(#e6e8ff, #262255);
+  --on-brand: light-dark(#ffffff, #0a0820);
+  --good: light-dark(#0b6b4a, #5fe0b0);
+  --good-soft: light-dark(#dcf5ea, #0f3a34);
+  --warn: light-dark(#8a4b00, #f7bd6b);
+  --warn-soft: light-dark(#fcefd9, #3f2c1c);
+  --bad: light-dark(#b3203a, #ff9aa8);
+  --bad-soft: light-dark(#fde7ea, #4a1a33);
+  /* The main button. */
+  --action-from: light-dark(#2433ff, #c5ef14);
+  --action-to: light-dark(#6e12ff, #c5ef14);
 }
 
 @theme inline {
@@ -27,10 +44,16 @@
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-on-brand: var(--on-brand);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
+  /* Used only where the reader has them; nothing is downloaded. */
+  --font-sans: Corbel, "Segoe UI", system-ui, sans-serif;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
 }
 
 html,
@@ -52,4 +75,17 @@ body {
 
 button:not(:disabled) {
   cursor: pointer;
+}
+
+.action {
+  background-image: linear-gradient(100deg, var(--action-from), var(--action-to));
+}
+
+.night {
+  color: var(--ink);
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(28rem 20rem at 0% 0%, rgb(110 18 255 / 0.55), transparent 70%),
+    radial-gradient(28rem 20rem at 100% 100%, rgb(36 51 255 / 0.45), transparent 70%);
+  background-repeat: no-repeat;
 }

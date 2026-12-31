@@ -66,28 +66,30 @@ export function App() {
     );
   }
   return (
-    <main className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">AI Scrum Master</h1>
-        <p className="mt-1 text-muted">
-          Choose who you are. This is a demo team, so there is no password.
-        </p>
+    <main className="night min-h-full">
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">
+        <div>
+          <h1 className="text-3xl font-semibold">AI Scrum Master</h1>
+          <p className="mt-1 text-muted">
+            Choose who you are. This is a demo team, so there is no password.
+          </p>
+        </div>
+        {problem && <Problem>{problem}</Problem>}
+        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+          {members.map((member) => (
+            <li key={member.member_id}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-sunken"
+                onClick={() => void enter(member.member_id)}
+              >
+                <span className="font-medium">{member.display_name}</span>
+                <span className="text-sm text-muted">{ROLE_NAMES[member.role]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-      {problem && <Problem>{problem}</Problem>}
-      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-        {members.map((member) => (
-          <li key={member.member_id}>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-sunken"
-              onClick={() => void enter(member.member_id)}
-            >
-              <span className="font-medium">{member.display_name}</span>
-              <span className="text-sm text-muted">{ROLE_NAMES[member.role]}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </main>
   );
 }

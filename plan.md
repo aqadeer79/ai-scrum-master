@@ -1252,6 +1252,9 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - Code picks the ticket, not a model: the one in that person's latest message about any ticket, in the same stand-up. A ticket named or described in the message itself always wins, other people's messages never count, and with two candidates the assistant asks which. The reply says which ticket was assumed. Policy still decides every move.
   - A remark that changes nothing, such as "no updates today", is not filed under the last ticket.
   - Before asking for evidence, the assistant reads the ticket again. It used the copy from when the stand-up opened, and so asked for evidence that was already there.
+- `2026-12-29` The web app's look now follows nisum.com, at the team's request: electric blue and violet on lavender in light mode, and lime on near-black indigo in dark mode, with pill buttons and an always-dark sidebar.
+  - The palette is in `frontend/src/app/globals.css`. "Done" tags have their own green, apart from the brand colour. Text contrast is at least 5.3:1 in both modes.
+  - The Nisum logo is not used, and its font (Corbel) is used only where the reader already has it.
 
 ---
 
