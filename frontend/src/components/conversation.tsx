@@ -70,20 +70,28 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
             </p>
           )
         ) : (
-          <ol aria-label="Messages" aria-live="polite" className="space-y-4">
-            {messages.map((message) => (
-              <MessageItem
-                key={message.message_id}
-                message={message}
-                me={me}
-                nameOf={nameOf}
-                onAnswer={workspace.answer}
-                onResend={workspace.resend}
-                onShowAudit={onShowAudit}
-                onRate={workspace.api.rate}
-              />
-            ))}
-          </ol>
+          <>
+            {reports && <h3 className="mb-2 text-xs font-medium text-muted">Log</h3>}
+            <ol
+              aria-label={reports ? "Log" : "Messages"}
+              aria-live="polite"
+              className={reports ? "space-y-2.5 text-xs text-muted" : "space-y-4"}
+            >
+              {messages.map((message) => (
+                <MessageItem
+                  key={message.message_id}
+                  message={message}
+                  me={me}
+                  nameOf={nameOf}
+                  onAnswer={workspace.answer}
+                  onResend={workspace.resend}
+                  onShowAudit={onShowAudit}
+                  onRate={workspace.api.rate}
+                  quiet={reports}
+                />
+              ))}
+            </ol>
+          </>
         )}
         {working && (
           <p role="status" className="mt-4 text-sm text-muted">

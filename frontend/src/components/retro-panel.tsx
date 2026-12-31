@@ -23,7 +23,7 @@ import {
   submitFeedback,
 } from "@/lib/retro";
 import type { WorkspaceState } from "@/lib/use-workspace";
-import { MessageText } from "./message-item";
+import { LogEntry, MessageText } from "./message-item";
 import { Button, Problem, Tag, type Tone } from "./ui";
 import type { AuditFilter } from "./workspace";
 
@@ -228,23 +228,18 @@ function RetroLog({
         {messages.map((message) => {
           const audited = auditIds(message);
           return (
-            <li key={message.message_id} className="flex gap-3">
-              <time dateTime={message.sent_at} className="w-16 shrink-0">
-                {timeOf(message.sent_at)}
-              </time>
-              <div className="min-w-0 max-w-prose space-y-1 break-words">
-                <MessageText message={message} />
-                {audited.length > 0 && (
-                  <button
-                    type="button"
-                    className="underline underline-offset-2 hover:text-ink"
-                    onClick={() => onShowAudit({ label: "this message", actionIds: audited })}
-                  >
-                    View audit
-                  </button>
-                )}
-              </div>
-            </li>
+            <LogEntry key={message.message_id} sentAt={message.sent_at}>
+              <MessageText message={message} />
+              {audited.length > 0 && (
+                <button
+                  type="button"
+                  className="underline underline-offset-2 hover:text-ink"
+                  onClick={() => onShowAudit({ label: "this message", actionIds: audited })}
+                >
+                  View audit
+                </button>
+              )}
+            </LogEntry>
           );
         })}
       </ol>

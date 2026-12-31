@@ -15,6 +15,20 @@ interface Props {
   onResend: (message: LocalMessage) => Promise<void>;
   onShowAudit: (filter: AuditFilter) => void;
   onRate: (messageId: string, rating: Rating) => Promise<unknown>;
+  /** Show it as a line in a log, below something that matters more. */
+  quiet?: boolean;
+}
+
+/** One line of a log: the time, then what was said. The list sets the small, muted text. */
+export function LogEntry({ sentAt, children }: { sentAt: string; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <time dateTime={sentAt} className="w-16 shrink-0">
+        {timeOf(sentAt)}
+      </time>
+      <div className="min-w-0 max-w-prose flex-1 space-y-1 break-words">{children}</div>
+    </li>
+  );
 }
 
 export function MessageItem({
@@ -25,6 +39,7 @@ export function MessageItem({
   onResend,
   onShowAudit,
   onRate,
+  quiet = false,
 }: Props) {
   const fromMember = message.sender === "member";
   const author = fromMember ? nameOf(message.member_id) : "AI Scrum Master";
@@ -32,6 +47,71 @@ export function MessageItem({
   const audited = auditIds(message);
   const results = message.outcomes.flatMap((outcome) => outcome.results);
 
+  const details = (
+    <>
+      {message.citations.length > 0 && <Sources message={message} quiet={quiet} />}
+
+      {(results.length > 0 || audited.length > 0) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {results.map((result, index) => (
+            <ResultTag key={index} result={result} />
+          ))}
+          {audited.length > 0 && (
+            <button
+              type="button"
+              className={`underline underline-offset-2 ${quiet ? "hover:text-ink" : "text-sm text-brand"}`}
+              onClick={() => onShowAudit({ label: "this message", actionIds: audited })}
+            >
+              View audit
+            </button>
+          )}
+        </div>
+      )}
+
+      {message.prompt && (
+        <PromptCard
+          key={message.prompt.answer}
+          prompt={message.prompt}
+          mine={message.prompt.for_member === me.member_id}
+          nameOf={nameOf}
+          onAnswer={(value) => onAnswer(message, value)}
+        />
+      )}
+      {!fromMember && !message.prompt && (
+        <RateAnswer onRate={(rating) => onRate(message.message_id, rating)} />
+      )}
+      {message.delivery === "sending" && <p className="text-xs text-muted">Sending…</p>}
+      {message.delivery === "failed" && (
+        <div className="mt-2 flex max-w-prose flex-wrap items-center gap-2">
+          <Problem>{message.problem}</Problem>
+          <Button onClick={() => void onResend(message)}>Send again</Button>
+        </div>
+      )}
+    </>
+  );
+
+  if (quiet) {
+    return (
+      <LogEntry sentAt={message.sent_at}>
+        {fromMember ? (
+          <p className="whitespace-pre-wrap">
+            <span className="font-medium text-ink">{author}:</span> {message.text}
+          </p>
+        ) : (
+          <>
+            {(message.reply_to || message.visible_to) && (
+              <p className="font-medium">
+                To {forMe || message.visible_to === me.member_id ? "you" : nameOf(message.reply_to)}
+                {message.visible_to && " (only you can see this)"}
+              </p>
+            )}
+            <MessageText message={message} />
+          </>
+        )}
+        {details}
+      </LogEntry>
+    );
+  }
   return (
     <li className="flex gap-3">
       <span
@@ -66,44 +146,7 @@ export function MessageItem({
             <MessageText message={message} />
           )}
         </div>
-        {message.citations.length > 0 && <Sources message={message} />}
-
-        {(results.length > 0 || audited.length > 0) && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {results.map((result, index) => (
-              <ResultTag key={index} result={result} />
-            ))}
-            {audited.length > 0 && (
-              <button
-                type="button"
-                className="text-sm text-brand underline underline-offset-2"
-                onClick={() => onShowAudit({ label: "this message", actionIds: audited })}
-              >
-                View audit
-              </button>
-            )}
-          </div>
-        )}
-
-        {message.prompt && (
-          <PromptCard
-            key={message.prompt.answer}
-            prompt={message.prompt}
-            mine={message.prompt.for_member === me.member_id}
-            nameOf={nameOf}
-            onAnswer={(value) => onAnswer(message, value)}
-          />
-        )}
-        {!fromMember && !message.prompt && (
-          <RateAnswer onRate={(rating) => onRate(message.message_id, rating)} />
-        )}
-        {message.delivery === "sending" && <p className="text-xs text-muted">Sending…</p>}
-        {message.delivery === "failed" && (
-          <div className="mt-2 flex max-w-prose flex-wrap items-center gap-2">
-            <Problem>{message.problem}</Problem>
-            <Button onClick={() => void onResend(message)}>Send again</Button>
-          </div>
-        )}
+        {details}
       </div>
     </li>
   );
@@ -179,9 +222,9 @@ function Cited({ text, message }: { text: string; message: ChannelMessage }) {
 }
 
 /** The documents and tickets that an answer is based on. */
-function Sources({ message }: { message: ChannelMessage }) {
+function Sources({ message, quiet }: { message: ChannelMessage; quiet: boolean }) {
   return (
-    <ol aria-label="Sources" className="mt-1.5 max-w-prose space-y-0.5 text-sm text-muted">
+    <ol aria-label="Sources" className={`mt-1.5 max-w-prose space-y-0.5 text-muted ${quiet ? "" : "text-sm"}`}>
       {message.citations.map((citation, index) => (
         <li key={citation.source_id} id={`${message.message_id}-source-${index + 1}`}>
           <span className="font-medium text-brand">{index + 1}</span> {citation.title}{" "}
