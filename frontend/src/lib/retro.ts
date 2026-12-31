@@ -1,4 +1,4 @@
-import type { FeedbackCategory, Retrospective } from "@/contracts";
+import type { ChannelMessage, FeedbackCategory, Retrospective } from "@/contracts";
 
 export const CATEGORY_NAMES: Record<FeedbackCategory, string> = {
   went_well: "Went well",
@@ -25,6 +25,23 @@ export function retroHeadline(retro: Retrospective | null): string {
     reviewing: "Review the proposed actions",
     done: `Retrospective for ${retro.sprint_name} is finished`,
   }[retro.status];
+}
+
+/** The messages about one retrospective. `retros` is newest first. A message with no retrospective
+ * in its ID belongs to the one that was the latest when it was sent. */
+export function messagesOf<T extends ChannelMessage>(
+  retro: Retrospective,
+  retros: Retrospective[],
+  messages: T[],
+): T[] {
+  return messages.filter((message) => {
+    const owner =
+      retros.find(({ retro_id }) => message.run_id?.startsWith(`retro-${retro_id}-`)) ??
+      (message.run_id?.startsWith("retro-")
+        ? undefined
+        : retros.find(({ opened_at }) => Date.parse(opened_at) <= Date.parse(message.sent_at)));
+    return owner?.retro_id === retro.retro_id;
+  });
 }
 
 /** A date as the server expects it, `days` after `from`, in the browser's time zone. */

@@ -28,6 +28,14 @@ const dayClock = new Intl.DateTimeFormat(undefined, {
 /** Such as "Tuesday 16:16", in the browser's language. */
 export const dayAndTime = (moment: string) => dayClock.format(new Date(moment));
 
+const shortDay = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+/** Such as "Tue, 29 Dec", in the browser's language. */
+export const dayOf = (moment: string) => shortDay.format(new Date(moment));
+
 /** "request_transition" becomes "Request transition". */
 export function sentence(name: string): string {
   const words = name.replaceAll("_", " ");

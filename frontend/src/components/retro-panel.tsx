@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import type {
   FeedbackCategory,
   MemberSummary,
@@ -9,7 +9,8 @@ import type {
   TeamMember,
 } from "@/contracts";
 import { sendFeedback } from "@/lib/api";
-import { countOf, dayAndTime } from "@/lib/format";
+import { countOf, dayAndTime, dayOf, timeOf } from "@/lib/format";
+import { type LocalMessage, auditIds } from "@/lib/messages";
 import {
   CATEGORY_NAMES,
   DURATIONS,
@@ -17,20 +18,30 @@ import {
   MAX_ITEMS,
   dateAfter,
   feedbackState,
+  messagesOf,
   retroHeadline,
 } from "@/lib/retro";
 import type { WorkspaceState } from "@/lib/use-workspace";
+import { MessageText } from "./message-item";
 import { Button, Problem, Tag, type Tone } from "./ui";
+import type { AuditFilter } from "./workspace";
 
 interface Props {
   me: TeamMember;
   members: MemberSummary[];
   workspace: WorkspaceState;
   nameOf: (id: string | null) => string;
+  onShowAudit: (filter: AuditFilter) => void;
 }
 
-export function RetroPanel({ me, members, workspace, nameOf }: Props) {
-  const { api, retro, loaded, refresh } = workspace;
+export function RetroPanel({ me, members, workspace, nameOf, onShowAudit }: Props) {
+  const { api, retros, loaded, refresh } = workspace;
+  const retro = retros[0] ?? null; // The current one, or the last.
+  // An earlier one that someone is looking at, until another retrospective opens.
+  const [chosen, setChosen] = useState<{ id: string; latest: string } | null>(null);
+  const shown =
+    retros.find(({ retro_id }) => chosen?.latest === retro?.retro_id && retro_id === chosen?.id) ??
+    retro;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(1440);
@@ -53,7 +64,7 @@ export function RetroPanel({ me, members, workspace, nameOf }: Props) {
   const finished = !retro || retro.status === "done";
 
   return (
-    <section aria-label="Retrospective" className="space-y-4">
+    <section aria-label="Retrospective" className="space-y-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="mr-auto">
           <h2 className="font-semibold">{loaded ? retroHeadline(retro) : "Loading…"}</h2>
@@ -111,17 +122,132 @@ export function RetroPanel({ me, members, workspace, nameOf }: Props) {
           The local model is grouping the comments. The themes appear here and in the channel.
         </p>
       )}
-      {retro && retro.themes.length > 0 && <Themes retro={retro} />}
-      {retro && retro.action_items.length > 0 && (
-        <Actions
-          retro={retro}
-          isLead={isLead}
-          members={members}
-          nameOf={nameOf}
-          workspace={workspace}
-        />
+      {retro && shown && (
+        <>
+          <Themes retro={shown} />
+          <RetroTabs
+            retros={retros}
+            shown={shown}
+            onChoose={(id) => setChosen({ id, latest: retro.retro_id })}
+          />
+          <div
+            id="retro-details"
+            role="tabpanel"
+            aria-labelledby={`retro-tab-${shown.retro_id}`}
+            className="space-y-5"
+          >
+            {shown.action_items.length > 0 && (
+              <Actions
+                key={shown.retro_id}
+                retro={shown}
+                isLead={isLead}
+                members={members}
+                nameOf={nameOf}
+                workspace={workspace}
+              />
+            )}
+            <RetroLog
+              messages={messagesOf(shown, retros, workspace.messages.retrospective)}
+              onShowAudit={onShowAudit}
+            />
+          </div>
+        </>
       )}
     </section>
+  );
+}
+
+interface TabsProps {
+  retros: Retrospective[];
+  shown: Retrospective;
+  onChoose: (retroId: string) => void;
+}
+
+/** One tab for each retrospective, newest on the left. Older ones are reached by scrolling. */
+function RetroTabs({ retros, shown, onChoose }: TabsProps) {
+  const list = useRef<HTMLDivElement>(null);
+
+  function move(event: KeyboardEvent) {
+    const at = retros.findIndex(({ retro_id }) => retro_id === shown.retro_id);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: retros.length - 1 }[event.key];
+    const next = to === undefined ? undefined : retros[to];
+    if (!next) return;
+    event.preventDefault();
+    onChoose(next.retro_id);
+    list.current?.querySelector<HTMLElement>(`#retro-tab-${CSS.escape(next.retro_id)}`)?.focus();
+  }
+
+  return (
+    <div
+      ref={list}
+      role="tablist"
+      aria-label="Retrospectives, newest first"
+      onKeyDown={move}
+      className="slider flex gap-1 overflow-x-auto border-b border-line"
+    >
+      {retros.map((retro) => {
+        const selected = retro.retro_id === shown.retro_id;
+        return (
+          <button
+            key={retro.retro_id}
+            type="button"
+            role="tab"
+            id={`retro-tab-${retro.retro_id}`}
+            aria-selected={selected}
+            aria-controls="retro-details"
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChoose(retro.retro_id)}
+            className="shrink-0 rounded-t-md border-b-2 border-transparent px-4 py-2 text-left text-sm whitespace-nowrap text-muted -outline-offset-2 hover:bg-sunken hover:text-ink aria-selected:border-brand aria-selected:bg-brand-soft aria-selected:text-ink"
+          >
+            <span className="block font-medium">{dayOf(retro.opened_at)}</span>
+            <span className="block text-xs text-muted">
+              {timeOf(retro.opened_at)}
+              {retro.status === "collecting" && ", open"}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** What the assistant announced. A record to look things up in, so it stays quiet. */
+function RetroLog({
+  messages,
+  onShowAudit,
+}: {
+  messages: LocalMessage[];
+  onShowAudit: (filter: AuditFilter) => void;
+}) {
+  return (
+    <div className="text-xs text-muted">
+      <h3 className="mb-2 font-medium">Log</h3>
+      {messages.length === 0 && <p>No messages are kept for this retrospective.</p>}
+      <ol aria-label="Log" aria-live="polite" className="space-y-2.5">
+        {messages.map((message) => {
+          const audited = auditIds(message);
+          return (
+            <li key={message.message_id} className="flex gap-3">
+              <time dateTime={message.sent_at} className="w-16 shrink-0">
+                {timeOf(message.sent_at)}
+              </time>
+              <div className="min-w-0 max-w-prose space-y-1 break-words">
+                <MessageText message={message} />
+                {audited.length > 0 && (
+                  <button
+                    type="button"
+                    className="underline underline-offset-2 hover:text-ink"
+                    onClick={() => onShowAudit({ label: "this message", actionIds: audited })}
+                  >
+                    View audit
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -274,29 +400,64 @@ const CATEGORY_TONES: Record<FeedbackCategory, Tone> = {
   idea: "plain",
 };
 
+const THEME_CARD = "rounded-lg border border-l-4 border-line bg-surface p-5";
+
+/** Stands in for the theme cards when a finished retrospective has none. */
+function NoThemes({ comments }: { comments: number }) {
+  const nothingSent = comments === 0;
+  return (
+    <li className={`${THEME_CARD} ${nothingSent ? "border-l-muted" : "border-l-bad"}`}>
+      <p className="text-lg leading-snug font-semibold">
+        {nothingSent ? "No feedback received" : "No common themes identified"}
+      </p>
+      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+        <Tag tone={nothingSent ? "plain" : "bad"}>
+          {nothingSent ? "No input" : "No overlap"}
+        </Tag>
+        <span className="text-muted">{countOf(comments, "comment")}</span>
+      </p>
+      <p className="mt-3 text-base">
+        {nothingSent
+          ? "Nobody sent feedback in this retrospective."
+          : "A theme needs at least two comments on the same topic. To protect anonymity, single comments are not shown."}
+      </p>
+    </li>
+  );
+}
+
 function Themes({ retro }: { retro: Retrospective }) {
+  const waiting = retro.status === "collecting" || retro.status === "analysing";
   return (
     <div>
-      <h3 className="mb-2 text-sm font-semibold">Themes</h3>
+      <h3 className="mb-3 text-xl font-semibold">
+        Themes{" "}
+        <span className="text-base font-normal text-muted">
+          {dayOf(retro.opened_at)}, {timeOf(retro.opened_at)}
+        </span>
+      </h3>
       {retro.template_themes && (
         <p className="mb-2 text-sm text-muted">
           These themes come from counts, because the model&apos;s wording did not pass the checks.
         </p>
       )}
-      <ul className="space-y-2">
+      {waiting && (
+        <p className="text-muted">The themes appear here once the retrospective is closed.</p>
+      )}
+      <ul className="grid gap-3 xl:grid-cols-2">
+        {!waiting && retro.themes.length === 0 && <NoThemes comments={retro.comment_count} />}
         {retro.themes.map((theme) => (
-          <li key={theme.title} className="rounded-md border border-line p-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{theme.title}</span>
+          <li key={theme.title} className={`${THEME_CARD} border-l-brand`}>
+            <p className="text-lg leading-snug font-semibold">{theme.title}</p>
+            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
               <Tag tone={CATEGORY_TONES[theme.category]}>{CATEGORY_NAMES[theme.category]}</Tag>
-              <span className="text-muted">{theme.comment_count} comments</span>
-            </div>
-            <p className="mt-1">{theme.summary}</p>
+              <span className="text-muted">{countOf(theme.comment_count, "comment")}</span>
+            </p>
+            <p className="mt-3 text-base">{theme.summary}</p>
           </li>
         ))}
       </ul>
-      {retro.unthemed_count > 0 && (
-        <p className="mt-2 text-sm text-muted">
+      {retro.themes.length > 0 && retro.unthemed_count > 0 && (
+        <p className="mt-3 text-sm text-muted">
           Not shown, because no other comment shared the theme:{" "}
           {countOf(retro.unthemed_count, "comment")}.
         </p>

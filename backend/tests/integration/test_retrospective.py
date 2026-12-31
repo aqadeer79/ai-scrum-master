@@ -242,6 +242,27 @@ async def test_only_one_retrospective_collects_at_a_time(team):
 # Themes (R15)
 
 
+async def test_the_history_is_newest_first_and_each_message_names_its_retrospective(team):
+    first = await run_retro(team)
+    for action in first.action_items:
+        await team.app.retros.drop(
+            first.retro_id, action.action_id, await team.app.deps.members.get("hina")
+        )
+    team.clock.advance(60)
+    second = await open_retro(team)
+    history = await team.app.retros.history("phoenix")
+    assert [retro.retro_id for retro in history] == [second.retro_id, first.retro_id]
+    assert history[1].themes == first.themes and history[1].participants == 3
+    assert await team.app.retros.history("another-team") == []
+    # The web app files each message under its retrospective by this ID.
+    runs = [message.run_id for message in await messages(team)]
+    assert sum(run.startswith(f"retro-{second.retro_id}-") for run in runs) == 1
+    assert sum(run.startswith(f"retro-{first.retro_id}-") for run in runs) == len(runs) - 1
+    # Nobody's own words are in it.
+    shown = json.dumps([retro.model_dump(mode="json") for retro in history])
+    assert not any(text in shown for items in FEEDBACK.values() for _, text in items)
+
+
 async def test_themes_need_two_comments_and_single_comments_are_not_shown(team):
     retro = await run_retro(team)
     assert retro.status is RetroStatus.REVIEWING

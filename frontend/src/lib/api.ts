@@ -109,7 +109,8 @@ export function createApi(token: string) {
     openStandup: (teamId: string) => post<Standup>(`/teams/${at(teamId)}/standups/run-now`),
     closeStandup: (standupId: string) => post<Standup>(`/standups/${at(standupId)}/close`),
 
-    retro: () => get<Retrospective | null>("/retros/current"),
+    /** Newest first. */
+    retros: () => get<Retrospective[]>("/retros"),
     openRetro: (teamId: string, minutes: number) =>
       post<Retrospective>(`/teams/${at(teamId)}/retros`, { minutes }),
     retroToken: (retroId: string) => post<RetroToken>(`/retros/${at(retroId)}/token`),

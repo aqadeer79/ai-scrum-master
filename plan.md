@@ -1255,6 +1255,10 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
 - `2026-12-29` The web app's look now follows nisum.com, at the team's request: electric blue and violet on lavender in light mode, and lime on near-black indigo in dark mode, with pill buttons and an always-dark sidebar.
   - The palette is in `frontend/src/app/globals.css`. "Done" tags have their own green, apart from the brand colour. Text contrast is at least 5.3:1 in both modes.
   - The Nisum logo is not used, and its font (Corbel) is used only where the reader already has it.
+- `2026-12-29` The Retrospective channel keeps its history in tabs, at the team's request:
+  - Each retrospective has a tab with its date and time, newest on the left, for the latest 30 (`GET /api/retros`). The row scrolls sideways when it is full. A tab shows that retrospective's themes, actions, and log.
+  - Themes are larger. The assistant's announcements are now a small, muted log.
+  - Anonymity is unchanged: the history holds themes and counts only, never a comment, and a test checks it.
 
 ---
 

@@ -288,6 +288,7 @@ async def wait_for_themes(browser: Browser) -> dict:
     for _ in range(200):
         retro = (await browser.get("/retros/current")).json()
         if retro["status"] != "analysing":
+            assert (await browser.get("/retros")).json() == [retro]
             return retro
         await asyncio.sleep(0.02)
     raise AssertionError("the analysis did not finish")

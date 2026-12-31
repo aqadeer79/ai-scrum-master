@@ -66,6 +66,9 @@ def redact_feedback(text: str) -> str:
     return _PHONE.sub(phone, redact_text(text))
 
 
+HISTORY = 30  # How many retrospectives the web app can look back on.
+
+
 class RetroService:
     def __init__(
         self,
@@ -333,11 +336,16 @@ class RetroService:
         return current
 
     async def current(self, team_id: str) -> Retrospective | None:
-        retro = await self._retros.latest(team_id)
-        if retro and retro.is_open:  # Counted when it closes; until then, count now.
-            joined = await self._retros.participants(retro.retro_id)
-            retro = retro.model_copy(update={"participants": joined})
-        return retro
+        return next(iter(await self.history(team_id, 1)), None)
+
+    async def history(self, team_id: str, limit: int = HISTORY) -> list[Retrospective]:
+        """The latest retrospectives, newest first. They hold themes and counts, no comments."""
+        retros = await self._retros.recent(team_id, limit)
+        for position, retro in enumerate(retros):
+            if retro.is_open:  # Counted when it closes; until then, count now.
+                joined = await self._retros.participants(retro.retro_id)
+                retros[position] = retro.model_copy(update={"participants": joined})
+        return retros
 
     async def _say(
         self,

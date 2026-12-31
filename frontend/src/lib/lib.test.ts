@@ -3,6 +3,7 @@ import type {
   AuditRecord,
   ChannelMessage,
   EvidenceCaption,
+  Retrospective,
   ScheduledRun,
   SpanRecord,
   SprintMetrics,
@@ -22,7 +23,7 @@ import {
 } from "./messages";
 import { howWritten, points, reportHeadline } from "./report";
 import { captionText, confidence, counts } from "./evidence";
-import { dateAfter, feedbackState } from "./retro";
+import { dateAfter, feedbackState, messagesOf } from "./retro";
 import { describeRun, fromInput, toInput, toggleDay } from "./schedule";
 import { parseEvents } from "./stream";
 
@@ -152,6 +153,23 @@ describe("formatting", () => {
 });
 
 describe("retrospective", () => {
+  it("files each message under its own retrospective", () => {
+    const retro = (retro_id: string, opened_at: string) => ({ retro_id, opened_at }) as Retrospective;
+    const said = (run_id: string, sent_at: string) => ({ run_id, sent_at }) as ChannelMessage;
+    const retros = [retro("new", "2026-12-29T10:00:00Z"), retro("old", "2026-12-29T08:00:00Z")];
+    const messages = [
+      said("retro-old-opened", "2026-12-29T08:00:01Z"),
+      said("other", "2026-12-29T09:00:00Z"),
+      said("retro-new-opened", "2026-12-29T10:00:01Z"),
+      said("retro-old-action", "2026-12-29T11:00:00Z"), // Decided after the next one opened.
+      said("retro-gone-closed", "2026-12-29T11:00:00Z"), // Too old to have a tab.
+    ];
+    const runs = (which: number) =>
+      messagesOf(retros[which]!, retros, messages).map((message) => message.run_id);
+    expect(runs(0)).toEqual(["retro-new-opened"]);
+    expect(runs(1)).toEqual(["retro-old-opened", "other", "retro-old-action"]);
+  });
+
   it("gives dates in the browser's time zone", () => {
     expect(dateAfter(new Date(2026, 11, 28, 23, 30), 7)).toBe("2027-01-04");
     expect(dateAfter(new Date(2026, 1, 3), 0)).toBe("2026-02-03");

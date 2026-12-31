@@ -30,7 +30,8 @@ export interface WorkspaceState {
   messages: Messages;
   activity: ActivityEvent[];
   standup: Standup | null;
-  retro: Retrospective | null;
+  /** The latest retrospectives, newest first. */
+  retros: Retrospective[];
   report: SprintReport | null;
   /** How many of our messages are waiting for a reply, by channel. */
   waiting: Record<ChannelKind, number>;
@@ -65,7 +66,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
   });
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [standup, setStandup] = useState<Standup | null>(null);
-  const [retro, setRetro] = useState<Retrospective | null>(null);
+  const [retros, setRetros] = useState<Retrospective[]>([]);
   const [report, setReport] = useState<SprintReport | null>(null);
   const [alerts, setAlerts] = useState<OperatorAlert[]>([]);
   const [board, setBoard] = useState<BoardView | null>(null);
@@ -79,16 +80,16 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
 
   const refresh = useCallback(async () => {
     const { team_id: teamId, role } = session.member;
-    const [nextStandup, nextBoard, nextRetro, nextReport, nextAlerts] = await Promise.allSettled([
+    const [nextStandup, nextBoard, nextRetros, nextReport, nextAlerts] = await Promise.allSettled([
       api.standup(),
       api.board(),
-      api.retro(),
+      api.retros(),
       api.latestReport(teamId),
       role === "scrum_master" ? api.alerts(teamId) : Promise.resolve([]),
     ]);
     if (nextAlerts.status === "fulfilled") setAlerts(nextAlerts.value);
     if (nextStandup.status === "fulfilled") setStandup(nextStandup.value);
-    if (nextRetro.status === "fulfilled") setRetro(nextRetro.value);
+    if (nextRetros.status === "fulfilled") setRetros(nextRetros.value);
     if (nextReport.status === "fulfilled") setReport(nextReport.value);
     if (nextBoard.status === "fulfilled") {
       setBoard(nextBoard.value);
@@ -207,7 +208,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     waiting,
     activity,
     standup,
-    retro,
+    retros,
     report,
     alerts,
     board,

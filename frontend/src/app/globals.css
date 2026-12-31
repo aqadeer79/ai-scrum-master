@@ -89,3 +89,17 @@ button:not(:disabled) {
     radial-gradient(28rem 20rem at 100% 100%, rgb(36 51 255 / 0.45), transparent 70%);
   background-repeat: no-repeat;
 }
+
+/* A sideways scrollbar that stays visible, since macOS hides its own until you scroll. */
+.slider::-webkit-scrollbar {
+  height: 8px;
+}
+
+.slider::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--muted);
+}
+
+.slider::-webkit-scrollbar-track {
+  background: var(--sunken);
+}
