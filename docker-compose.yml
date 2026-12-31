@@ -17,8 +17,8 @@ services:
       timeout: 3s
       retries: 10
 
-  # The only service that gets Jira credentials, from .env.jira. Without that file it serves the
-  # offline board.
+  # The only service that gets Jira credentials, from .env.jira. Without that file it does
+  # not start: set JIRA_BACKEND=fake there for the offline demo board.
   jira-mcp:
     build: ./backend
     command: ["python", "-m", "scrum_master.jira_mcp.server"]

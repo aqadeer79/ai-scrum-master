@@ -32,7 +32,9 @@ def test_jira_example_file_gives_the_defaults(monkeypatch):
     for name in dotenv_values(example):
         assert name.removeprefix("JIRA_").lower() in JiraSettings.model_fields, name
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("JIRA_BACKEND", "fake")  # Otherwise the empty values are refused.
     assert JiraSettings(_env_file=example) == JiraSettings(_env_file=None)
+    assert JiraSettings.model_fields["backend"].default == dotenv_values(example)["JIRA_BACKEND"]
 
 
 def test_main_settings_hold_no_jira_credentials():

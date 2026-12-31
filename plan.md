@@ -1264,6 +1264,13 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - Code answers plain lists (`agents/knowledge/board.py`): by person, status, type, blocked, unfinished, or unassigned, in the running sprint. No model is used, so a list is exact and quick. A question with any word it does not know goes to the agent.
   - For other questions about a person's work, or about work that the documents do not cover, the agent gets the board as a source, without descriptions. `knowledge_answer` v6 names the asker, from the directory.
   - An answer that names the asker, or a question about a person's work, is not cached, because the cache is shared by role.
+- `2026-12-30` The app uses a real Jira project (DFR) for the team, sprints, and tickets:
+  - `JIRA_BACKEND` is `cloud` unless `.env.jira` says `fake`, so that demo data never appears unasked. Tests, evaluations, Postman, and the demo script use the fake board.
+  - The Jira server copies the project's people to the member directory (`jira_mcp/team.py`) at the start and every 10 minutes. Jira has no field for the plan's roles, so `JIRA_ROLES` gives them. The default is developer, and the project's lead is the Scrum Master. Only the Jira server adds members, and it refuses a database that holds the demo team.
+  - Documents about a sprint are indexed only if Jira has that sprint, so the demo's history stays out of a real project.
+  - The web app suggests messages about tickets on the board, and refreshes it every minute, because Jira's webhook cannot reach an app on one's own machine.
+  - People may be called by part of their name, if no one else on the team has it.
+- `2026-12-30` Two mistakes of the local model that the live evaluations found are now caught by code: a link and a build alone no longer ask for a move to Ready for Test, and a weekday that someone names is counted from the calendar.
 
 ---
 

@@ -57,7 +57,7 @@ class JiraHarness:
 
 
 async def jira_harness(database: Database, backend: FakeJiraBackend | None = None) -> JiraHarness:
-    await prepare_database(database)
+    await prepare_database(database, demo_team=True)
     backend = backend or FakeJiraBackend()
     services = create_services(database, backend, TOKENS)
     return JiraHarness(backend, services, create_server(services))

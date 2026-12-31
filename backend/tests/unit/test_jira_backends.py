@@ -313,7 +313,9 @@ async def test_cloud_retries_a_rate_limited_write(stub):
 
 def test_backend_comes_from_settings():
     members = generate().members
-    assert isinstance(create_backend(JiraSettings(_env_file=None), members), FakeJiraBackend)
+    assert isinstance(
+        create_backend(JiraSettings(_env_file=None, backend="fake"), members), FakeJiraBackend
+    )
     cloud = JiraSettings(
         _env_file=None,
         backend="cloud",
@@ -329,9 +331,11 @@ def test_backend_comes_from_settings():
     "values",
     [
         {"backend": "cloud"},
-        {"site_url": "http://example.atlassian.net"},
-        {"site_url": "https://user@example.atlassian.net"},
-        {"status_names": {"To Do": "Done"}},
+        {},  # Without settings it must not fall back to the demo board unasked.
+        {"backend": "fake", "site_url": "http://example.atlassian.net"},
+        {"backend": "fake", "site_url": "https://user@example.atlassian.net"},
+        {"backend": "fake", "status_names": {"To Do": "Done"}},
+        {"backend": "fake", "roles": {"ali@example.com": "boss"}},
     ],
 )
 def test_bad_settings_are_rejected(values):

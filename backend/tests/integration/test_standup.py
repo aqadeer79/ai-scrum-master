@@ -428,9 +428,10 @@ async def test_evidence_added_in_jira_since_the_start_is_not_asked_for(team, sta
 
 
 async def test_the_run_uses_only_the_standup_tools(team, standup):
+    # The knowledge base asks Jira for its sprints when it is first indexed.
     await team.say("ali", BLOCKED)
     await team.say("ali", f"DFR-101 {READY_FOR_TEST}")
-    used = team.tools_used()
+    used = [name for name in team.tools_used() if name != "list_sprints"]
     assert set(used) <= CONSUMER_TOOLS[Consumer.STANDUP] | {"search_kb"}
     assert used[:2] == ["get_active_sprint", "get_sprint_issues"]
     assert "flag_blocker" in used and "request_transition" in used

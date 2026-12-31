@@ -35,7 +35,7 @@ If macOS reports `No module named 'scrum_master'`, the `.venv` folder has been f
 
 The knowledge base indexes `docs/team/` and closed stand-ups when the web API starts, after a stand-up closes, and on `POST /api/knowledge/sync`. It uses `embeddinggemma` in Ollama (`ollama pull embeddinggemma`), and a weaker word-counting stand-in when Ollama is not running. To change the embedding model or the chunking, run `build`, score the new collection with `evals.ragas_report --collection NAME`, and then `swap` it in: a swap needs a passing quality gate. The RAGAS judge is `MODELS__JUDGE`; set it to `gemma4:12b` to judge locally.
 
-Settings come from the environment or a `.env` file in the repo root. Copy `.env.example` to start. The Jira server reads its credentials from a separate `.env.jira`; without one it uses the offline board. Tests need no credentials.
+Settings come from the environment or a `.env` file in the repo root. Copy `.env.example` to start. The Jira server reads its credentials from a separate `.env.jira`. It needs a Jira project (`docs/setup.md`), or `JIRA_BACKEND=fake` for the offline demo board, which the demo script and Postman use. Tests need no credentials.
 
 The evaluation gates (plan §9) use the golden sets in `tests/golden/`:
 - `routing.jsonl`: which specialist each message goes to.
@@ -62,6 +62,8 @@ Set `ACTOR_TOKEN_SIGNING_KEY` in `.env` first. Create a key with `openssl rand -
 
 - **With Docker:** run `docker compose up --build` from the repo root. It uses Ollama on this machine. To run Ollama in a container too, add `-f docker-compose.yml -f docker-compose.ollama.yml` after `docker compose`.
 - **Without Docker:** set `DATABASE_URL=sqlite+aiosqlite:///scrum.db` and `RETRO_DATABASE_URL=sqlite+aiosqlite:///scrum_retro.db` in `.env`. Then run the Jira server, the web API, and `pnpm dev`, each in its own terminal.
+
+The team is read from the Jira project, and `JIRA_ROLES` says what each person does. The steps below use the demo board.
 
 Open http://localhost:3000 and sign in as Hina to open a stand-up. `docs/demo-script.md` walks through every feature, and `tests/integration/test_demo.py` runs the same steps offline. Change both together. Messages are read by Gemini if `GEMINI_API_KEY` is set, then by Ollama if it is running, and otherwise by fixed rules.
 

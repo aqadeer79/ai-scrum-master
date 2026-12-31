@@ -76,13 +76,14 @@ def _process() -> list[SourceDocument]:
         f"- **{clause.clause_id}.** {clause.clause_text}" for clause in policy.rules.values()
     )
 
-    def document(document_id, title, text, audience=EVERYONE) -> SourceDocument:
+    def document(document_id, title, text, audience=EVERYONE, sprint_id=None) -> SourceDocument:
         return SourceDocument(
             document_id=document_id,
             doc_type=DocType.PROCESS,
             title=title,
             text=text,
             audience=audience,
+            sprint_id=sprint_id,
         )
 
     return [
@@ -140,6 +141,7 @@ When the Scrum Master corrects a transition, both actions stay in the audit trai
 Agree on this list with the client before sharing it with the rest of the team.
 """,
             (Role.PDM,),
+            "sprint-14",
         ),
     ]
 

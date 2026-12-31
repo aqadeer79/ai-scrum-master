@@ -2,7 +2,7 @@
 
 The driver's script for the 15-minute management demo in [plan §7](../plan.md#7-management-demo-storyline-15-minute-demo--5-minute-qa). The plan has the story, the narrator's lines, and the likely questions. This page says what to click and type.
 
-The demo follows Team Phoenix through one day of Sprint 14. All the people, tickets, and documents are synthetic.
+The demo follows Team Phoenix through one day of Sprint 14. All the people, tickets, and documents are synthetic, so `.env.jira` must say `JIRA_BACKEND=fake`.
 
 `backend/tests/integration/test_demo.py` runs the same steps, with the same messages, offline in CI. If you change a step here, change the test too.
 

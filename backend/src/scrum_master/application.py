@@ -17,7 +17,7 @@ from scrum_master.channels.actions import TicketActions
 from scrum_master.channels.service import ChannelService
 from scrum_master.config.settings import Settings
 from scrum_master.config.teams import TeamDirectory
-from scrum_master.contracts import ModelCallRecord
+from scrum_master.contracts import ModelCallRecord, Sprint
 from scrum_master.db.engine import Database
 from scrum_master.db.repositories import (
     AbsenceRepository,
@@ -44,7 +44,7 @@ from scrum_master.db.repositories import (
     WebhookEventRepository,
 )
 from scrum_master.guardrails.input_rails import InputRails
-from scrum_master.jira_mcp.client import JiraTools
+from scrum_master.jira_mcp.client import JiraToolError, JiraTools
 from scrum_master.llm.cache import SemanticCache
 from scrum_master.llm.embeddings import Embedder, create_embedders
 from scrum_master.llm.router import ModelRouter
@@ -55,7 +55,7 @@ from scrum_master.policies.engine import PolicyEngine
 from scrum_master.privacy.retrospectives import RetroService
 from scrum_master.quality.faithfulness import AnswerSampler
 from scrum_master.quality.service import QualityService
-from scrum_master.rag.documents import FolderSource
+from scrum_master.rag.documents import FolderSource, KnowledgeSource, SourceError, SprintDocuments
 from scrum_master.rag.expansion import create_expander
 from scrum_master.rag.knowledge_base import KnowledgeBase
 from scrum_master.rag.retro_actions import RetroActionsSource
@@ -137,7 +137,12 @@ def create_application(
         "knowledge_jira": jira(Consumer.KNOWLEDGE),
         "sprint_jira": jira(Consumer.SPRINT_INTELLIGENCE),
         "knowledge": create_knowledge_base(
-            settings, database, embedders, router=router, observe=activity.tool_call
+            settings,
+            database,
+            embedders,
+            router=router,
+            jira=jira(Consumer.SPRINT_INTELLIGENCE),
+            observe=activity.tool_call,
         ),
         "answers": SemanticCache(database.sessions, embedders[0], settings),
         # ADK reaches the Jira server only over HTTP, so tests with their own server go without.
@@ -243,12 +248,26 @@ def create_knowledge_base(
     embedders: Sequence[Embedder],
     *,
     router: ModelRouter | None = None,
+    jira: JiraTools | None = None,
     **options,
 ) -> KnowledgeBase:
     """The knowledge base with all of its sources. Without a router, questions are only searched
-    as they were asked."""
+    as they were asked. Without `jira`, documents about sprints are not checked against it."""
+    folder = settings.knowledge_folder
+
+    async def sprint_ids() -> set[str]:
+        try:
+            return {s.sprint_id for s in await jira.read("list_sprints", list[Sprint], limit=100)}
+        except JiraToolError as error:
+            raise SourceError(f"Jira cannot say which sprints it has: {error}") from error
+
+    documents: list[KnowledgeSource] = (
+        [FolderSource(folder, about_sprints=False), SprintDocuments(folder, sprint_ids)]
+        if jira
+        else [FolderSource(folder)]
+    )
     sources = [
-        FolderSource(settings.knowledge_folder),
+        *documents,
         StandupSource(
             StandupRepository(database.sessions),
             MemberRepository(database.sessions),

@@ -278,7 +278,7 @@ def find_out_of_scope(text: str) -> GuardrailVerdict | None:
 
 def find_abuse(text: str, names: Sequence[str] = ()) -> GuardrailVerdict | None:
     """An insult or a threat of violence aimed at a person: a teammate by name, or a pronoun."""
-    people = [re.escape(word) for name in names for word in {name, name.split()[0]}]
+    people = [re.escape(word) for name in names for word in {name, *name.split()} if len(word) > 1]
     person = rf"\b(?:{'|'.join(['you', 'he', 'she', *people])})\b"
     target = rf"\b(?:{'|'.join(['him', 'her', *people])})\b"
     patterns = (

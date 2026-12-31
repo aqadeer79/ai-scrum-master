@@ -63,18 +63,18 @@ cd frontend && pnpm install && pnpm dev
 
 ### Then
 
-Open http://localhost:3000 and sign in as Hina, the Scrum Master. Everyone else is a team member: Ali and Zara (developers), Sara (QA), and Omar (product delivery manager). Follow [the demo script](docs/demo-script.md), or open a stand-up and send an update.
+Open http://localhost:3000. With the demo board, sign in as Hina, the Scrum Master. Everyone else is a team member: Ali and Zara (developers), Sara (QA), and Omar (product delivery manager). Follow [the demo script](docs/demo-script.md), or open a stand-up and send an update.
 
 Sign-in has no password, so never expose the API or the web app beyond your own machine.
 
 ## Settings
 
-Settings come from `.env` (copy `.env.example`); the Jira server reads `.env.jira` (copy `.env.jira.example`). Only `ACTOR_TOKEN_SIGNING_KEY` is required. Every outside service is optional, with an offline stand-in.
+Settings come from `.env` (copy `.env.example`); the Jira server reads `.env.jira` (copy `.env.jira.example`). Only `ACTOR_TOKEN_SIGNING_KEY` and a Jira project, or `JIRA_BACKEND=fake`, are required. Every other outside service is optional, with an offline stand-in.
 
 | Setting | What it does | Without it |
 |---|---|---|
 | `GEMINI_API_KEY` | Uses the paid Gemini API for the fast and frontier tiers | The local models answer |
-| `.env.jira` with `JIRA_BACKEND=cloud`, `JIRA_SITE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Connects a real Jira Cloud site | The synthetic demo board |
+| `.env.jira` with `JIRA_SITE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_BOARD_ID` | Uses your Jira Cloud project for the team, sprints, and tickets | The Jira server does not start, unless `JIRA_BACKEND=fake` chooses the synthetic demo board |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `_CLIENT_SECRET`, `_REFRESH_TOKEN` | Books real Google Calendar invites with Meet links | A fake calendar with synthetic free and busy times |
 | `JIRA_WEBHOOK_SECRET` | Accepts Jira's signed webhooks | Every webhook is refused |
 

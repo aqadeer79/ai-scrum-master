@@ -34,6 +34,15 @@ _KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b", re.IGNORECASE)
 # Words that point back at something already said: "it also needs a review".
 _POINTS_BACK = re.compile(r"\b(?:it|its|it's|this|that|same|(?:the|my) ticket)\b", re.IGNORECASE)
 
+# What a person says to hand a ticket over. Links and "testing notes:" are evidence, not a request.
+_NOT_A_REQUEST = re.compile(r"https?://\S+|\btest(?:ing)? notes?\b", re.IGNORECASE)
+_HANDS_OVER = re.compile(
+    r"\b(?:ready|mov(?:e|ed|es|ing)|mark(?:ed)?|set|status|transition\w*|qa|testers?|hand\w*"
+    r"|pass(?:ed|ing)? (?:it )?(?:on|over|to)|done|finish\w*|complet\w*"
+    r"|(?:for|to|into) test(?:ing)?|(?:can|please|could) (?:be )?test(?:ed)?)\b",
+    re.IGNORECASE,
+)
+
 
 class ExtractedUpdate(BaseModel):
     """What the model returns for one ticket. Nothing here is trusted yet."""
@@ -213,6 +222,9 @@ def _check(
     if not is_quoted(key, text) and not (ticket and mentions(ticket.summary, text)):
         return None  # The model guessed the ticket.
 
+    if item.intended_status is TicketStatus.READY_FOR_TEST and not _asks_for_a_test(text):
+        # Models take a link and a build for a request. Without one, only the evidence is kept.
+        item = item.model_copy(update={"intended_status": None})
     progress = item.progress if is_supported(item.progress, text) else text
     evidence: dict[str, object] = {}
     for name in QUOTED_FIELDS:
@@ -261,6 +273,10 @@ def _check(
     except ValidationError:
         return None  # Not a real ticket key.
     return TicketDraft(update=update, blocker=blocker, resolution=resolution)
+
+
+def _asks_for_a_test(text: str) -> bool:
+    return _HANDS_OVER.search(_NOT_A_REQUEST.sub(" ", text)) is not None
 
 
 def _absence(extracted: StandupExtraction, member_id: str, today: date) -> Absence | None:

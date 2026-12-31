@@ -207,7 +207,7 @@ class RetroService:
             for number, item in enumerate(feedback, start=1)
         ]
         members = await self._deps.team_members(retro.team_id)
-        names = [n for m in members.values() for n in (m.display_name, m.member_id)]
+        names = [n for m in members.values() for n in (*m.names, m.member_id)]
         budget = BudgetSettings(
             max_model_calls=len(comments) * 3 + 12, max_graph_steps=40, max_tokens=500_000
         )

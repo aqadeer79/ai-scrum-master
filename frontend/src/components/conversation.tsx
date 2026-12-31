@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChannelKind, MemberSummary, TeamMember } from "@/contracts";
+import { messageExamples } from "@/lib/examples";
 import type { WorkspaceState } from "@/lib/use-workspace";
 import { MessageItem } from "./message-item";
 import { RetroPanel } from "./retro-panel";
@@ -17,30 +18,6 @@ interface Props {
   nameOf: (id: string | null) => string;
   onShowAudit: (filter: AuditFilter) => void;
 }
-
-/** Starting points for a message. The person completes the parts in brackets. */
-const EXAMPLES: Record<string, { label: string; text: string }[]> = {
-  dev: [
-    {
-      label: "Ready for test",
-      text: "DFR-101 is ready for test. MR: https://git.example.com/mr/7, build 1.4.2, testing notes: checked guest and signed-in checkout",
-    },
-    {
-      label: "Blocked",
-      text: "DFR-101 is blocked by missing sandbox keys. Impact: checkout cannot be tested. Dependency: the payment provider. Owner: Omar",
-    },
-  ],
-  qa: [
-    { label: "Start testing", text: "I am testing DFR-96 now. Environment: staging" },
-    { label: "QA passed", text: "DFR-98 passed QA, ready to showcase" },
-  ],
-  pdm: [],
-  scrum_master: [],
-};
-const MEETING = {
-  label: "Meeting",
-  text: "Schedule a 30 minute meeting with Sara tomorrow about the release plan. We will discuss the rollback steps",
-};
 
 export function Conversation({ channel, me, members, workspace, nameOf, onShowAudit }: Props) {
   const messages = workspace.messages[channel];
@@ -64,7 +41,8 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
     void workspace.send(channel, message);
   }
 
-  const examples = channel === "standup" ? [...(EXAMPLES[me.role] ?? []), MEETING] : [];
+  const examples =
+    channel === "standup" ? messageExamples(me, members, workspace.board?.tickets ?? []) : [];
 
   return (
     <>

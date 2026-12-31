@@ -12,15 +12,23 @@ from scrum_master.config.settings import Settings, get_settings
 from scrum_master.contracts import KnowledgeSyncReport
 from scrum_master.db.bootstrap import prepare_database
 from scrum_master.db.engine import Database
+from scrum_master.jira_mcp.client import JiraTools
 from scrum_master.llm.embeddings import EmbeddingError, create_embedders
 from scrum_master.observability.logs import configure_logging
 from scrum_master.rag.gate import GateReport
 from scrum_master.rag.knowledge_base import KnowledgeBase, KnowledgeError
 from scrum_master.rag.store import KnowledgeStore
+from scrum_master.security.actor_token import ActorTokens, Consumer
 
 
-async def run(command: str, name: str | None, settings: Settings, database: Database) -> str:
-    base = create_knowledge_base(settings, database, create_embedders(settings))
+async def run(
+    command: str,
+    name: str | None,
+    settings: Settings,
+    database: Database,
+    jira: JiraTools | None = None,
+) -> str:
+    base = create_knowledge_base(settings, database, create_embedders(settings), jira=jira)
     if command == "status":
         return await _status(KnowledgeStore(database.sessions))
     if command == "drop":
@@ -69,11 +77,15 @@ def _describe(report: KnowledgeSyncReport) -> str:
 
 async def _main(arguments: argparse.Namespace) -> str:
     settings = get_settings()
+    key = settings.actor_token_signing_key
+    if key is None:
+        raise SystemExit("Set ACTOR_TOKEN_SIGNING_KEY. Create one with: openssl rand -hex 32")
+    jira = JiraTools(settings.jira_mcp_url, ActorTokens(key), Consumer.SPRINT_INTELLIGENCE)
     database = Database.from_settings(settings)
     try:
         await prepare_database(database)
         return await run(
-            arguments.command, getattr(arguments, "collection", None), settings, database
+            arguments.command, getattr(arguments, "collection", None), settings, database, jira
         )
     except (KnowledgeError, EmbeddingError) as error:
         raise SystemExit(f"Nothing changed: {error}.") from error

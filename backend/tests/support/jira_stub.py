@@ -59,6 +59,8 @@ class JiraStub:
         # Each entry is (method, path fragment, failure, whether the write still happened).
         self.failures: list[tuple[str, str, int | Exception, bool]] = []
         self.retry_after: str | None = None
+        self.people: list[dict] = []
+        self.lead = "acc-lead"
 
     def backend(self, **settings) -> JiraRestBackend:
         async def sleep(seconds: float) -> None:
@@ -118,7 +120,11 @@ class JiraStub:
             return _ok({"values": found, "isLast": True})
         if path.endswith("/user/assignable/search"):
             user = {"accountId": "acc-ali", "displayName": "Ali", "emailAddress": "a@example.com"}
-            return _ok([user, {"accountId": "gone", "displayName": "Al", "active": False}])
+            gone = {"accountId": "gone", "displayName": "Al", "active": False}
+            agent = {"accountId": "bot", "displayName": "Ali Agent", "accountType": "app"}
+            return _ok([user, gone, agent, *self.people])
+        if path == "/rest/api/3/project/DFR":
+            return _ok({"key": "DFR", "lead": {"accountId": self.lead}})
         if path == "/rest/api/3/issue":
             number = max(int(key.split("-")[1]) for key in self.issues) + 1
             fields = body["fields"]

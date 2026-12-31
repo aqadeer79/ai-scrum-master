@@ -2,7 +2,7 @@
 
 How to get the AI Scrum Master running on your machine, from a fresh clone to a first stand-up.
 
-You need no accounts or API keys: the Jira board, calendar, team, and documents all have offline stand-ins. The only setting you must create is a signing key.
+You need no accounts or API keys to try it: the Jira board, calendar, team, and documents all have offline stand-ins. You must create a signing key, and choose the demo board or your Jira project.
 
 The commands are for macOS or Linux. On Windows, use WSL 2; nobody has tested that yet.
 
@@ -63,6 +63,14 @@ ACTOR_TOKEN_SIGNING_KEY=<the 64 characters you just generated>
 
 Generate your own key; do not share one. Git ignores `.env`. Never commit it.
 
+Choose where tickets come from. For the demo board used below, create `.env.jira` in the repo root with one line:
+
+```
+JIRA_BACKEND=fake
+```
+
+For your own Jira project, see [Your Jira project](#your-jira-project).
+
 **Only for the route without Docker,** also replace these two lines in `.env`:
 
 ```
@@ -115,7 +123,7 @@ pnpm install
 pnpm dev
 ```
 
-The tables and the synthetic team are created on the first start. Run both backend commands from `backend/`: the SQLite paths are relative, so starting one elsewhere gives it a separate, empty database.
+The tables are created on the first start, and the Jira server adds the team. Run both backend commands from `backend/`: the SQLite paths are relative, so starting one elsewhere gives it a separate, empty database.
 
 `pnpm dev` also generates `frontend/AGENTS.md`. Do not commit it.
 
@@ -177,9 +185,9 @@ It downloads any missing model and loads each one:
 
 Create a paid API key in [Google AI Studio](https://aistudio.google.com/) and set `GEMINI_API_KEY` in `.env`. Most tasks then use Gemini first and fall back to the local model. Retrospectives never use Gemini. Usage is billed to the key's owner.
 
-### A real Jira Cloud site
+### Your Jira project
 
-By default you get a synthetic board. To connect a real one, run `cp .env.jira.example .env.jira` and set:
+The app reads and writes everything about tickets, sprints, and the team in Jira. Run `cp .env.jira.example .env.jira` and set:
 
 ```
 JIRA_BACKEND=cloud
@@ -188,9 +196,21 @@ JIRA_SITE_URL=https://<your-site>.atlassian.net
 JIRA_EMAIL=<your Atlassian email>
 JIRA_API_TOKEN=<your API token>
 JIRA_BOARD_ID=<the number in the board's URL>
+JIRA_ROLES={"sara@example.com": "qa", "omar@example.com": "pdm"}
 ```
 
-Use a test project: the app changes its tickets. If your board names its statuses differently, map them with `JIRA_STATUS_NAMES`. Keep Jira credentials in `.env.jira`, never in `.env`, so that only the Jira server gets them.
+- **Token:** create one at https://id.atlassian.com/manage-profile/security/api-tokens. Choose the kind without scopes. It can do everything your account can, so keep it private.
+- **Project:** use a private test project, because the app changes its tickets. It needs a sprint that is running, and the statuses To Do, In Development, Ready for Test, In Test, Ready to Showcase, Ready to Release, and Done. If yours have other names, map them with `JIRA_STATUS_NAMES`.
+- **Team:** everyone who can be assigned tickets in the project can sign in. Jira does not say what they do, so `JIRA_ROLES` does: `dev`, `qa`, `pdm`, or `scrum_master`. Anyone else is a developer, and the project's lead is the Scrum Master. New people appear within 10 minutes; a changed role needs a restart of the Jira server.
+- **Database:** use a new one. A database that holds the demo team is refused.
+- **Changes made in Jira:** the board in the app looks for them every minute.
+- **Demo history:** past sprint reports and blockers in `docs/team/` are left out, because your project does not have those sprints. Replace the other files there with your team's own.
+
+Keep Jira credentials in `.env.jira`, never in `.env`, so that only the Jira server gets them.
+
+### The offline demo board
+
+For a demo or for development without Jira, `.env.jira` needs one line: `JIRA_BACKEND=fake`. You get Team Phoenix and its synthetic tickets, which start fresh with the Jira server.
 
 ### Other integrations
 

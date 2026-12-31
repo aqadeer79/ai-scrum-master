@@ -28,6 +28,7 @@ from scrum_master.contracts import (
 )
 
 TEAM_ID = "phoenix"
+DEMO_ACCOUNT_PREFIX = "synthetic-"
 # A 1x1 PNG that stands in for every QA screenshot.
 SCREENSHOT = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -207,7 +208,7 @@ def _members() -> tuple[TeamMember, ...]:
             display_name=name,
             email=f"{member_id}@phoenix.example.com",
             role=role,
-            jira_account_id=f"synthetic-{member_id}",
+            jira_account_id=f"{DEMO_ACCOUNT_PREFIX}{member_id}",
         )
         for member_id, name, role in _PEOPLE
     )
