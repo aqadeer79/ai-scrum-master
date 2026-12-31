@@ -246,7 +246,7 @@ class ChannelService:
         """Screen and store a new message, then handle it."""
         asked = asked or await self._question_for(member, channel, text)
         members = await self._deps.team_members(member.team_id)
-        emails = {item.email: item.display_name for item in members.values()}
+        emails = {item.email: item.display_name for item in members.values() if item.email}
         with start_run(
             self._deps.settings.budgets, message_id, member.team_id, "screen_message"
         ) as run:

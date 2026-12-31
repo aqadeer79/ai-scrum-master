@@ -41,7 +41,7 @@ class TeamMemberRow(Base):
     member_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     team_id: Mapped[str] = mapped_column(String(64), index=True)
     display_name: Mapped[str]
-    email: Mapped[str] = mapped_column(unique=True)
+    email: Mapped[str | None] = mapped_column(unique=True)
     role: Mapped[str] = mapped_column(String(32))
     jira_account_id: Mapped[str | None]
 

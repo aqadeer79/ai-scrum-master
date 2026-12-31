@@ -169,3 +169,23 @@ async def test_a_google_group_can_be_invited_by_name(restart):
     await team.answer("ali", offer.prompt, "1")
     (event,) = team.calendar.events.values()
     assert event["attendees"] == ("ali@phoenix.example.com", "leads@phoenix.example.com")
+
+
+async def test_someone_whose_address_is_hidden_is_not_invited(team):
+    members = team.app.deps.members
+    sara = await members.get("sara")
+    await members.save(sara.model_copy(update={"email": None}))
+    (reply,) = await team.say("ali", REQUEST)
+    assert reply.text.startswith("I cannot invite Sara, because Jira hides")
+    assert team.calendar.events == {}
+
+
+async def test_attendance_works_without_an_address(team):
+    members = team.app.deps.members
+    for name in ("sara", "zara"):
+        member = await members.get(name)
+        await members.save(member.model_copy(update={"email": None}))
+    standup = await team.app.channels.open_standup("phoenix", "hina")
+    closed = await team.app.channels.close_standup(standup.standup_id, "hina")
+    notes = {a.member_id: a.note for a in closed.attendees}
+    assert notes["sara"] == notes["zara"] == "calendar not available"

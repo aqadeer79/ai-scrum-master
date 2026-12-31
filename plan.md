@@ -1272,6 +1272,7 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - People may be called by part of their name, if no one else on the team has it.
 - `2026-12-30` Two mistakes of the local model that the live evaluations found are now caught by code: a link and a build alone no longer ask for a move to Ready for Test, and a weekday that someone names is counted from the calendar.
 - `2026-12-31` The board opens on the signed-in person's own tickets (assigned to them, or tested by them), with a switch to all of them. A ticket shows its description, details, and Jira comments. Comments can be read in the app, but not written there.
+- `2026-12-31` People whose email address Jira hides are now on the team. They were left out before. They cannot be invited to a meeting, and the reply says why. A database made before this needs its `team_members.email` column to allow empty values.
 
 ---
 

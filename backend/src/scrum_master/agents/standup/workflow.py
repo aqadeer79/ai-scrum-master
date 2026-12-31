@@ -457,7 +457,8 @@ async def attendance(deps: AgentDeps, standup: Standup) -> tuple[Attendee, ...]:
     silent = [m for m in expected if m.member_id not in responded | away]
     window = TimeSlot(start=standup.opened_at, end=standup.closes_at)
     try:
-        busy = await deps.calendar.free_busy([m.email for m in silent], window) if silent else {}
+        emails = [m.email for m in silent if m.email]
+        busy = await deps.calendar.free_busy(emails, window) if emails else {}
     except CalendarError:
         busy = {}
 

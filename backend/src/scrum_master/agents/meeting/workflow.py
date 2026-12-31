@@ -69,6 +69,14 @@ def build_meeting_workflow(deps: AgentDeps) -> Workflow:
         turn, details = node_input.turn, node_input.details
         team = deps.team(turn.team_id)
         members = await deps.team_members(turn.team_id)
+        hidden = [members[k].display_name for k in details.participant_ids if not members[k].email]
+        if hidden:
+            yield _reply(
+                turn,
+                f"I cannot invite {join(hidden)}, because Jira hides their email address. They can "
+                "show it in their Atlassian profile. I have not booked anything.",
+            )
+            return
         names = {members[key].email: members[key].display_name for key in details.participant_ids}
         groups = [details.google_group] if details.google_group else []
         try:

@@ -5,7 +5,6 @@ such field. Someone without an entry is a developer, the role that may do the le
 project's lead is the Scrum Master, unless `JIRA_ROLES` says otherwise.
 """
 
-import logging
 import re
 import unicodedata
 from collections.abc import Collection
@@ -17,7 +16,6 @@ from scrum_master.jira_mcp.backends.jira_rest import JiraRestBackend
 from scrum_master.jira_mcp.settings import JiraSettings
 from scrum_master.synthetic.generator import DEMO_ACCOUNT_PREFIX
 
-logger = logging.getLogger(__name__)
 MAX_TEAM = 50
 
 
@@ -52,10 +50,8 @@ class JiraTeam:
                 )
         lead = await self._backend.project_lead()
         ids = {m.jira_account_id: m.member_id for m in known}
+        emails = {m.jira_account_id: m.email for m in known}
         for person in people:
-            if not person.email:
-                logger.warning("Left out a person in Jira, because Jira hides their email address")
-                continue
             member_id = ids.get(person.account_id) or _member_id(person, ids.values())
             ids[person.account_id] = member_id
             default = Role.SCRUM_MASTER if person.account_id == lead else Role.DEV
@@ -64,7 +60,8 @@ class JiraTeam:
                     member_id=member_id,
                     team_id=self._team_id,
                     display_name=person.display_name,
-                    email=person.email,
+                    # People may hide their address later. Keep the one they had.
+                    email=person.email or emails.get(person.account_id),
                     role=self._role(person) or default,
                     jira_account_id=person.account_id,
                 )
