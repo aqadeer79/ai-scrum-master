@@ -181,6 +181,30 @@ async def test_cloud_reads_an_issue():
     assert ticket.created_at.isoformat() == "2026-12-17T04:00:00+00:00"
 
 
+async def test_cloud_keeps_lists_and_names_the_author_of_a_comment():
+    def item(text):
+        paragraph = {"type": "paragraph", "content": [{"type": "text", "text": text}]}
+        return {"type": "listItem", "content": [paragraph]}
+
+    document = {
+        "type": "doc",
+        "content": [{"type": "bulletList", "content": [item("A"), item("B")]}],
+    }
+    stub = JiraStub(issue(7, description=document))
+    stub.issues["DFR-7"]["comments"].append(
+        {
+            "id": "1",
+            "author": {"accountId": "acc-guest", "displayName": "A Guest"},
+            "created": "2026-12-24T09:00:00.000+0000",
+            "body": document,
+        }
+    )
+    cloud = stub.backend()
+    assert (await cloud.get_issue("DFR-7")).description == "- A\n- B"
+    (comment,) = await cloud.get_comments("DFR-7")
+    assert (comment.author_name, comment.text) == ("A Guest", "- A\n- B")
+
+
 async def test_cloud_follows_every_page():
     stub = JiraStub(*(issue(n) for n in range(1, 8)), page_size=3)
     cloud = stub.backend()

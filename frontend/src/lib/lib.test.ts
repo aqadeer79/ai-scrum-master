@@ -12,7 +12,7 @@ import type {
   Ticket,
 } from "@/contracts";
 import { messageExamples } from "./examples";
-import { countOf, countdown, groupByAction, outcomeOf, show } from "./format";
+import { countOf, countdown, dateOf, groupByAction, isMine, outcomeOf, show } from "./format";
 import { duration, gates, label, money, passageLines, percent, spanTree } from "./quality";
 import {
   auditIds,
@@ -343,5 +343,21 @@ describe("messageExamples", () => {
   it("suggests nothing when no ticket fits", () => {
     expect(texts("dev", [])).toEqual([]);
     expect(texts("pdm", board)).toEqual([]);
+  });
+});
+
+describe("a person's tickets", () => {
+  const ticket = (assignee_id: string | null, qa_owner: string | null) =>
+    ({ assignee_id, evidence: { qa_owner } }) as Ticket;
+
+  it("are the ones assigned to them or tested by them", () => {
+    expect(isMine(ticket("ali", null), "ali")).toBe(true);
+    expect(isMine(ticket("ali", "sara"), "sara")).toBe(true);
+    expect(isMine(ticket("ali", "sara"), "omar")).toBe(false);
+    expect(isMine(ticket(null, null), "ali")).toBe(false);
+  });
+
+  it("keeps a due date on its own day", () => {
+    expect(dateOf("2026-12-29")).toMatch(/29/);
   });
 });

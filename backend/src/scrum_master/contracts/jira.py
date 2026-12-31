@@ -123,6 +123,8 @@ class TicketComment(Contract):
     comment_id: NonEmptyStr
     issue_key: IssueKey
     author_id: NonEmptyStr | None = None
+    # As Jira shows it, for someone who is not on the team.
+    author_name: str | None = None
     text: str
     created_at: AwareDatetime
 

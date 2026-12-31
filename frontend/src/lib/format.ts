@@ -36,6 +36,15 @@ const shortDay = new Intl.DateTimeFormat(undefined, {
 /** Such as "Tue, 29 Dec", in the browser's language. */
 export const dayOf = (moment: string) => shortDay.format(new Date(moment));
 
+const fullDay = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+/** Such as "29 Dec 2026", in the browser's language. A date without a time stays on its day. */
+export const dateOf = (moment: string) =>
+  fullDay.format(new Date(moment.length === 10 ? `${moment}T00:00` : moment));
+
 /** "request_transition" becomes "Request transition". */
 export function sentence(name: string): string {
   const words = name.replaceAll("_", " ");
@@ -59,6 +68,10 @@ export function countdown(until: string, now: number): string {
 
 export const isBlocked = (ticket: Ticket) =>
   ticket.blocker !== null && ticket.blocker_resolution === null;
+
+/** Assigned to this person, or tested by them. The assistant lists the same tickets as theirs. */
+export const isMine = (ticket: Ticket, memberId: string) =>
+  ticket.assignee_id === memberId || ticket.evidence.qa_owner === memberId;
 
 /** Entries of one action, in the order they happened. */
 export interface AuditedAction {

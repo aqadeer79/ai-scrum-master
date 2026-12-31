@@ -6,12 +6,14 @@ import type {
   JiraWriteResult,
   TeamMember,
   Ticket,
+  TicketComment,
   TicketStatus,
 } from "@/contracts";
 import { ADVISORY_NOTE, captionText, confidence, counts } from "@/lib/evidence";
 import {
   type AuditedAction,
   STATUSES,
+  dateOf,
   groupByAction,
   isBlocked,
   sentence,
@@ -39,7 +41,7 @@ export function TicketDetails({ ticket, me, workspace, nameOf, onBack, onShowAud
   return (
     <div className="space-y-5 text-sm">
       <Button look="quiet" className="-ml-3" onClick={onBack}>
-        ← All tickets
+        ← Back to tickets
       </Button>
       <div>
         <h2 className="text-base font-semibold">
@@ -50,22 +52,95 @@ export function TicketDetails({ ticket, me, workspace, nameOf, onBack, onShowAud
           {isBlocked(ticket) && <Tag tone="bad">Blocked</Tag>}
           <span className="text-muted">{nameOf(ticket.assignee_id) || "Nobody assigned"}</span>
         </p>
-        {ticket.description && (
-          <p className="mt-2 break-words text-muted">{ticket.description}</p>
-        )}
       </div>
+
+      <section>
+        <h3 className="font-medium">Description</h3>
+        <p className={`mt-1 break-words whitespace-pre-line ${ticket.description ? "" : "text-muted"}`}>
+          {ticket.description || "No description in Jira."}
+        </p>
+      </section>
+      <Facts title="Details" items={detailsOf(ticket)} nameOf={nameOf} />
 
       {isBlocked(ticket) && (
         <Facts title="Blocker" items={Object.entries(ticket.blocker!)} nameOf={nameOf} />
       )}
       <Facts title="Evidence" items={facts} nameOf={nameOf} empty="None recorded yet." />
       <Captions issueKey={key} workspace={workspace} />
+      <Comments issueKey={key} workspace={workspace} nameOf={nameOf} />
 
       {me.role === "qa" && <ScreenshotForm issueKey={key} workspace={workspace} />}
       {me.role === "scrum_master" && <CorrectionForm ticket={ticket} workspace={workspace} />}
 
       <Button onClick={() => onShowAudit({ label: key, target: key })}>Audit for {key}</Button>
     </div>
+  );
+}
+
+function detailsOf(ticket: Ticket): [string, string | string[] | null][] {
+  const { type, story_points: points, due_date: due, created_at: created } = ticket;
+  return [
+    ["type", sentence(type)],
+    ["story_points", points === null ? "Not estimated" : String(points)],
+    ...(due ? [["due_date", dateOf(due)] as [string, string]] : []),
+    ...(created ? [["created", dateOf(created)] as [string, string]] : []),
+    ...(ticket.blocked_by_defects.length > 0
+      ? [["blocked_by_defects", ticket.blocked_by_defects] as [string, string[]]]
+      : []),
+  ];
+}
+
+interface CommentsProps {
+  issueKey: string;
+  workspace: WorkspaceState;
+  nameOf: Props["nameOf"];
+}
+
+/** The comments on the ticket in Jira. They are read again whenever the board is. */
+function Comments({ issueKey, workspace, nameOf }: CommentsProps) {
+  const { api, version } = workspace;
+  const [comments, setComments] = useState<TicketComment[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    api.comments(issueKey).then(
+      (found) => {
+        if (!current) return;
+        setComments(found);
+        setProblem(null);
+      },
+      (error: Error) => current && setProblem(error.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, issueKey, version]);
+
+  const authorOf = ({ author_id: id, author_name: name }: TicketComment) => {
+    const known = nameOf(id);
+    return known && known !== id ? known : (name ?? "Unknown person");
+  };
+  return (
+    <section aria-label="Comments" className="space-y-2">
+      <h3 className="font-medium">Comments{comments && ` (${comments.length})`}</h3>
+      {problem && <Problem>{problem}</Problem>}
+      {!comments && !problem && <p className="text-muted">Loading…</p>}
+      {comments?.length === 0 && <p className="text-muted">No comments yet.</p>}
+      <ul className="space-y-2">
+        {comments?.map((comment) => (
+          <li key={comment.comment_id} className="rounded-md border border-line p-3">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <span className="font-medium">{authorOf(comment)}</span>
+              <time dateTime={comment.created_at} className="text-xs text-muted">
+                {dateOf(comment.created_at)}, {timeOf(comment.created_at)}
+              </time>
+            </p>
+            <p className="mt-1 break-words whitespace-pre-line">{comment.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

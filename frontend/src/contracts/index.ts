@@ -773,6 +773,7 @@ export interface TicketComment {
   comment_id: string;
   issue_key: string;
   author_id: string | null;
+  author_name: string | null;
   text: string;
   created_at: string;
 }

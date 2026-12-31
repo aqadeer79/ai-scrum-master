@@ -53,7 +53,7 @@ _FREE_TEXT: dict[type[Contract], tuple[str, ...]] = {
         "deployed_version",
         "release_confirmation",
     ),
-    TicketComment: ("text",),
+    TicketComment: ("author_name", "text"),
     TicketAttachment: ("filename",),
     Sprint: ("name", "goal"),
     JiraUser: ("display_name",),
