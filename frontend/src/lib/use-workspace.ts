@@ -34,7 +34,10 @@ export interface WorkspaceState {
   standup: Standup | null;
   /** The latest retrospectives, newest first. */
   retros: Retrospective[];
-  report: SprintReport | null;
+  /** The newest report of each sprint that was looked at, by sprint ID. Null if it has none. */
+  reports: Record<string, SprintReport | null>;
+  /** The sprint whose report is being written. Kept here, so that it survives a change of channel. */
+  writing: string | null;
   /** How many of our messages are waiting for a reply, by channel. */
   waiting: Record<ChannelKind, number>;
   /** Failed scheduled jobs. Only the Scrum Master sees them. */
@@ -47,6 +50,9 @@ export interface WorkspaceState {
   resend: (message: LocalMessage) => Promise<void>;
   answer: (message: ChannelMessage, value: string) => Promise<void>;
   refresh: () => Promise<void>;
+  /** `sprintId` is empty if Jira has no running sprint. */
+  loadReport: (sprintId: string) => Promise<void>;
+  writeReport: (sprintId: string) => Promise<void>;
 }
 
 /** Keeps everything on screen up to date while someone is signed in. */
@@ -69,7 +75,8 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [standup, setStandup] = useState<Standup | null>(null);
   const [retros, setRetros] = useState<Retrospective[]>([]);
-  const [report, setReport] = useState<SprintReport | null>(null);
+  const [reports, setReports] = useState<Record<string, SprintReport | null>>({});
+  const [writing, setWriting] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<OperatorAlert[]>([]);
   const [board, setBoard] = useState<BoardView | null>(null);
   const [boardProblem, setBoardProblem] = useState<string | null>(null);
@@ -82,17 +89,15 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
 
   const refresh = useCallback(async () => {
     const { team_id: teamId, role } = session.member;
-    const [nextStandup, nextBoard, nextRetros, nextReport, nextAlerts] = await Promise.allSettled([
+    const [nextStandup, nextBoard, nextRetros, nextAlerts] = await Promise.allSettled([
       api.standup(),
       api.board(),
       api.retros(),
-      api.latestReport(teamId),
       role === "scrum_master" ? api.alerts(teamId) : Promise.resolve([]),
     ]);
     if (nextAlerts.status === "fulfilled") setAlerts(nextAlerts.value);
     if (nextStandup.status === "fulfilled") setStandup(nextStandup.value);
     if (nextRetros.status === "fulfilled") setRetros(nextRetros.value);
-    if (nextReport.status === "fulfilled") setReport(nextReport.value);
     if (nextBoard.status === "fulfilled") {
       setBoard(nextBoard.value);
       setBoardProblem(null);
@@ -197,6 +202,29 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     [deliver, session.member],
   );
 
+  const teamId = session.member.team_id;
+  const loadReport = useCallback(
+    async (sprintId: string) => {
+      const found = await api.latestReport(teamId, sprintId || null);
+      setReports((all) => ({ ...all, [sprintId]: found }));
+    },
+    [api, teamId],
+  );
+
+  const writeReport = useCallback(
+    async (sprintId: string) => {
+      setWriting(sprintId);
+      try {
+        const written = await api.writeReport(teamId, sprintId || null);
+        setReports((all) => ({ ...all, [sprintId]: written }));
+      } finally {
+        setWriting(null);
+      }
+      refreshSoon();
+    },
+    [api, teamId, refreshSoon],
+  );
+
   const answer = useCallback(
     async (message: ChannelMessage, value: string) => {
       const prompt = message.prompt!;
@@ -215,7 +243,8 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     activity,
     standup,
     retros,
-    report,
+    reports,
+    writing,
     alerts,
     board,
     boardProblem,
@@ -224,5 +253,7 @@ export function useWorkspace(session: SignedIn, onExpired: () => void): Workspac
     resend: deliver,
     answer,
     refresh,
+    loadReport,
+    writeReport,
   };
 }

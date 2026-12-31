@@ -21,55 +21,81 @@ interface Props {
   nameOf: (id: string | null) => string;
 }
 
-/** The latest sprint report, and a way for anyone in the team to ask for a new one. */
+/** The newest report of the chosen sprint, and a way for anyone in the team to ask for a new one. */
 export function SprintReportPanel({ me, workspace, nameOf }: Props) {
-  const { api, report, loaded, refresh } = workspace;
-  const [sprints, setSprints] = useState<Sprint[]>([]);
-  const [chosen, setChosen] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { api, reports, writing, version, loadReport, writeReport } = workspace;
+  const [sprints, setSprints] = useState<Sprint[] | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null); // Null is the running sprint.
   const [problem, setProblem] = useState<string | null>(null);
+  const [loadProblem, setLoadProblem] = useState<string | null>(null);
 
   useEffect(() => {
     api.sprints(me.team_id).then(setSprints, () => setSprints([]));
   }, [api, me.team_id]);
 
+  const running = sprints?.find((sprint) => sprint.state === "active");
+  const sprintId = sprints ? (chosen ?? running?.sprint_id ?? "") : null;
+  const name = sprints?.find((sprint) => sprint.sprint_id === sprintId)?.name ?? "the sprint";
+  const report = sprintId === null ? undefined : reports[sprintId]; // Undefined until it is loaded.
+  const busy = writing !== null && writing === sprintId;
+
+  useEffect(() => {
+    if (sprintId === null) return;
+    let current = true;
+    loadReport(sprintId).then(
+      () => current && setLoadProblem(null),
+      (error: Error) => current && setLoadProblem(error.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [loadReport, sprintId, version]);
+
   async function write() {
-    setBusy(true);
+    if (sprintId === null) return;
     setProblem(null);
     try {
-      await api.writeReport(me.team_id, chosen || null);
-      await refresh();
+      await writeReport(sprintId);
     } catch (error) {
       setProblem((error as Error).message);
-    } finally {
-      setBusy(false);
     }
+  }
+
+  let title = loadProblem ? "Sprint report" : "Loading…";
+  let about = "";
+  if (busy) {
+    title = `Writing the report for ${name}…`;
+    about = "This takes about a minute with a local model. You can look at other sprints meanwhile.";
+  } else if (report) {
+    title = reportHeadline(report.metrics);
+    about = `Written ${dayAndTime(report.generated_at)}, asked for by ${nameOf(report.requested_by)}.`;
+  } else if (report === null) {
+    title = `No report for ${name} yet`;
+    about = "Anyone in the team can ask for one, here or by message.";
   }
 
   return (
     <section aria-label="Sprint report" className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="mr-auto">
-          <h2 className="font-semibold">
-            {!loaded ? "Loading…" : report ? reportHeadline(report.metrics) : "Sprint report"}
-          </h2>
-          <p className="text-sm text-muted">
-            {report
-              ? `Written ${dayAndTime(report.generated_at)}, asked for by ${nameOf(report.requested_by)}.`
-              : "No report yet. Anyone in the team can ask for one, here or by message."}
-          </p>
+        <div className="mr-auto" role="status">
+          <h2 className="font-semibold">{title}</h2>
+          <p className="text-sm text-muted">{about}</p>
         </div>
         <div className="flex items-center gap-2">
           <label className="text-sm">
             <span className="sr-only">Sprint</span>
             <select
-              value={chosen}
-              onChange={(event) => setChosen(event.target.value)}
+              value={chosen ?? ""}
+              onChange={(event) => {
+                setChosen(event.target.value || null);
+                setProblem(null);
+                setLoadProblem(null);
+              }}
               className="rounded-md border border-line bg-surface px-2 py-1.5"
             >
               <option value="">The running sprint</option>
               {sprints
-                .filter((sprint) => sprint.state === "closed")
+                ?.filter((sprint) => sprint.state === "closed")
                 .map((sprint) => (
                   <option key={sprint.sprint_id} value={sprint.sprint_id}>
                     {sprint.name}
@@ -77,21 +103,44 @@ export function SprintReportPanel({ me, workspace, nameOf }: Props) {
                 ))}
             </select>
           </label>
-          <Button look="primary" disabled={busy || !loaded} onClick={() => void write()}>
-            {busy ? "Writing…" : "Write report"}
+          <Button
+            look="primary"
+            disabled={writing !== null || sprintId === null}
+            onClick={() => void write()}
+          >
+            {writing !== null ? "Writing…" : "Write report"}
           </Button>
         </div>
       </div>
 
-      {busy && (
-        <p role="status" className="text-sm text-muted">
-          Code is computing the figures from Jira. Four analysts explain them at the same time, then
-          code checks every sentence. With a local model this takes about a minute.
-        </p>
-      )}
       {problem && <Problem>{problem}</Problem>}
-      {report && <ReportView report={report} />}
+      {loadProblem && <Problem>{loadProblem}</Problem>}
+      {busy || (report === undefined && !loadProblem) ? (
+        <ReportLoader />
+      ) : (
+        report && <ReportView report={report} />
+      )}
     </section>
+  );
+}
+
+/** The outline of a report, in place of one that is being written or loaded. */
+function ReportLoader() {
+  const bar = "rounded bg-sunken";
+  return (
+    <div aria-hidden className="animate-pulse space-y-4 motion-reduce:animate-none">
+      <div className={`h-4 w-3/4 ${bar}`} />
+      <div className="grid gap-3 md:grid-cols-2">
+        {["velocity", "commitment", "defects", "workload"].map((card) => (
+          <div key={card} className="space-y-3 rounded-md border border-line bg-surface p-3">
+            <div className={`h-4 w-1/3 ${bar}`} />
+            <div className={`h-16 ${bar}`} />
+            <div className={`h-3 w-full ${bar}`} />
+            <div className={`h-3 w-2/3 ${bar}`} />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
