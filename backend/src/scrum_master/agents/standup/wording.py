@@ -1,6 +1,6 @@
 """What the stand-up specialist says. Fixed wording, so a reply never overstates a result."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from scrum_master.contracts import (
     Attendance,
@@ -22,6 +22,13 @@ _DONE = {
     "clear_blocker": "The blocker on {key} is cleared.",
     "attach_evidence": "The screenshot is attached to {key}.",
     "record_pdm_approval": "The release approval for {key} is recorded.",
+}
+# The same results, in the stand-up summary.
+_SAVED = {
+    "update_evidence_fields": "evidence",
+    "add_comment": "a note",
+    "attach_evidence": "a screenshot",
+    "record_pdm_approval": "the release approval",
 }
 _EVIDENCE_NAMES = {
     EvidenceItem.MERGE_REQUEST_URL: "a merge request link",
@@ -100,33 +107,79 @@ def _is_active_for(ticket: Ticket, member_id: str) -> bool:
     return ticket.assignee_id == member_id and ticket.status is not TicketStatus.DONE
 
 
+def approved(outcomes: Sequence[TicketOutcome]) -> tuple[TicketOutcome, ...]:
+    """Only what Jira accepted. What was refused is in the reply to its sender, and in the audit."""
+    kept = []
+    for outcome in outcomes:
+        done = tuple(r for r in outcome.results if r.outcome is AuditOutcome.SUCCEEDED)
+        if done:
+            kept.append(outcome.model_copy(update={"results": done, "problem": ""}))
+    return tuple(kept)
+
+
 def summary(
-    standup: Standup, outcomes: list[TicketOutcome], members: Mapping[str, TeamMember]
+    standup: Standup, outcomes: Sequence[TicketOutcome], members: Mapping[str, TeamMember]
 ) -> str:
-    names = {
-        kind: [
-            members[item.member_id].display_name + (f" ({item.note})" if item.note else "")
-            for item in standup.attendees
-            if item.attendance is kind
-        ]
-        for kind in Attendance
-    }
-    lines = ["Stand-up summary"]
-    if outcomes:
-        for outcome in outcomes:
-            who = members[outcome.update.member_id].display_name
-            lines.append(f"{who}, {outcome.update.issue_key}: {outcome.update.progress}")
-            if text := describe_outcome(outcome):
-                lines.append(text)
-    else:
-        lines.append("Nobody sent a ticket update.")
+    """The approved changes, grouped by kind, with one line for each ticket, then who took part."""
+    titles = {ticket.issue_key: ticket.summary for ticket in standup.tickets}
+    moved: dict[str, str] = {}
+    blocked: dict[str, str] = {}
+    cleared: dict[str, str] = {}
+    other: dict[str, list[str]] = {}
+    for outcome in approved(outcomes):
+        update = outcome.update
+        key, who = update.issue_key, members[update.member_id].display_name
+        ticket = " ".join(filter(None, [f"**{key}**", titles.get(key)]))
+        for result in outcome.results:
+            if result.tool in ("request_transition", "override_transition"):
+                moved[key] = f"{ticket} → {result.status} ({who})"
+            elif result.tool == "flag_blocker":
+                cleared.pop(key, None)
+                why = f": {_one_line(update.blocker.description)}" if update.blocker else ""
+                blocked[key] = f"{ticket}{why} ({who})"
+            elif result.tool == "clear_blocker":
+                blocked.pop(key, None)
+                cleared[key] = f"{ticket} ({who})"
+            else:
+                line = f"{ticket}: {_SAVED[result.tool]} ({who})"
+                if line not in other.setdefault(key, []):
+                    other[key].append(line)
+    # A move already implies that its evidence was saved.
+    saved = [line for key, lines in other.items() if key not in moved for line in lines]
+    sections = [
+        ("Moved", list(moved.values())),
+        ("Blocked", list(blocked.values())),
+        ("Blockers cleared", list(cleared.values())),
+        ("Also saved", saved),
+        ("Attendance", _attendance_lines(standup, members)),
+    ]
+    parts = ["Stand-up summary"]
+    if not (moved or blocked or cleared or saved):
+        parts.append("No ticket changes were approved.")
+    parts += [
+        "\n".join([f"**{heading}**", *(f"- {line}" for line in lines)])
+        for heading, lines in sections
+        if lines
+    ]
+    return "\n\n".join(parts)
+
+
+def _attendance_lines(standup: Standup, members: Mapping[str, TeamMember]) -> list[str]:
+    lines = []
     for kind, label in (
         (Attendance.RESPONDED, "Responded"),
         (Attendance.EXCUSED, "Excused"),
         (Attendance.MISSING, "No response"),
     ):
-        if names[kind]:
-            lines.append(f"{label}: {', '.join(names[kind])}")
-    if names[Attendance.MISSING]:
-        lines.append("I did not change any ticket for people who did not respond.")
-    return "\n".join(lines)
+        names = [
+            members[item.member_id].display_name + (f" ({item.note})" if item.note else "")
+            for item in standup.attendees
+            if item.attendance is kind
+        ]
+        if names:
+            lines.append(f"{label}: {', '.join(names)}")
+    return lines
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.replace("*", "").split()).rstrip(".")

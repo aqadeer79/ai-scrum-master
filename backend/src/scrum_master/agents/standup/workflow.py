@@ -305,7 +305,7 @@ def build_close_workflow(deps: AgentDeps) -> Workflow:
         await deps.standups.save(
             standup.model_copy(update={"closed_at": deps.now(), "summary": text})
         )
-        yield say(Reply(text=text, outcomes=tuple(outcomes)))
+        yield say(Reply(text=text, outcomes=wording.approved(outcomes)))
 
     return Workflow(
         name="standup_close",

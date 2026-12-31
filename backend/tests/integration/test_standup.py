@@ -269,10 +269,36 @@ async def test_the_summary_lists_each_update_and_is_posted_once(team, standup):
     closed = await team.app.channels.close_standup(standup.standup_id, "hina")
     await team.app.channels.close_standup(standup.standup_id, "hina")
     assert attendance(closed)["ali"] is Attendance.RESPONDED
-    assert "DFR-101 moved to Ready for Test" in closed.summary
+    assert "**DFR-101** Rebuild the checkout page → Ready for Test (Ali)" in closed.summary
     posted = await team.app.deps.messages.recent("phoenix", STANDUP)
     assert [message.text for message in posted][-1] == closed.summary
     assert sum(message.text.startswith("Stand-up summary") for message in posted) == 1
+
+
+async def test_the_summary_groups_what_was_approved_and_leaves_out_refusals(team, standup):
+    await team.say("ali", f"DFR-101 {READY_FOR_TEST}")
+    await team.say("ali", BLOCKED.replace("DFR-101", "DFR-95"))
+    (refusal,) = await team.say("ali", f"DFR-94 {READY_FOR_TEST}")
+    assert "DFR-94 stays To Do" in refusal.text
+    closed = await team.app.channels.close_standup(standup.standup_id, "hina")
+    posted = (await team.app.deps.messages.recent("phoenix", STANDUP))[-1]
+
+    title, moved, blocked, *_, people = closed.summary.split("\n\n")
+    assert title == "Stand-up summary"
+    assert moved == "**Moved**\n- **DFR-101** Rebuild the checkout page → Ready for Test (Ali)"
+    assert blocked == (
+        "**Blocked**\n- **DFR-95** Remember the last search: missing sandbox keys (Ali)"
+    )
+    assert people.startswith("**Attendance**\n- Responded: Ali")
+    assert "Policy" not in closed.summary and "stays" not in closed.summary
+    results = [result for outcome in posted.outcomes for result in outcome.results]
+    assert {result.outcome for result in results} == {AuditOutcome.SUCCEEDED}
+
+
+async def test_the_summary_says_when_nothing_was_approved(team, standup):
+    closed = await team.app.channels.close_standup(standup.standup_id, "hina")
+    assert "No ticket changes were approved." in closed.summary
+    assert "**Moved**" not in closed.summary and "- No response: " in closed.summary
 
 
 async def test_the_timer_and_the_button_can_close_at_the_same_time(team, standup):
@@ -403,7 +429,7 @@ async def test_a_crash_while_moving_a_ticket_is_repaired_by_sending_again(
     assert len(moves) == 1
 
     closed = await team.app.channels.close_standup(standup.standup_id, "hina")
-    assert "DFR-101 moved to Ready for Test" in closed.summary
+    assert "**DFR-101** Rebuild the checkout page → Ready for Test (Ali)" in closed.summary
 
 
 async def test_the_stored_events_show_what_a_run_did(team, standup, restart):

@@ -1244,6 +1244,9 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - The synthetic board and documents, the default `JIRA_PROJECT_KEY`, the tests, the golden sets, the demo script, and the Postman collection use the new prefix. Entries above this one keep the old keys.
   - `knowledge_answer` v5 is v4 with the new prefix in its example. Older versions are unchanged.
   - A database made before the change still holds the old keys, so start with a new one. A real Jira project needs its own key in `.env.jira`.
+- `2026-12-29` The stand-up summary shows only what Jira accepted, at the team's request:
+  - It has one line per ticket under **Moved**, **Blocked**, **Blockers cleared**, and **Also saved**, then **Attendance** (R4). Fixed wording still writes it, not a model.
+  - Refused and failed changes are left out, with their tags. They stay in the reply to the person who asked and in the audit trail. The knowledge base still indexes them, so "why was this not moved?" can be answered.
 
 ---
 

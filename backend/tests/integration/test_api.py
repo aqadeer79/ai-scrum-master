@@ -82,7 +82,7 @@ async def test_a_standup_from_start_to_finish(sign_in, team):
     assert ticket["status"] == "Ready for Test"
 
     closed = (await hina.post(f"/standups/{standup['standup_id']}/close")).json()
-    assert "Ali, DFR-101" in closed["summary"]
+    assert "→ Ready for Test (Ali)" in closed["summary"]
     current = (await ali.get("/standups/current")).json()
     assert current["closed_at"] is not None
     action_id = replies[-1]["outcomes"][0]["results"][0]["action_id"]

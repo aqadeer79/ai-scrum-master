@@ -174,7 +174,7 @@ history = folder("8. Audit and activity", "", [
 ])
 closes = folder("9. Close the stand-up", "", [
     req("Ali cannot close it", "POST", f"{API}/standups/{{{{standupId}}}}/close", who="ali", status=403, test=[detail("Scrum Master")]),
-    req("Hina closes it", "POST", f"{API}/standups/{{{{standupId}}}}/close", who="hina", test=[BODY, check("Has a summary", "pm.expect(body.summary).to.include('DFR-101 moved to Ready for Test')"), check("Ali responded", "pm.expect(body.attendees.find((a) => a.member_id === 'ali').attendance).to.equal('responded')"), "pm.environment.set('closedAt', body.closed_at);"]),
+    req("Hina closes it", "POST", f"{API}/standups/{{{{standupId}}}}/close", who="hina", test=[BODY, check("Has a summary", "pm.expect(body.summary).to.match(/DFR-101.* → Ready for Test/)"), check("Ali responded", "pm.expect(body.attendees.find((a) => a.member_id === 'ali').attendance).to.equal('responded')"), "pm.environment.set('closedAt', body.closed_at);"]),
     req("Closing it twice changes nothing", "POST", f"{API}/standups/{{{{standupId}}}}/close", who="hina", test=[BODY, check("Same closing time", "pm.expect(body.closed_at).to.equal(pm.environment.get('closedAt'))")]),
     message("Updates are not recorded any more", "ali", "DFR-94 is in development, I have started on it", BODY, says("not open")),
 ])
