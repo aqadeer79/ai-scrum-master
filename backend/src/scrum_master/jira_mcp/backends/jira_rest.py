@@ -534,6 +534,7 @@ class JiraRestBackend:
             comment_id=item["id"],
             issue_key=issue_key,
             author_id=self._member(item.get("author")),
+            author_name=(item.get("author") or {}).get("displayName"),
             text=_to_text(item["body"]),
             created_at=_timestamp(item["created"]),
         )
@@ -633,6 +634,8 @@ def _to_text(node: Any) -> str:
             details = item.get("attrs", {})
             return details.get("text") or details.get("url") or ""
         inner = "".join(walk(child) for child in item.get("content", []))
+        if item.get("type") == "listItem":
+            inner = f"- {inner}"
         return f"{inner}\n" if item.get("type") in blocks else inner
 
     if not node:

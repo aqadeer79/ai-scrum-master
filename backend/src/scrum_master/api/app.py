@@ -64,6 +64,7 @@ from scrum_master.contracts import (
     TeamMember,
     TeamSettings,
     Ticket,
+    TicketComment,
     WebhookReceipt,
 )
 from scrum_master.jira_mcp.client import JiraToolError
@@ -313,6 +314,12 @@ async def board(app: App, _: Member) -> BoardView:
         "get_sprint_issues", list[Ticket], sprint_id=sprint.sprint_id
     )
     return BoardView(sprint=sprint, tickets=tuple(tickets))
+
+
+@router.get("/tickets/{issue_key}/comments")
+async def ticket_comments(app: App, _: Member, issue_key: IssueKey) -> list[TicketComment]:
+    """The ticket's comments in Jira, oldest first."""
+    return await app.deps.jira.read("get_issue_comments", list[TicketComment], issue_key=issue_key)
 
 
 @router.post("/tickets/{issue_key}/override")

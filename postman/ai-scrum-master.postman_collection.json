@@ -932,6 +932,39 @@
               "response": []
             },
             {
+              "name": "Anyone reads a ticket's comments",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Has the move's comment', () => pm.expect(body.map((c) => c.text).join()).to.include('Ready to Showcase'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/tickets/DFR-98/comments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{aliToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "description": "The comments on the ticket in Jira, oldest first."
+              },
+              "response": []
+            },
+            {
               "name": "Anyone reads the screenshot captions",
               "event": [
                 {

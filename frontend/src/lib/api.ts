@@ -30,6 +30,7 @@ import type {
   Standup,
   StreamEvent,
   TeamSettings,
+  TicketComment,
 } from "@/contracts";
 import { parseEvents } from "./stream";
 
@@ -155,6 +156,7 @@ export function createApi(token: string) {
       });
     },
 
+    comments: (issueKey: string) => get<TicketComment[]>(`/tickets/${at(issueKey)}/comments`),
     captions: (issueKey: string) => get<EvidenceCaption[]>(`/tickets/${at(issueKey)}/captions`),
 
     audit: (filter: { target?: string; action_id?: string } = {}) =>
