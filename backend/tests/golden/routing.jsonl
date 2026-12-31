@@ -48,4 +48,5 @@
 {"id": "smalltalk-5", "message": "ok", "specialist": "smalltalk"}
 {"id": "standup-13", "message": "Can we move it to Ready for Test?", "specialist": "standup"}
 {"id": "standup-14", "message": "can we move to ready to test status", "specialist": "standup"}
+{"id": "knowledge-14", "message": "Which ticket is Zara busy with at the moment?", "specialist": "knowledge"}
 {"id": "knowledge-13", "message": "Can we move a ticket to Done without a release approval?", "specialist": "knowledge"}

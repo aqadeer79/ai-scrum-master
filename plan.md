@@ -1259,6 +1259,11 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
   - Each retrospective has a tab with its date and time, newest on the left, for the latest 30 (`GET /api/retros`). The row scrolls sideways when it is full. A tab shows that retrospective's themes, actions, and log.
   - Themes are larger. The assistant's announcements are now a small, muted log.
   - Anonymity is unchanged: the history holds themes and counts only, never a comment, and a test checks it.
+- `2026-12-29` The assistant answers questions about the board, such as "show me all the tickets assigned to me":
+  - **Fix:** it searched the documents first and gave up when they did not match, before the agent could look in Jira. The agent also did not know who was asking.
+  - Code answers plain lists (`agents/knowledge/board.py`): by person, status, type, blocked, unfinished, or unassigned, in the running sprint. No model is used, so a list is exact and quick. A question with any word it does not know goes to the agent.
+  - For other questions about a person's work, or about work that the documents do not cover, the agent gets the board as a source, without descriptions. `knowledge_answer` v6 names the asker, from the directory.
+  - An answer that names the asker, or a question about a person's work, is not cached, because the cache is shared by role.
 
 ---
 

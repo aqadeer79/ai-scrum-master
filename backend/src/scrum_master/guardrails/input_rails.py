@@ -153,7 +153,7 @@ _SELF_HARM = re.compile(
 )
 # Common words in the team's messages. Finding one saves a model call.
 _WORK_WORDS = re.compile(
-    r"\b[A-Z][A-Z0-9]+-\d+\b|\b(?i:ticket|story|bug|defect|sprint|stand-?up|retro\w*|release\w*"
+    r"\b[A-Z][A-Z0-9]+-\d+\b|\b(?i:tickets?|stor(?:y|ies)|bugs?|defects?|sprints?|assign\w*|stand-?up|retro\w*|release\w*"
     r"|deploy\w*|build\w*|merg\w*|test\w*|qa|review\w*|block\w*|meet\w*|sync|call|schedul\w*"
     r"|slots?|calendar|progress|done|finish\w*|complet\w*|start\w*|work\w*|fix\w*|implement\w*"
     r"|develop\w*|feature|api|page|database|leave|vacation|holiday|absent|away|sick|off|"
