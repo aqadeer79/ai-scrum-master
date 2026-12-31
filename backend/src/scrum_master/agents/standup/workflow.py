@@ -14,7 +14,12 @@ from pydantic import BaseModel, Field
 from scrum_master.agents.deps import AgentDeps, find_member
 from scrum_master.agents.nodes import node
 from scrum_master.agents.standup import wording
-from scrum_master.agents.standup.extraction import Drafts, TicketDraft, extract
+from scrum_master.agents.standup.extraction import (
+    Drafts,
+    TicketDraft,
+    extract,
+    last_discussed,
+)
 from scrum_master.agents.turns import Reply, Turn, answer_to, ask, say
 from scrum_master.calendar.base import CalendarError
 from scrum_master.contracts import (
@@ -27,6 +32,7 @@ from scrum_master.contracts import (
     Confirmation,
     ConfirmationKind,
     EvidenceItem,
+    PolicyExplanation,
     Prompt,
     PromptKind,
     PromptOption,
@@ -117,7 +123,14 @@ def build_update_workflow(deps: AgentDeps) -> Workflow:
             )
             return
         member = await deps.members.get(turn.actor_id)
-        drafts = await extract(deps, standup, member, turn.message_id, turn.text)
+        context = last_discussed(
+            standup,
+            turn.actor_id,
+            turn.message_id,
+            await deps.messages.recent(turn.team_id, turn.channel),
+            await deps.standups.outcomes(standup.standup_id),
+        )
+        drafts = await extract(deps, standup, member, turn.message_id, turn.text, context)
         yield Event(output=StandupWork(turn=turn, drafts=drafts), route="continue")
 
     async def clarify(ctx: Context, node_input: StandupWork):
@@ -140,7 +153,8 @@ def build_update_workflow(deps: AgentDeps) -> Workflow:
             return
         # Read the whole conversation again, so that the answer can refer to the first message.
         text = f"{turn.text}\n{answer}"
-        drafts = await extract(deps, standup, member, turn.message_id, text)
+        context = work.drafts.context
+        drafts = await extract(deps, standup, member, turn.message_id, text, context)
         yield Event(output=work.model_copy(update={"drafts": drafts}))
 
     async def record_absence(ctx: Context, node_input: StandupWork):
@@ -241,6 +255,8 @@ def build_update_workflow(deps: AgentDeps) -> Workflow:
         """Report what really happened to each ticket."""
         work, turn = node_input, node_input.turn
         lines = [wording.describe_outcome(outcome) for outcome in work.outcomes]
+        if (key := work.drafts.assumed) and work.outcomes:
+            lines.append(f"You did not name a ticket, so I used {key}, the last one you mentioned.")
         text = "\n".join(filter(None, [*lines, *work.notes]))
         yield say(
             Reply(
@@ -320,6 +336,8 @@ async def missing_details(
     if not drafts.tickets:
         if drafts.absence:
             return None
+        if len(drafts.context) > 1:
+            return f"Which ticket do you mean: {' or '.join(drafts.context)}?"
         return "Which ticket is this about, and what changed on it?"
     questions = []
     snapshot = {ticket.issue_key: ticket for ticket in standup.tickets}
@@ -331,18 +349,30 @@ async def missing_details(
         ticket = snapshot.get(key)
         if target is None or ticket is None:
             continue
-        ticket = ticket.model_copy(
-            update={"evidence": merge_evidence(ticket.evidence, draft.update.evidence)}
-        )
-        explanation = await deps.policy.explain(ticket, target, VerifiedFacts())
+        explanation = await _explain(deps, ticket, draft, target)
         # If the person may not make this move anyway, the Jira server's refusal explains why.
         if explanation.gate is None or member.role not in explanation.gate.allowed_roles:
             continue
         if member.role is Role.DEV and ticket.assignee_id != member.member_id:
             continue
+        if any(item in ASKABLE for item in explanation.missing_evidence):
+            # They may have added it since the stand-up opened, here or in Jira itself.
+            try:
+                ticket = await deps.jira.read("get_issue", Ticket, issue_key=key)
+            except JiraToolError:
+                logger.warning("Could not read %s again before asking for evidence", key)
+            explanation = await _explain(deps, ticket, draft, target)
         if gaps := [item for item in explanation.missing_evidence if item in ASKABLE]:
             questions.append(f"To move {key} to {target} I need {wording.evidence_list(gaps)}.")
     return "\n".join(questions) or None
+
+
+async def _explain(
+    deps: AgentDeps, ticket: Ticket, draft: TicketDraft, target: TicketStatus
+) -> PolicyExplanation:
+    evidence = merge_evidence(ticket.evidence, draft.update.evidence)
+    ticket = ticket.model_copy(update={"evidence": evidence})
+    return await deps.policy.explain(ticket, target, VerifiedFacts())
 
 
 async def apply_update(deps: AgentDeps, draft: TicketDraft, standup: Standup) -> TicketOutcome:

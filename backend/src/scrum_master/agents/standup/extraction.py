@@ -1,5 +1,7 @@
 """From a free-form message to one record per ticket (R5)."""
 
+import re
+from collections.abc import Sequence
 from datetime import date
 
 from langchain_core.runnables import Runnable, RunnableLambda
@@ -10,6 +12,7 @@ from scrum_master.agents.grounding import is_quoted, is_supported, mentions
 from scrum_master.contracts import (
     Absence,
     Blocker,
+    ChannelMessage,
     ModelTask,
     QaResult,
     Role,
@@ -17,6 +20,7 @@ from scrum_master.contracts import (
     TeamMember,
     Ticket,
     TicketEvidence,
+    TicketOutcome,
     TicketStatus,
     TicketUpdate,
 )
@@ -26,6 +30,9 @@ from scrum_master.prompts.library import load_prompt
 QUOTED_FIELDS = ("merge_request_url", "build_version", "test_environment", "deployed_version")
 NOTE_FIELDS = ("work_start_note", "testing_notes", "release_confirmation")
 BLOCKER_FIELDS = tuple(Blocker.model_fields)
+_KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b", re.IGNORECASE)
+# Words that point back at something already said: "it also needs a review".
+_POINTS_BACK = re.compile(r"\b(?:it|its|it's|this|that|same|(?:the|my) ticket)\b", re.IGNORECASE)
 
 
 class ExtractedUpdate(BaseModel):
@@ -71,6 +78,13 @@ class TicketDraft(BaseModel):
 class Drafts(BaseModel):
     tickets: list[TicketDraft] = Field(default_factory=list)
     absence: Absence | None = None
+    # The tickets that the person last talked about, if this message names none.
+    context: list[str] = Field(default_factory=list)
+
+    @property
+    def assumed(self) -> str | None:
+        """The ticket that code took from the conversation, because the message names none."""
+        return self.context[0] if self.tickets and len(self.context) == 1 else None
 
 
 def extraction_chain(deps: AgentDeps) -> Runnable[dict[str, str], StandupExtraction]:
@@ -80,7 +94,82 @@ def extraction_chain(deps: AgentDeps) -> Runnable[dict[str, str], StandupExtract
     )
 
 
+def last_discussed(
+    standup: Standup,
+    member_id: str,
+    message_id: str,
+    messages: Sequence[ChannelMessage],
+    outcomes: Sequence[TicketOutcome],
+) -> list[str]:
+    """The sprint's tickets in this person's latest message that was about any, in this stand-up.
+
+    Other people's messages do not count, so nobody can steer what someone else's "it" means.
+    """
+    known = {ticket.issue_key for ticket in standup.tickets}
+    # Also covers a ticket that was described, not named.
+    updated: dict[str, list[str]] = {}
+    for outcome in outcomes:
+        updated.setdefault(outcome.update.update_id.partition(":")[0], []).append(
+            outcome.update.issue_key
+        )
+    for message in reversed(messages):
+        if (message.run_id or "").startswith(standup.standup_id):
+            break  # The message that opened this stand-up.
+        if message.member_id != member_id or message.message_id == message_id:
+            continue
+        named = [key.upper() for key in _KEY.findall(message.text)]
+        found = [key for key in (*named, *updated.get(message.message_id, ())) if key in known]
+        if found:
+            return list(dict.fromkeys(found))
+    return []
+
+
 async def extract(
+    deps: AgentDeps,
+    standup: Standup,
+    member: TeamMember,
+    message_id: str,
+    text: str,
+    context: Sequence[str] = (),
+) -> Drafts:
+    """Read a message. `context` is what the person last talked about: it is used only when the
+    message is about no ticket of its own."""
+    if _KEY.search(text) or not context:
+        return await _read(deps, standup, member, message_id, text)
+    if any(mentions(ticket.summary, text) for ticket in standup.tickets):
+        drafts = await _read(deps, standup, member, message_id, text)
+        if drafts.tickets or drafts.absence:
+            return drafts
+    if len(context) > 1:
+        # Which one is for the person to say. An absence needs no ticket.
+        drafts = await _read(deps, standup, member, message_id, text)
+        return drafts.model_copy(update={"context": list(context)})
+    (key,) = context
+    drafts = await _read(deps, standup, member, message_id, f"{key}: {text}")
+    kept = [
+        draft.model_copy(
+            update={"update": draft.update.model_copy(update={"progress": text.strip()})}
+        )
+        for draft in drafts.tickets
+        if draft.update.issue_key == key and (_says_something(draft) or _POINTS_BACK.search(text))
+    ]
+    if drafts.absence and not any(_says_something(draft) for draft in kept):
+        kept = []
+    return drafts.model_copy(update={"tickets": kept, "context": [key]})
+
+
+def _says_something(draft: TicketDraft) -> bool:
+    """More than a remark, such as "no updates today", which need not be about the last ticket."""
+    update = draft.update
+    return bool(
+        update.intended_status
+        or update.evidence.model_dump(exclude_defaults=True)
+        or draft.blocker
+        or draft.resolution
+    )
+
+
+async def _read(
     deps: AgentDeps, standup: Standup, member: TeamMember, message_id: str, text: str
 ) -> Drafts:
     members = await deps.team_members(standup.team_id)

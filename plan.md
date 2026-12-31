@@ -1247,6 +1247,11 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
 - `2026-12-29` The stand-up summary shows only what Jira accepted, at the team's request:
   - It has one line per ticket under **Moved**, **Blocked**, **Blockers cleared**, and **Also saved**, then **Attendance** (R4). Fixed wording still writes it, not a model.
   - Refused and failed changes are left out, with their tags. They stay in the reply to the person who asked and in the audit trail. The knowledge base still indexes them, so "why was this not moved?" can be answered.
+- `2026-12-29` The stand-up remembers which ticket someone is talking about:
+  - "Can we move to ready to test?" after an update on DFR-101 now means DFR-101. Before, each message was read alone, and a ticket that it did not name was dropped as a guess.
+  - Code picks the ticket, not a model: the one in that person's latest message about any ticket, in the same stand-up. A ticket named or described in the message itself always wins, other people's messages never count, and with two candidates the assistant asks which. The reply says which ticket was assumed. Policy still decides every move.
+  - A remark that changes nothing, such as "no updates today", is not filed under the last ticket.
+  - Before asking for evidence, the assistant reads the ticket again. It used the copy from when the stand-up opened, and so asked for evidence that was already there.
 
 ---
 
