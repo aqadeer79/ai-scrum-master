@@ -13,7 +13,7 @@ import {
   reportHeadline,
 } from "@/lib/report";
 import type { WorkspaceState } from "@/lib/use-workspace";
-import { Button, Problem, Tag } from "./ui";
+import { Button, Problem, Spinner, Tag } from "./ui";
 
 interface Props {
   me: TeamMember;
@@ -78,7 +78,10 @@ export function SprintReportPanel({ me, workspace, nameOf }: Props) {
     <section aria-label="Sprint report" className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="mr-auto" role="status">
-          <h2 className="font-semibold">{title}</h2>
+          <h2 className="flex items-center gap-2 font-semibold">
+            {busy && <Spinner />}
+            {title}
+          </h2>
           <p className="text-sm text-muted">{about}</p>
         </div>
         <div className="flex items-center gap-2">

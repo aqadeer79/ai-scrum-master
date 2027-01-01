@@ -23,7 +23,8 @@ import {
   submitFeedback,
 } from "@/lib/retro";
 import type { WorkspaceState } from "@/lib/use-workspace";
-import { LogEntry, MessageText } from "./message-item";
+import { Log, LogEntry } from "./log";
+import { MessageText } from "./message-item";
 import { Button, Problem, Tag, type Tone } from "./ui";
 import type { AuditFilter } from "./workspace";
 
@@ -220,30 +221,27 @@ function RetroLog({
   messages: LocalMessage[];
   onShowAudit: (filter: AuditFilter) => void;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="text-xs text-muted">
-      <h3 className="mb-2 font-medium">Log</h3>
-      {messages.length === 0 && <p>No messages are kept for this retrospective.</p>}
-      <ol aria-label="Log" aria-live="polite" className="space-y-2.5">
-        {messages.map((message) => {
-          const audited = auditIds(message);
-          return (
-            <LogEntry key={message.message_id} sentAt={message.sent_at}>
-              <MessageText message={message} />
-              {audited.length > 0 && (
-                <button
-                  type="button"
-                  className="underline underline-offset-2 hover:text-ink"
-                  onClick={() => onShowAudit({ label: "this message", actionIds: audited })}
-                >
-                  View audit
-                </button>
-              )}
-            </LogEntry>
-          );
-        })}
-      </ol>
-    </div>
+    <Log count={messages.length} open={open} onToggle={setOpen}>
+      {messages.map((message) => {
+        const audited = auditIds(message);
+        return (
+          <LogEntry key={message.message_id} sentAt={message.sent_at}>
+            <MessageText message={message} />
+            {audited.length > 0 && (
+              <button
+                type="button"
+                className="underline underline-offset-2 hover:text-ink"
+                onClick={() => onShowAudit({ label: "this message", actionIds: audited })}
+              >
+                View audit
+              </button>
+            )}
+          </LogEntry>
+        );
+      })}
+    </Log>
   );
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChannelKind, MemberSummary, TeamMember } from "@/contracts";
 import { messageExamples } from "@/lib/examples";
 import type { WorkspaceState } from "@/lib/use-workspace";
+import { Log } from "./log";
 import { MessageItem } from "./message-item";
 import { RetroPanel } from "./retro-panel";
 import { SprintReportPanel } from "./sprint-report-panel";
@@ -25,24 +26,49 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const following = useRef(false); // Whether to keep the newest message in view.
+  const [logOpen, setLogOpen] = useState(false);
 
   const anonymous = channel === "retrospective"; // Posts would show who wrote them.
   const reports = channel === "sprint_intelligence";
 
   useEffect(() => {
-    // These channels have a panel above their messages, so it stays in view there.
-    if (!anonymous && !reports) end.current?.scrollIntoView({ block: "end" });
+    // Those channels have a panel above their messages, which stays in view unless this person has
+    // just asked something.
+    if (anonymous || (reports && !following.current)) return;
+    end.current?.scrollIntoView({ block: "end" });
+    if (!working) following.current = false;
   }, [messages.length, working, anonymous, reports]);
 
   function submit() {
     const message = text.trim();
     if (!message) return;
     setText("");
+    following.current = true;
+    setLogOpen(true);
     void workspace.send(channel, message);
   }
 
   const examples =
     channel === "standup" ? messageExamples(me, members, workspace.board?.tickets ?? []) : [];
+
+  // A question for this person must not stay folded away.
+  const asksMe = messages.some(
+    ({ prompt }) => prompt && !prompt.answer && prompt.for_member === me.member_id,
+  );
+  const items = messages.map((message) => (
+    <MessageItem
+      key={message.message_id}
+      message={message}
+      me={me}
+      nameOf={nameOf}
+      onAnswer={workspace.answer}
+      onResend={workspace.resend}
+      onShowAudit={onShowAudit}
+      onRate={workspace.api.rate}
+      quiet={reports}
+    />
+  ));
 
   return (
     <>
@@ -57,42 +83,32 @@ export function Conversation({ channel, me, members, workspace, nameOf, onShowAu
           />
         )}
         {reports && (
-          <div className="mb-6 border-b border-line pb-6">
+          <div className="mb-6">
             <SprintReportPanel me={me} workspace={workspace} nameOf={nameOf} />
           </div>
         )}
-        {anonymous ? null : messages.length === 0 ? (
-          workspace.loaded && (
-            <p className="py-12 text-center text-muted">
-              {channel === "standup"
-                ? "Nothing here yet. The Scrum Master opens the stand-up, and anyone can ask for a meeting."
-                : "Nothing here yet. Ask for a report above, or ask a question about the sprint."}
-            </p>
-          )
-        ) : (
-          <>
-            {reports && <h3 className="mb-2 text-xs font-medium text-muted">Log</h3>}
-            <ol
-              aria-label={reports ? "Log" : "Messages"}
-              aria-live="polite"
-              className={reports ? "space-y-2.5 text-xs text-muted" : "space-y-4"}
-            >
-              {messages.map((message) => (
-                <MessageItem
-                  key={message.message_id}
-                  message={message}
-                  me={me}
-                  nameOf={nameOf}
-                  onAnswer={workspace.answer}
-                  onResend={workspace.resend}
-                  onShowAudit={onShowAudit}
-                  onRate={workspace.api.rate}
-                  quiet={reports}
-                />
-              ))}
-            </ol>
-          </>
+        {reports && (
+          <Log
+            count={messages.length}
+            open={logOpen || asksMe}
+            onToggle={setLogOpen}
+          >
+            {items}
+          </Log>
         )}
+        {channel === "standup" &&
+          (messages.length > 0 ? (
+            <ol aria-label="Messages" aria-live="polite" className="space-y-4">
+              {items}
+            </ol>
+          ) : (
+            workspace.loaded && (
+              <p className="py-12 text-center text-muted">
+                Nothing here yet. The Scrum Master opens the stand-up, and anyone can ask for a
+                meeting.
+              </p>
+            )
+          ))}
         {working && (
           <p role="status" className="mt-4 text-sm text-muted">
             The assistant is working on it…

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ChannelMessage, JiraWriteResult, Prompt, Rating, TeamMember } from "@/contracts";
 import { timeOf } from "@/lib/format";
 import { type LocalMessage, auditIds, blocks, boldParts, citedText } from "@/lib/messages";
+import { LogEntry } from "./log";
 import { Button, Problem, Tag, type Tone } from "./ui";
 import type { AuditFilter } from "./workspace";
 
@@ -17,18 +18,6 @@ interface Props {
   onRate: (messageId: string, rating: Rating) => Promise<unknown>;
   /** Show it as a line in a log, below something that matters more. */
   quiet?: boolean;
-}
-
-/** One line of a log: the time, then what was said. The list sets the small, muted text. */
-export function LogEntry({ sentAt, children }: { sentAt: string; children: React.ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <time dateTime={sentAt} className="w-16 shrink-0">
-        {timeOf(sentAt)}
-      </time>
-      <div className="min-w-0 max-w-prose flex-1 space-y-1 break-words">{children}</div>
-    </li>
-  );
 }
 
 export function MessageItem({
