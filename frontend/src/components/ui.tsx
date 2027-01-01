@@ -46,11 +46,13 @@ export function Problem({ children }: { children: React.ReactNode }) {
 }
 
 /** Turns while something is under way. The text beside it says what. */
-export function Spinner() {
+export function Spinner({ large = false }: { large?: boolean }) {
   return (
     <span
       aria-hidden
-      className="inline-block size-5 shrink-0 animate-spin rounded-full border-2 border-line border-t-brand"
+      className={`inline-block shrink-0 animate-spin rounded-full border-line border-t-brand ${
+        large ? "size-14 border-4" : "size-5 border-2"
+      }`}
     />
   );
 }
