@@ -123,6 +123,8 @@ def describe_ticket(ticket: Ticket, members: dict[str, TeamMember]) -> Source:
     ]
     if ticket.blocked_by_defects:
         lines.append(f"Linked blocking defects: {', '.join(ticket.blocked_by_defects)}.")
+    if ticket.blocked_by:
+        lines.append(f"Blocked now by these open issues: {', '.join(ticket.blocked_by)}.")
     if ticket.blocker:
         lines.append(f"Blocker: {ticket.blocker.description}. Impact: {ticket.blocker.impact}.")
         solved = ticket.blocker_resolution

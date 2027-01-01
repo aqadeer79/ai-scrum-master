@@ -66,8 +66,13 @@ export function countdown(until: string, now: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export const isBlocked = (ticket: Ticket) =>
+/** Someone said it is blocked, and nobody has said how that was solved. */
+export const isFlagged = (ticket: Ticket) =>
   ticket.blocker !== null && ticket.blocker_resolution === null;
+
+/** Flagged, or waiting for an open issue that a link in Jira says must come first. */
+export const isBlocked = (ticket: Ticket) =>
+  isFlagged(ticket) || (ticket.blocked_by.length > 0 && ticket.status !== "Done");
 
 /** Assigned to this person, or tested by them. The assistant lists the same tickets as theirs. */
 export const isMine = (ticket: Ticket, memberId: string) =>

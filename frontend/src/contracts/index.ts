@@ -749,6 +749,7 @@ export interface Ticket {
   blocker: Blocker | null;
   blocker_resolution: string | null;
   blocked_by_defects: Array<string>;
+  blocked_by: Array<string>;
   created_at: string | null;
   due_date: string | null;
 }

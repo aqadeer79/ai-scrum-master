@@ -63,16 +63,29 @@ class FakeJiraBackend:
     async def get_sprint_issues(self, sprint_id: str) -> list[Ticket]:
         if sprint_id not in self._sprints:
             raise JiraNotFoundError(f"no sprint {sprint_id}")
-        return [ticket for ticket in self._tickets.values() if ticket.sprint_id == sprint_id]
+        return [
+            self._with_links(ticket)
+            for ticket in self._tickets.values()
+            if ticket.sprint_id == sprint_id
+        ]
 
     async def get_issue(self, issue_key: IssueKey) -> Ticket:
         if issue_key not in self._tickets:
             raise JiraNotFoundError(f"no issue {issue_key}")
-        return self._tickets[issue_key]
+        return self._with_links(self._tickets[issue_key])
+
+    def _with_links(self, ticket: Ticket) -> Ticket:
+        """The ticket with the issues that block it now. The demo board links only defects."""
+        still_open = tuple(
+            key
+            for key in ticket.blocked_by_defects
+            if self._tickets[key].status is not TicketStatus.DONE
+        )
+        return ticket.model_copy(update={"blocked_by": still_open})
 
     async def search(self, query: Query, limit: int = 50) -> list[Ticket]:
         return [
-            ticket
+            self._with_links(ticket)
             for ticket in self._tickets.values()
             if all(_matches(ticket, clause) for clause in query.clauses)
         ][:limit]

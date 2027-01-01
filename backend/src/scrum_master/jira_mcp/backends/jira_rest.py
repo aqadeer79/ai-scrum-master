@@ -491,6 +491,11 @@ class JiraRestBackend:
         )
         sprints = fields.get(custom.get("sprint", "")) or []
         blocker = properties.get(BLOCKER_PROPERTY) or {}
+        blocking = [
+            link["inwardIssue"]
+            for link in fields.get("issuelinks") or []
+            if link["type"]["name"] == "Blocks" and "inwardIssue" in link
+        ]
         try:
             return Ticket(
                 issue_key=key,
@@ -505,18 +510,25 @@ class JiraRestBackend:
                 blocker=blocker.get("blocker"),
                 blocker_resolution=blocker.get("resolution"),
                 blocked_by_defects=tuple(
-                    link["inwardIssue"]["key"]
-                    for link in fields.get("issuelinks") or []
-                    if link["type"]["name"] == "Blocks"
-                    and "inwardIssue" in link
-                    and _ticket_type(link["inwardIssue"]["fields"]["issuetype"]["name"])
-                    is TicketType.DEFECT
+                    item["key"]
+                    for item in blocking
+                    if _ticket_type(item["fields"]["issuetype"]["name"]) is TicketType.DEFECT
                 ),
+                blocked_by=tuple(item["key"] for item in blocking if not self._is_done(item)),
                 created_at=_timestamp(fields["created"]),
                 due_date=fields.get("duedate"),
             )
         except ValidationError as error:
             raise JiraDataError(f"{key} holds data this project cannot read") from error
+
+    def _is_done(self, linked: dict[str, Any]) -> bool:
+        """Whether a linked issue is done. It may be in a project with other statuses."""
+        status = linked["fields"].get("status") or {}
+        name = status.get("name", "").casefold()
+        category = (status.get("statusCategory") or {}).get("key")
+        return self._status.get(name) is TicketStatus.DONE or (
+            name not in self._status and category == "done"
+        )
 
     def _sprint(self, item: dict[str, Any]) -> Sprint:
         return Sprint(

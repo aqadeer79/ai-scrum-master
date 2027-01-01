@@ -1275,6 +1275,7 @@ Likelihood (L) and impact (I) are rated High, Medium, or Low. "Check by" is when
 - `2026-12-31` People whose email address Jira hides are now on the team. They were left out before. They cannot be invited to a meeting, and the reply says why. A database made before this needs its `team_members.email` column to allow empty values.
 - `2026-12-31` People can add more retrospective feedback until it closes. Each accepted send returns a new single-use token, which nothing links to the old one, the feedback, or a person. Someone who lost theirs, such as by closing the tab, can ask for another, and is still counted once. Neither request is in the access log. A retrospective holds at most 250 comments.
 - `2026-12-31` Sprint intelligence shows the newest report of the sprint that is chosen, and a spinner and an outline in its place while one is written. Its messages, and those of the retrospective, are in a log that stays folded until someone opens it. In Sprint intelligence it opens by itself when this person asks something or has a question to answer.
+- `2027-01-01` A ticket counts as blocked if someone flagged it, or if a Jira link says that an issue of any type that is not done blocks it. Lists and the board use this. The policy gates and the sprint report still look only at flags and at linked defects.
 
 ---
 

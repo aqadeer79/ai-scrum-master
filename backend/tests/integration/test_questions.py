@@ -398,6 +398,12 @@ async def test_a_question_about_my_tickets_gets_the_board_and_is_not_shared(rest
     assert "DFR-101 Rebuild the checkout page" in prompts(provider)
 
 
+async def test_a_ticket_that_waits_for_another_is_listed_as_blocked(team):
+    (reply,) = await team.say("ali", "show me all blocked tickets")
+    assert reply.text.startswith("Sprint 14 has 1 blocked ticket:")
+    assert "**DFR-99**" in reply.text and "blocked by DFR-100" in reply.text
+
+
 async def test_a_filtered_list_reads_naturally(team):
     (reply,) = await team.say("sara", "What is Ali working on?")
     assert reply.text.startswith("Ali has 5 unfinished tickets in Sprint 14:")
