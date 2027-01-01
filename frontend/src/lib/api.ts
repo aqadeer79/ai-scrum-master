@@ -122,10 +122,11 @@ export function createApi(token: string) {
       post<Retrospective>(`/retros/${at(retroId)}/actions/${at(actionId)}/drop`),
 
     sprints: (teamId: string) => get<Sprint[]>(`/teams/${at(teamId)}/sprints`),
-    /** The newest report, or null before the first one. */
-    async latestReport(teamId: string): Promise<SprintReport | null> {
+    /** A sprint's newest report, or null before its first one. Without a sprint, the team's. */
+    async latestReport(teamId: string, sprintId: string | null): Promise<SprintReport | null> {
+      const query = sprintId ? `?${new URLSearchParams({ sprint_id: sprintId })}` : "";
       try {
-        return await get<SprintReport>(`/teams/${at(teamId)}/sprint-reports/latest`);
+        return await get<SprintReport>(`/teams/${at(teamId)}/sprint-reports/latest${query}`);
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
