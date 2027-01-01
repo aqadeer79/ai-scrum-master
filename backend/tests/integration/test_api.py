@@ -305,10 +305,11 @@ async def test_a_retrospective_through_the_api(sign_in, client, team):
         items = [{"category": "to_improve", "text": text}]
         # Sent without signing in, so the server cannot tell who sent it.
         sent = await client.post(f"{path}/feedback", json={"token": token, "items": items})
-        assert sent.status_code == 202 and sent.json() == {"accepted": 1}
+        assert sent.status_code == 202 and sent.json()["accepted"] == 1
         again = await client.post(f"{path}/feedback", json={"token": token, "items": items})
         assert again.status_code == 403
-    assert (await ali.post(f"/retros/{retro['retro_id']}/token")).status_code == 409
+    # A lost token can be replaced, and the person is still counted once.
+    assert (await ali.post(f"/retros/{retro['retro_id']}/token")).status_code == 200
     assert (await ali.get("/retros/current")).json()["participants"] == 2
 
     assert (await ali.post(f"/retros/{retro['retro_id']}/close")).status_code == 403
@@ -331,7 +332,7 @@ async def test_feedback_requests_are_left_out_of_the_access_log(team, caplog):
     create_api(team.app)
     assert sum(type(f).__name__ == "_NoFeedbackRequests" for f in access.filters) == 1
     with caplog.at_level(logging.INFO, logger="uvicorn.access"):
-        for path in ("/api/retros/r1/feedback", "/api/retros/current"):
+        for path in ("/api/retros/r1/feedback", "/api/retros/r1/token", "/api/retros/current"):
             access.info('%s - "%s %s HTTP/%s" %d', "127.0.0.1:5", "POST", path, "1.1", 202)
     assert [r.args[2] for r in caplog.records] == ["/api/retros/current"]
 

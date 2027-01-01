@@ -25,7 +25,7 @@ import {
 } from "./messages";
 import { howWritten, points, reportHeadline } from "./report";
 import { captionText, confidence, counts } from "./evidence";
-import { dateAfter, feedbackState, messagesOf } from "./retro";
+import { dateAfter, feedbackState, messagesOf, submitFeedback } from "./retro";
 import { describeRun, fromInput, toInput, toggleDay } from "./schedule";
 import { parseEvents } from "./stream";
 
@@ -189,11 +189,58 @@ describe("retrospective", () => {
     feedbackState.keepToken("r1", "ali", "secret-token");
     expect(feedbackState.token("r1", "ali")).toBe("secret-token");
     expect(feedbackState.token("r1", "sara")).toBeNull();
-    feedbackState.markSent("r1", "ali");
-    expect(feedbackState.token("r1", "ali")).toBeNull();
+    feedbackState.markSent("r1", "ali", "next-token");
+    expect(feedbackState.token("r1", "ali")).toBe("next-token");
     expect(feedbackState.sent("r1", "ali")).toBe(true);
     expect(feedbackState.sent("r1", "sara")).toBe(false);
     vi.unstubAllGlobals();
+  });
+
+  describe("sending feedback", () => {
+    const refused = new Error("This token cannot be used: it was used already.");
+    /** Accepts only `valid`. Returns the tokens that were tried. */
+    async function run(kept: string | null, valid: string, unsure = false) {
+      const values = new Map<string, string>();
+      vi.stubGlobal("window", {
+        sessionStorage: {
+          getItem: (key: string) => values.get(key) ?? null,
+          setItem: (key: string, value: string) => values.set(key, value),
+          removeItem: (key: string) => values.delete(key),
+        },
+      });
+      if (kept) feedbackState.keepToken("r1", "ali", kept);
+      const tried: string[] = [];
+      try {
+        await submitFeedback({
+          retroId: "r1",
+          memberId: "ali",
+          unsure,
+          newToken: async () => "new",
+          send: async (token) => {
+            tried.push(token);
+            if (token !== valid) throw refused;
+            return { accepted: 1, next_token: "next" };
+          },
+        });
+        return { tried, kept: feedbackState.token("r1", "ali") };
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+
+    it("uses the kept token, and asks for one without it", async () => {
+      expect(await run("kept", "kept")).toEqual({ tried: ["kept"], kept: "next" });
+      expect(await run(null, "new")).toEqual({ tried: ["new"], kept: "next" });
+    });
+
+    it("replaces a token that no longer works, once", async () => {
+      expect(await run("undefined", "new")).toEqual({ tried: ["undefined", "new"], kept: "next" });
+      await expect(run("old", "none")).rejects.toThrow("cannot be used");
+    });
+
+    it("never saves twice when the first answer was lost", async () => {
+      expect(await run("kept", "new", true)).toEqual({ tried: ["kept"], kept: null });
+    });
   });
 });
 

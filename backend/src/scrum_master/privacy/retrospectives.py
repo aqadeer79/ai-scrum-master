@@ -5,6 +5,8 @@ How anonymity holds (R14):
   The token's hash goes to a separate database, with nothing that links it to them.
 - Feedback arrives with the token and no sign-in. The token is spent by deleting it, so nothing
   links the feedback to the token, and the feedback has no author, time, or sequence number.
+- The sender gets a new token in return, to add more later. Nothing links it to the old one, to
+  the feedback, or to a person, so two sends from one person look like sends from two.
 - Themes are found on the local model route only, and the comments' labels exist only in memory.
 - Only action items that the Scrum Master confirmed, with an owner and a target date, reach Jira
   and the knowledge base. Raw feedback never does.
@@ -66,6 +68,8 @@ def redact_feedback(text: str) -> str:
     return _PHONE.sub(phone, redact_text(text))
 
 
+# Bounds the work for the model, because people can send more than once.
+MAX_COMMENTS = 250
 HISTORY = 30  # How many retrospectives the web app can look back on.
 
 
@@ -116,10 +120,12 @@ class RetroService:
         return retro
 
     async def token(self, retro_id: str, member: TeamMember) -> RetroToken:
-        """A single-use token. Only the fact that this member took part is recorded."""
+        """A single-use token. Only the fact that this member took part is recorded, once.
+
+        Someone may ask again, because a token can be lost with a browser tab or a connection. That
+        they did is not recorded, and each person is still counted once."""
         retro = await self._collecting(retro_id, member.team_id)
-        if not await self._retros.join(retro.retro_id, member.member_id):
-            raise ConflictError("You already have a token for this retrospective.")
+        await self._retros.join(retro.retro_id, member.member_id)
         (token,) = await self._tokens.issue(retro.retro_id, 1)
         return RetroToken(token=token)
 
@@ -136,12 +142,17 @@ class RetroService:
                 )
             text = redact_feedback(item.text)
             items.append(AnonymousFeedback(retro_id=retro_id, category=item.category, text=text))
+        if len(await self._retros.feedback(retro_id)) + len(items) > MAX_COMMENTS:
+            raise ConflictError(
+                f"This retrospective is full, with {MAX_COMMENTS} comments, so nothing was saved."
+            )
         if not await self._tokens.redeem(retro.retro_id, submission.token):
             raise NotAllowedError(
                 "This token cannot be used: it was used already or is for another retrospective."
             )
         await self._retros.add_feedback(items)
-        return FeedbackReceipt(accepted=len(items))
+        (token,) = await self._tokens.issue(retro.retro_id, 1)
+        return FeedbackReceipt(accepted=len(items), next_token=token)
 
     async def _collecting(self, retro_id: str, team_id: str | None = None) -> Retrospective:
         retro = await self._retros.get(retro_id)

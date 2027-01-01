@@ -203,12 +203,45 @@ async def test_a_token_works_once_and_only_for_its_retrospective(team):
         await team.app.retros.submit(retro.retro_id, again.model_copy(update={"token": "forged"}))
 
 
-async def test_each_person_gets_one_token(team):
-    retro = await open_retro(team)
-    ali = await member(team, "ali")
-    await team.app.retros.token(retro.retro_id, ali)
-    with pytest.raises(ConflictError, match="already have a token"):
-        await team.app.retros.token(retro.retro_id, ali)
+async def test_people_can_add_more_until_it_closes(team):
+    retro = await team.app.retros.open("phoenix", 60)
+    receipt, first = await give(team, retro, "ali", [(WELL, "Good demo")])
+    assert receipt.next_token != first
+    more = FeedbackSubmission(
+        token=receipt.next_token, items=(FeedbackItem(category=WELL, text="Also good docs"),)
+    )
+    second = await team.app.retros.submit(retro.retro_id, more)
+    with pytest.raises(NotAllowedError):  # Each token still works only once.
+        await team.app.retros.submit(retro.retro_id, more)
+
+    last = more.model_copy(update={"token": second.next_token})
+    closed = await team.app.retros.close(retro.retro_id)
+    assert (closed.participants, closed.comment_count) == (1, 2)
+    with pytest.raises(ConflictError, match="closed"):
+        await team.app.retros.submit(retro.retro_id, last)
+
+
+async def test_a_full_retrospective_takes_no_more_and_spends_no_token(team, monkeypatch):
+    monkeypatch.setattr("scrum_master.privacy.retrospectives.MAX_COMMENTS", 1)
+    retro = await team.app.retros.open("phoenix", 60)
+    receipt, _ = await give(team, retro, "ali", [(WELL, "Good demo")])
+    more = FeedbackSubmission(
+        token=receipt.next_token, items=(FeedbackItem(category=WELL, text="Again"),)
+    )
+    with pytest.raises(ConflictError, match="full"):
+        await team.app.retros.submit(retro.retro_id, more)
+    monkeypatch.setattr("scrum_master.privacy.retrospectives.MAX_COMMENTS", 2)
+    assert (await team.app.retros.submit(retro.retro_id, more)).accepted == 1
+
+
+async def test_a_lost_token_is_replaced_and_the_person_counted_once(team, database):
+    retro = await team.app.retros.open("phoenix", 60)
+    await give(team, retro, "ali", [(WELL, "Good demo")])
+    await give(team, retro, "ali", [(WELL, "Good docs")])  # Asks for a new token.
+    joined = [row for table, row in await every_row(database) if table == "retro_participants"]
+    assert [row["member_id"] for row in joined] == ["ali"]
+    closed = await team.app.retros.close(retro.retro_id)
+    assert (closed.participants, closed.comment_count) == (1, 2)
 
 
 async def test_tokens_expire_when_the_retrospective_closes(team):

@@ -214,6 +214,7 @@ export interface FeedbackItem {
 
 export interface FeedbackReceipt {
   accepted: number;
+  next_token: string;
 }
 
 export interface FeedbackSubmission {
