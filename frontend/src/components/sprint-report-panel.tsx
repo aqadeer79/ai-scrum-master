@@ -64,8 +64,7 @@ export function SprintReportPanel({ me, workspace, nameOf }: Props) {
   let title = loadProblem ? "Sprint report" : "Loading…";
   let about = "";
   if (busy) {
-    title = `Writing the report for ${name}…`;
-    about = "This takes about a minute with a local model. You can look at other sprints meanwhile.";
+    title = "Sprint report"; // The message in the middle says the rest.
   } else if (report) {
     title = reportHeadline(report.metrics);
     about = `Written ${dayAndTime(report.generated_at)}, asked for by ${nameOf(report.requested_by)}.`;
@@ -78,10 +77,7 @@ export function SprintReportPanel({ me, workspace, nameOf }: Props) {
     <section aria-label="Sprint report" className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="mr-auto" role="status">
-          <h2 className="flex items-center gap-2 font-semibold">
-            {busy && <Spinner />}
-            {title}
-          </h2>
+          <h2 className="font-semibold">{title}</h2>
           <p className="text-sm text-muted">{about}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -118,7 +114,9 @@ export function SprintReportPanel({ me, workspace, nameOf }: Props) {
 
       {problem && <Problem>{problem}</Problem>}
       {loadProblem && <Problem>{loadProblem}</Problem>}
-      {busy || (report === undefined && !loadProblem) ? (
+      {busy ? (
+        <Writing sprint={name} />
+      ) : report === undefined && !loadProblem ? (
         <ReportLoader />
       ) : (
         report && <ReportView report={report} />
@@ -127,7 +125,25 @@ export function SprintReportPanel({ me, workspace, nameOf }: Props) {
   );
 }
 
-/** The outline of a report, in place of one that is being written or loaded. */
+/** In the middle of the channel, in place of the report, while a new one is written. */
+function Writing({ sprint }: { sprint: string }) {
+  return (
+    <div
+      role="status"
+      className="flex min-h-[55dvh] flex-col items-center justify-center gap-3 text-center"
+    >
+      <Spinner large />
+      <p className="mt-2 text-lg font-semibold">Writing the report for {sprint}…</p>
+      <p className="max-w-md text-sm text-muted">
+        Reading the sprint from Jira, working out the figures, and explaining them. This usually
+        takes about a minute.
+      </p>
+      <p className="max-w-md text-sm text-muted">You can look at other sprints meanwhile.</p>
+    </div>
+  );
+}
+
+/** The outline of a report, while it is loaded. */
 function ReportLoader() {
   const bar = "rounded bg-sunken";
   return (
