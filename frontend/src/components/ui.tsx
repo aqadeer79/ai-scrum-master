@@ -44,3 +44,13 @@ export function Problem({ children }: { children: React.ReactNode }) {
     </p>
   );
 }
+
+/** Turns while something is under way. The text beside it says what. */
+export function Spinner() {
+  return (
+    <span
+      aria-hidden
+      className="inline-block size-5 shrink-0 animate-spin rounded-full border-2 border-line border-t-brand"
+    />
+  );
+}
