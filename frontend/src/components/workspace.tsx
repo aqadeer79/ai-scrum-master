@@ -27,6 +27,9 @@ const PANELS = {
   quality: "Quality",
 } as const;
 type PanelName = keyof typeof PANELS;
+const MAIN_PANELS: PanelName[] = ["board", "schedule"];
+// Needed less often, so they sit quietly below the panel.
+const MORE_PANELS: PanelName[] = ["activity", "audit", "quality"];
 // Only the Scrum Master sees the costs, the ratings, and the flagged answers.
 const LEAD_ONLY: PanelName[] = ["quality"];
 
@@ -146,26 +149,15 @@ export function Workspace({ session, members, onSwitch, onSignOut }: Props) {
         className={`min-h-0 min-w-0 flex-col border-line bg-surface lg:flex lg:border-l ${panelOpen ? "flex" : "hidden"}`}
       >
         <div role="tablist" aria-label="Details" className="flex border-b border-line px-2">
-          {(Object.keys(PANELS) as PanelName[])
-            .filter((name) => me.role === "scrum_master" || !LEAD_ONLY.includes(name))
-            .map((name) => (
-            <button
+          {MAIN_PANELS.map((name) => (
+            <PanelTab
               key={name}
-              type="button"
-              role="tab"
-              id={`tab-${name}`}
-              aria-selected={panel === name}
-              aria-controls="panel"
-              onClick={() => setPanel(name)}
-              className="-mb-px border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted hover:text-ink aria-selected:border-brand aria-selected:text-ink"
-            >
-              {PANELS[name]}
-              {name === "schedule" && workspace.alerts.length > 0 && (
-                <span className="ml-1 rounded-full bg-bad px-1.5 text-xs text-on-brand">
-                  {workspace.alerts.length}
-                </span>
-              )}
-            </button>
+              name={name}
+              selected={panel === name}
+              onSelect={setPanel}
+              alerts={name === "schedule" ? workspace.alerts.length : 0}
+              className="-mb-px border-b-2 border-transparent px-3 py-3 text-sm font-medium aria-selected:border-brand"
+            />
           ))}
         </div>
         <div
@@ -191,7 +183,51 @@ export function Workspace({ session, members, onSwitch, onSignOut }: Props) {
             />
           )}
         </div>
+        <div
+          role="tablist"
+          aria-label="More details"
+          className="flex justify-end gap-1 border-t border-line px-2 py-1"
+        >
+          {MORE_PANELS.filter(
+            (name) => me.role === "scrum_master" || !LEAD_ONLY.includes(name),
+          ).map((name) => (
+            <PanelTab
+              key={name}
+              name={name}
+              selected={panel === name}
+              onSelect={setPanel}
+              className="rounded-md px-2.5 py-1 text-xs aria-selected:bg-sunken"
+            />
+          ))}
+        </div>
       </aside>
     </div>
+  );
+}
+
+interface PanelTabProps {
+  name: PanelName;
+  selected: boolean;
+  onSelect: (name: PanelName) => void;
+  alerts?: number;
+  className: string;
+}
+
+function PanelTab({ name, selected, onSelect, alerts = 0, className }: PanelTabProps) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      id={`tab-${name}`}
+      aria-selected={selected}
+      aria-controls="panel"
+      onClick={() => onSelect(name)}
+      className={`text-muted hover:text-ink aria-selected:text-ink ${className}`}
+    >
+      {PANELS[name]}
+      {alerts > 0 && (
+        <span className="ml-1 rounded-full bg-bad px-1.5 text-xs text-on-brand">{alerts}</span>
+      )}
+    </button>
   );
 }
