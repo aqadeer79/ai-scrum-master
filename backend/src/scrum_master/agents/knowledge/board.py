@@ -67,7 +67,7 @@ class BoardQuestion:
         return (
             self.status in (None, ticket.status)
             and self.type in (None, ticket.type)
-            and (ticket.is_flagged or not self.blocked)
+            and (ticket.is_blocked or not self.blocked)
             and (ticket.status is not TicketStatus.DONE or not self.unfinished)
         )
 
@@ -165,7 +165,7 @@ def describe_board(
     for ticket in tickets:
         points = "no" if ticket.story_points is None else ticket.story_points
         lines.append(f"- {_line(ticket, BoardQuestion(), members)}, {ticket.type}, {points} points")
-    blocked = [ticket.issue_key for ticket in tickets if ticket.is_flagged]
+    blocked = [ticket.issue_key for ticket in tickets if ticket.is_blocked]
     lines.append(f"Blocked now: {', '.join(blocked) or 'none'}. No other ticket is blocked.")
     return Source(citation=_citation(sprint), text="\n".join(lines).replace("**", ""))
 
@@ -175,8 +175,9 @@ def _line(ticket: Ticket, question: BoardQuestion, members: Mapping[str, TeamMem
         return members[member_id].display_name if member_id in members else "nobody"
 
     parts = [f"**{ticket.issue_key}** {ticket.summary}: {ticket.status}"]
-    if ticket.is_flagged:
-        parts.append("blocked")
+    if ticket.is_blocked:
+        by = f" by {', '.join(ticket.blocked_by)}" if ticket.blocked_by else ""
+        parts.append(f"blocked{by}")
     tester = ticket.evidence.qa_owner
     if question.person is None or (question.person == tester and tester != ticket.assignee_id):
         parts.append(f"assigned to {name(ticket.assignee_id)}")

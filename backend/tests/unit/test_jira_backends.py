@@ -164,12 +164,19 @@ async def test_fake_search_and_sprints():
 
 async def test_cloud_reads_an_issue():
     paragraph = {"type": "paragraph", "content": [{"type": "text", "text": "Hello"}]}
-    defect = {"key": "DFR-9", "fields": {"issuetype": {"name": "Bug"}}}
-    story = {"key": "DFR-8", "fields": {"issuetype": {"name": "Story"}}}
+
+    def linked(key: str, kind: str, status: str, category: str) -> dict:
+        state = {"name": status, "statusCategory": {"key": category}}
+        return {"key": key, "fields": {"issuetype": {"name": kind}, "status": state}}
+
+    defect = linked("DFR-9", "Bug", "Done", "done")
+    story = linked("DFR-8", "Story", "In Development", "indeterminate")
+    elsewhere = linked("OPS-1", "Task", "Shipped", "done")
     links = [
         {"type": {"name": "Blocks"}, "inwardIssue": defect},
         {"type": {"name": "Blocks"}, "inwardIssue": story},
-        {"type": {"name": "Blocks"}, "outwardIssue": defect},
+        {"type": {"name": "Blocks"}, "inwardIssue": elsewhere},
+        {"type": {"name": "Blocks"}, "outwardIssue": story},
         {"type": {"name": "Relates"}, "inwardIssue": defect},
     ]
     document = {"type": "doc", "content": [paragraph, paragraph]}
@@ -178,6 +185,8 @@ async def test_cloud_reads_an_issue():
     assert (ticket.type, ticket.description) == ("defect", "Hello\nHello")
     assert (ticket.sprint_id, ticket.story_points, ticket.assignee_id) == ("14", 5, "ali")
     assert ticket.blocked_by_defects == ("DFR-9",)
+    assert ticket.blocked_by == ("DFR-8",)  # Of any type, but only those still open.
+    assert ticket.is_blocked and not ticket.is_flagged
     assert ticket.created_at.isoformat() == "2026-12-17T04:00:00+00:00"
 
 

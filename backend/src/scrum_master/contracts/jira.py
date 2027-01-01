@@ -92,12 +92,20 @@ class Ticket(Contract):
     blocker_resolution: NonEmptyStr | None = None
     # Defects linked as blocking this ticket, whether or not they are still open.
     blocked_by_defects: tuple[IssueKey, ...] = ()
+    # Issues of any type linked as blocking this ticket, and not done yet.
+    blocked_by: tuple[IssueKey, ...] = ()
     created_at: AwareDatetime | None = None
     due_date: date | None = None
 
     @property
     def is_flagged(self) -> bool:
         return self.blocker is not None and self.blocker_resolution is None
+
+    @property
+    def is_blocked(self) -> bool:
+        """Flagged by someone, or waiting for an issue that a link says must come first."""
+        waiting = bool(self.blocked_by) and self.status is not TicketStatus.DONE
+        return self.is_flagged or waiting
 
 
 class ChangeField(StrEnum):

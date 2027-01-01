@@ -16,6 +16,7 @@ import {
   dateOf,
   groupByAction,
   isBlocked,
+  isFlagged,
   sentence,
   show,
   timeOf,
@@ -62,7 +63,7 @@ export function TicketDetails({ ticket, me, workspace, nameOf, onBack, onShowAud
       </section>
       <Facts title="Details" items={detailsOf(ticket)} nameOf={nameOf} />
 
-      {isBlocked(ticket) && (
+      {isFlagged(ticket) && (
         <Facts title="Blocker" items={Object.entries(ticket.blocker!)} nameOf={nameOf} />
       )}
       <Facts title="Evidence" items={facts} nameOf={nameOf} empty="None recorded yet." />
@@ -84,6 +85,9 @@ function detailsOf(ticket: Ticket): [string, string | string[] | null][] {
     ["story_points", points === null ? "Not estimated" : String(points)],
     ...(due ? [["due_date", dateOf(due)] as [string, string]] : []),
     ...(created ? [["created", dateOf(created)] as [string, string]] : []),
+    ...(ticket.blocked_by.length > 0
+      ? [["blocked_by", ticket.blocked_by] as [string, string[]]]
+      : []),
     ...(ticket.blocked_by_defects.length > 0
       ? [["blocked_by_defects", ticket.blocked_by_defects] as [string, string[]]]
       : []),
