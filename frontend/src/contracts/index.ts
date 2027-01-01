@@ -717,7 +717,7 @@ export interface TeamMember {
   member_id: string;
   team_id: string;
   display_name: string;
-  email: string;
+  email: string | null;
   role: Role;
   jira_account_id: string | null;
 }

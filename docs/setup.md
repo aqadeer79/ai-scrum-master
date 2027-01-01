@@ -201,7 +201,7 @@ JIRA_ROLES={"sara@example.com": "qa", "omar@example.com": "pdm"}
 
 - **Token:** create one at https://id.atlassian.com/manage-profile/security/api-tokens. Choose the kind without scopes. It can do everything your account can, so keep it private.
 - **Project:** use a private test project, because the app changes its tickets. It needs a sprint that is running, and the statuses To Do, In Development, Ready for Test, In Test, Ready to Showcase, Ready to Release, and Done. If yours have other names, map them with `JIRA_STATUS_NAMES`.
-- **Team:** everyone who can be assigned tickets in the project can sign in. Jira does not say what they do, so `JIRA_ROLES` does: `dev`, `qa`, `pdm`, or `scrum_master`. Anyone else is a developer, and the project's lead is the Scrum Master. New people appear within 10 minutes; a changed role needs a restart of the Jira server.
+- **Team:** everyone who can be assigned tickets in the project can sign in. Jira does not say what they do, so `JIRA_ROLES` does: `dev`, `qa`, `pdm`, or `scrum_master`. Name each person by email address, or by full name if Jira hides their address. Anyone else is a developer, and the project's lead is the Scrum Master. New people appear within 10 minutes; a changed role needs a restart of the Jira server. Someone whose address is hidden can do everything except be invited to a meeting.
 - **Database:** use a new one. A database that holds the demo team is refused.
 - **Changes made in Jira:** the board in the app looks for them every minute.
 - **Demo history:** past sprint reports and blockers in `docs/team/` are left out, because your project does not have those sprints. Replace the other files there with your team's own.

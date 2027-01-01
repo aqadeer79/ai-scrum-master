@@ -31,7 +31,8 @@ class TeamMember(Contract):
     member_id: NonEmptyStr
     team_id: NonEmptyStr
     display_name: NonEmptyStr
-    email: EmailStr
+    # Unknown if Jira hides it. Only calendars need it.
+    email: EmailStr | None = None
     role: Role
     jira_account_id: NonEmptyStr | None = None
 

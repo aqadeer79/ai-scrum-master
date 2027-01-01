@@ -57,11 +57,19 @@ async def test_a_new_name_or_role_keeps_the_same_id(stub, members):
     assert (await members.get("noor-ahmed-khan-2")).email == "other@example.com"
 
 
-async def test_someone_whose_address_is_hidden_is_left_out(stub, members, caplog):
-    stub.people.append(person("acc-3", "Hidden Person"))
-    team = await team_of(stub.backend(), members).sync()
-    assert "Hidden Person" not in {m.display_name for m in team}
-    assert "hides their email address" in caplog.text
+async def test_people_whose_address_is_hidden_are_on_the_team(stub, members):
+    stub.people += [person("acc-3", "Hidden Person"), person("acc-4", "Also Hidden")]
+    await team_of(stub.backend(), members, roles={"Hidden Person": "qa"}).sync()
+    hidden = await members.get("hidden-person")
+    assert (hidden.email, hidden.role) == (None, Role.QA)
+    assert (await members.get("also-hidden")).email is None
+
+
+async def test_an_address_that_is_hidden_later_is_kept(stub, members):
+    await team_of(stub.backend(), members).sync()
+    del stub.people[0]["emailAddress"]
+    await team_of(stub.backend(), members).sync()
+    assert (await members.get("noor-ahmed-khan")).email == "noor@example.com"
 
 
 async def test_a_whole_company_is_not_a_team(stub, members):
